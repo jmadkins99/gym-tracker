@@ -24,7 +24,7 @@
 # which is worth reaching for when a failure looks timing-dependent.
 
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 
 # Node (fixtures built from `new Date()`) and Chrome run in one zone, so they
 # agree on the day. lib/browser.js pins the same zone; exporting it here covers
@@ -455,14 +455,14 @@ slot_stop() {
 # cannot.
 slot_ensure() {
     [ "$SLOT_CHROME" = 1 ] || return 0
-    local f="$STATE/chrome-$1.ws" n
+    local f="$STATE/chrome-$1.ws"
     if [ -n "$SLOT_PID" ] && kill -0 "$SLOT_PID" 2>/dev/null; then return 0; fi
     slot_stop
     rm -f "$f"
     SLOT_PROFILE="$STATE/profile-$1-$RANDOM$RANDOM"
     node lib/slot-chrome.js "$f" "$SLOT_PROFILE" > "$STATE/chrome-$1.log" 2>&1 &
     SLOT_PID=$!
-    for n in $(seq 1 300); do                       # up to 60 s
+    for _ in $(seq 1 300); do                       # up to 60 s
         if [ -s "$f" ]; then SLOT_WS=$(cat "$f"); return 0; fi
         kill -0 "$SLOT_PID" 2>/dev/null || break
         sleep 0.2

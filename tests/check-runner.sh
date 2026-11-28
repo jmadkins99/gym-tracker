@@ -13,7 +13,7 @@
 # `npm install` for a custom cases folder, so install it first).
 
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -66,9 +66,9 @@ runner_bg() {
 lock_pid() { sed -n 's/^pid=//p' "$LOCK/info" 2>/dev/null; }
 has() { grep -q -- "$2" "$WORK/$1.out"; }   # has <label> <fixed text>
 # wait_for <label> <fixed text>: polls a background run's output for up to 15s.
-wait_for() { local n; for n in $(seq 1 75); do has "$1" "$2" && return 0; sleep 0.2; done; return 1; }
+wait_for() { for _ in $(seq 1 75); do has "$1" "$2" && return 0; sleep 0.2; done; return 1; }
 # wait_file <path>: polls up to 15s for a non-empty file.
-wait_file() { local n; for n in $(seq 1 75); do [ -s "$1" ] && return 0; sleep 0.2; done; return 1; }
+wait_file() { for _ in $(seq 1 75); do [ -s "$1" ] && return 0; sleep 0.2; done; return 1; }
 write_lock() { mkdir -p "$LOCK"; printf 'repo=%s\npid=%s\nstarted=%s\n' "$1" "$2" "$3" > "$LOCK/info"; }   # write_lock <repo> <pid> <epoch>
 
 echo "mixed run: pass, fail and a flaky case"
@@ -79,7 +79,7 @@ grep -q "^FAILED" "$O/summary.txt" && grep -q "02-fail" "$O/summary.txt" && ok "
 grep -q "^FLAKY" "$O/summary.txt" && grep -q "03-flaky" "$O/summary.txt" && ok "summary lists the flaky case as FLAKY" || fail "summary misses FLAKY 03-flaky"
 has mixed "FLAKY" && ok "FLAKY is in the printed output too" || fail "FLAKY not printed"
 [ -f "$O/01-pass.log" ] && [ -f "$O/02-fail.log" ] && [ -f "$O/03-flaky.log" ] && ok "one output file per case" || fail "missing per-case files in last-run folder"
-[ "$(ls "$O" | grep -c '\.log$')" = 3 ] && ok "no extra per-case files" || fail "unexpected number of .log files"
+[ "$(find "$O" -maxdepth 1 -name '*.log' | wc -l)" = 3 ] && ok "no extra per-case files" || fail "unexpected number of .log files"
 grep -q "SELFTEST-FAIL-MARKER" "$O/02-fail.log" && ok "failed case's output is in its file" || fail "02-fail.log lacks the case's output"
 grep -q "SELFTEST-FLAKY-MARKER" "$O/03-flaky.log" && ok "flaky case's first attempt is in its file" || fail "03-flaky.log lacks the first attempt"
 grep -q "^PASSED" "$O/summary.txt" && grep -q "01-pass" "$O/summary.txt" && ok "summary lists the passed case" || fail "summary misses 01-pass"
@@ -168,9 +168,9 @@ echo "setTimeout(() => {}, 15000);" > "$SLOWD/01-slow.js"
 ( exec env -u TEST_LOCK_FILE "${LOCK_ENV[@]}" TMPDIR="$WORK/tmpA" TEST_CASES_DIR="$SLOWD" TEST_OUT_DIR="$WORK/out-default-lock" TEST_JOBS=1 \
     bash run.sh > "$WORK/default-lock.out" 2>&1 ) &
 DL_PID=$!
-for n in $(seq 1 50); do [ -s "$WANT_LOCK/info" ] && break; sleep 0.2; done
+for _ in $(seq 1 50); do [ -s "$WANT_LOCK/info" ] && break; sleep 0.2; done
 { [ -d "$WANT_LOCK" ] && grep -q "^pid=$DL_PID$" "$WANT_LOCK/info"; } && ok "lock is in the user's temp folder, not in the session's TMPDIR" || fail "lock not at $WANT_LOCK"
-ls "$WORK/tmpA" | grep -q "machine-test-run" && fail "lock was created under TMPDIR" || ok "nothing created under TMPDIR"
+compgen -G "$WORK/tmpA/*machine-test-run*" >/dev/null && fail "lock was created under TMPDIR" || ok "nothing created under TMPDIR"
 kill -TERM "$DL_PID" 2>/dev/null; wait "$DL_PID" 2>/dev/null
 [ ! -e "$WANT_LOCK" ] && ok "default lock released" || fail "default lock left behind"
 

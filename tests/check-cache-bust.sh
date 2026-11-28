@@ -20,7 +20,7 @@
 # the merge push to main needs. CACHE_BUST_BASE overrides the base ref.
 set -u
 ROOT="$(git rev-parse --show-toplevel)" || exit 1
-cd "$ROOT"
+cd "$ROOT" || exit 1
 BASE_REF="${CACHE_BUST_BASE:-origin/main}"
 if ! BASE="$(git merge-base HEAD "$BASE_REF" 2>/dev/null)"; then
     echo "cache-bust: no $BASE_REF to compare with (CI must fetch full history); FAIL"
