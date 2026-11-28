@@ -10,6 +10,7 @@
 
 const { ACTIVE, waitForDeckToSettle } = require('./deck');
 const { tap, waitFor } = require('./browser');
+const { localDate } = require('./clock');
 
 const HISTORY_CARD = ACTIVE + ' .history-card';
 // The session on the shown card, if the date has one.
@@ -37,9 +38,7 @@ function footButton(which) {
 // page's (America/Phoenix, see browser.js).
 function dateKey(d) {
     if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
-    const x = new Date(d);
-    const pad = (n) => String(n).padStart(2, '0');
-    return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate());
+    return localDate(d);
 }
 
 // Calendar dates from key `from` to key `to`: positive when `to` is later.
@@ -139,6 +138,9 @@ const scrollHistoryCard = (page, top) => page.evaluate((sel, t) => {
 //     label,     the day label alone ('Posterior'), or null
 //     total,     the session's total without its dot ('4m', '12m so far'),
 //                or null when the session has no timestamps
+//     totalText, the total as drawn, dot included (' · 4m'), or null
+//     restText,  the rest card's message ('No workout'), or null on a session
+//     buttons,   how many buttons the card holds (0 on a rest card: no Edit gear)
 //     rows: [{ id,        exercise id, read from the row's time stamp, so null
 //                         on a row with no time (an untimed session)
 //              name,      the exercise name
@@ -173,6 +175,7 @@ async function readHistoryCard(page, date) {
             const badge = row.querySelector('[data-pr-badge]');
             const rawTime = text(timeEl);
             const streak = badge ? badge.getAttribute('data-streak') : null;
+            const view = badge ? window.pillView(badge) : null;
             return {
                 id: timeEl ? timeEl.getAttribute('data-history-time') : null,
                 name: text(name),
@@ -181,10 +184,10 @@ async function readHistoryCard(page, date) {
                 estimated: rawTime !== null && /\*$/.test(rawTime),
                 pr: badge ? (streak || 'PR') : null,
                 badge: badge ? {
-                    text: window.pillView(badge).visible,
+                    text: view.visible,
                     streak,
                     className: badge.className,
-                    view: window.pillView(badge),
+                    view,
                     bg: getComputedStyle(badge).backgroundColor,
                     border: getComputedStyle(badge).borderTopColor,
                     afterName: name.nextElementSibling === badge,
@@ -196,6 +199,9 @@ async function readHistoryCard(page, date) {
             heading: text(card.querySelector('.history-date-full')),
             rest,
             label: labelEl ? labelEl.firstChild.textContent.trim() : null,
+            totalText: totalEl ? totalEl.textContent : null,
+            restText: text(card.querySelector('.history-rest')),
+            buttons: card.querySelectorAll('button').length,
             total: totalEl ? totalEl.textContent.replace(/^\s*·\s*/, '').trim() : null,
             rows,
             note: text(note),
@@ -205,10 +211,39 @@ async function readHistoryCard(page, date) {
     }, HISTORY_CARD);
 }
 
+// Waits until the shown History card's total reads `total` ('1h 1m'), without
+// its dot or its " so far"; with no `total`, until the card has any total.
+const waitForCardTotal = (page, total) => waitFor(page,
+    total === undefined ? 'the History card total to appear' : 'the History card total to read ' + total,
+    (sel, want) => {
+        const card = document.querySelector(sel);
+        const el = card && card.querySelector('[data-history-total]');
+        if (!el) return false;
+        const t = el.textContent.replace(/^\s*·\s*/, '').trim().replace(/ so far$/, '');
+        return want === null || t === want;
+    }, HISTORY_CARD, total === undefined ? null : total);
+
+// The `name` row's PR badge (its streak, 'PR' for a lone one, null for none)
+// on the History card of every date in the saved history, newest first. Opens
+// History first. A card without that exercise adds nothing, so the list is
+// as long as the number of rows found.
+async function exercisePrs(page, name) {
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('gym-local:gymWorkoutHistory')) || []);
+    const dates = [...new Set(stored.map((w) => dateKey(w.date)))].sort().reverse();
+    await tap(page, '.bottom-nav-btn', { text: /History/ });
+    await readHistoryCard(page);
+    const prs = [];
+    for (const date of dates) {
+        const card = await readHistoryCard(page, date);
+        prs.push(...card.rows.filter((r) => r.name === name).map((r) => r.pr));
+    }
+    return prs;
+}
+
 // The dates of the mounted History cards that draw a PR flame. The deck mounts
 // a card and its neighbours at once, so this spans more than the shown card.
 const flameCardDates = (page) => page.evaluate(() => Array.from(new Set(
     Array.from(document.querySelectorAll('.pr-flame'))
         .map((f) => f.closest('[data-history-date]').getAttribute('data-history-date')))));
 
-module.exports = { flameCardDates, readHistoryCard, waitForShown, waitForFootEnabled, scrollHistoryCard, HISTORY_CARD, HISTORY_SESSION, HISTORY_EDIT, dateKey, shownDate, footDisabled, historyPress, historyGoTo };
+module.exports = { flameCardDates, waitForCardTotal, exercisePrs, readHistoryCard, waitForShown, waitForFootEnabled, scrollHistoryCard, HISTORY_CARD, HISTORY_SESSION, HISTORY_EDIT, dateKey, shownDate, footDisabled, historyPress, historyGoTo };

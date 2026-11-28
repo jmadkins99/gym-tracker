@@ -419,8 +419,11 @@ async function waitForPageTime(page, label, ms) {
 // it. `page.setViewport` returns before the app hears about the new size: it
 // sizes its shell from the visualViewport `resize` event, which arrives
 // later, so a measurement taken straight after reads the old layout (case 155
-// failed on CI only for this). Done when the bottom nav (the workout app's and
-// the weight app's both carry `.bottom-nav`) sits on the new bottom edge.
+// failed on CI only for this). Done when the layout viewport has the new
+// screen's shape and the bottom nav (the workout app's and the weight app's
+// both carry `.bottom-nav`) sits on its bottom edge. The layout viewport is
+// not the requested size on a phone (0.75 zoom), which is why the shape is
+// compared and not width and height.
 // Keeps the rest of the viewport (scale factor, mobile and touch flags). Needs
 // the app mounted, so it waits for the nav to exist and times out loudly if
 // the page has none. A case never calls `page.setViewport` itself (the ratchet
@@ -429,7 +432,10 @@ async function resizeTo(page, width, height) {
     await page.setViewport({ ...page.viewport(), width, height });
     await waitFor(page, `the shell to fit a ${width}x${height} screen`, (w, h) => {
         const nav = document.querySelector('.bottom-nav');
-        return !!nav && window.innerWidth === w && window.innerHeight === h &&
+        // On a phone the page is laid out at 0.75 zoom, so innerWidth reads
+        // 520 for a 390 screen: compare the shape (height over width), not the
+        // size, and the shell's bottom edge against the layout height.
+        return !!nav && Math.abs(window.innerHeight / window.innerWidth - h / w) < 0.01 &&
             Math.abs(nav.getBoundingClientRect().bottom - window.innerHeight) < 2;
     }, width, height);
 }
