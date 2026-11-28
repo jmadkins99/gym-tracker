@@ -17,7 +17,7 @@
 # node_modules, so a check that needs git history can `git init` in it.
 
 set -u
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 REPO="$PWD"
 
 WORK=$(mktemp -d)
@@ -52,6 +52,9 @@ plant_utc_app_split() {
 }
 plant_utc_marker_no_reason() {
     plant_append "$1" js/utils.js "const planted = String(w.date).slice(0, 10); // utc-ok"
+}
+plant_shellcheck_cd() {
+    plant_append "$1" tests/run.sh 'cd /nonexistent-planted-dir'
 }
 
 # The sync-waits ratchet diffs against origin/main, so its planters first turn
@@ -92,6 +95,7 @@ ENTRIES=(
     'old slice comparison back in case 148|check-utc-days.sh|148-personal-app-typed-reps-at-zero-increment.js:|plant_utc_case_148'
     "toISOString().split('T') in an app file, no marker|check-utc-days.sh|js/utils.js:|plant_utc_app_split"
     'utc-ok marker with no reason|check-utc-days.sh|has no reason|plant_utc_marker_no_reason'
+    'unguarded cd (shellcheck warning)|check-shellcheck.sh|SC2164|plant_shellcheck_cd'
     'History selector in an added case line|check-no-sync-waits.sh|155-personal-app-history-deck.js:|plant_history_selector'
     'allow-history-selector with no reason|check-no-sync-waits.sh|155-personal-app-history-deck.js:|plant_history_selector_no_reason'
     'direct setViewport in an added case line|check-no-sync-waits.sh|direct setViewport|plant_set_viewport'
@@ -107,6 +111,7 @@ ACCEPTS=(
 # from the copy's root; list only checks that need no git history or network.
 CHECKS=(
     check-utc-days.sh
+    check-shellcheck.sh
 )
 
 # --- Machinery --------------------------------------------------------------
@@ -137,6 +142,10 @@ n=0
 for entry in "${ENTRIES[@]}"; do
     IFS='|' read -r label check expect planter <<< "$entry"
     n=$((n + 1))
+    # check-shellcheck.sh skips (and passes) where shellcheck is missing, so its entry can't run there.
+    if [ "$check" = check-shellcheck.sh ] && ! command -v shellcheck >/dev/null 2>&1; then
+        echo "  skip - $label: shellcheck is not installed here"; continue
+    fi
     copy="$WORK/plant-$n"
     make_copy "$copy"
     if ! "$planter" "$copy"; then fail "$label: the planter could not edit the copy"; continue; fi
