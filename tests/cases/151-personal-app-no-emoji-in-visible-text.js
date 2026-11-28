@@ -46,7 +46,7 @@ const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
 const { eq, ok } = require('../lib/assert');
 const { setNow, daysAgo, localDate } = require('../lib/clock');
-const { HISTORY_SESSION, HISTORY_EDIT } = require('../lib/history');
+const { HISTORY_EDIT, readHistoryCard } = require('../lib/history');
 
 const NS = 'gym-local:';
 const FLIES = 'pecs-transverse-shoulder-adduction';
@@ -236,11 +236,9 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
         await bottomNav(page, 'History');
         // The deck opens on today, whose session was just submitted.
         // The card carries the session's total and row times, and the Edit gear.
-        await look('History, a card with its times and Edit gear', (session) => {
-            const item = document.querySelector(session);
-            return !!item && !!item.querySelector('[data-history-total]')
-                && !!item.querySelector('[aria-label="Edit workout"]');
-        }, HISTORY_SESSION);
+        const shown = await readHistoryCard(page);
+        ok(shown.total !== null && shown.edit, 'the History card shows its total and the Edit gear');
+        await look('History, a card with its times and Edit gear', () => true);
 
         await tap(page, HISTORY_EDIT);
         await look('edit workout modal', modalHas, 'Chest Flies');
@@ -290,8 +288,8 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
         await submitDay(emptyPage);
         await dialogsHandled(emptyDialogs, 1, 'the Submit Day with nothing logged alert');
         await bottomNav(emptyPage, 'History');
-        await lookFor(emptyPage)('History, empty',
-            (a) => !!document.querySelector(a + ' .history-rest'), ACTIVE);
+        ok((await readHistoryCard(emptyPage)).rest, 'the empty History shows a rest-day card');
+        await lookFor(emptyPage)('History, empty', () => true);
         await emptyPage.close();
 
         // === Sign-in banner and Settings sign-in states =================

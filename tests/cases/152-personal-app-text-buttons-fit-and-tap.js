@@ -26,7 +26,8 @@
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, waitFor, tap, setNow } = require('../lib/browser');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
-const { ACTIVE, bottomNav } = require('../lib/deck');
+const { bottomNav } = require('../lib/deck');
+const { HISTORY_EDIT, readHistoryCard } = require('../lib/history');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
 const { eq, ok } = require('../lib/assert');
 
@@ -154,8 +155,8 @@ function measureAll(allow) {
         await check('workout header', '.settings-btn', 1);
         await scan(page, 'workout', ratio);
         await bottomNav(page, 'History');
-        await page.waitForSelector('.history-item', { timeout: 8000 });
-        await check('workout History', ACTIVE + ' .history-edit', 1);
+        ok(!(await readHistoryCard(page)).rest, 'History opens on a card with a session');
+        await check('workout History', HISTORY_EDIT, 1);
         await scan(page, 'workout History', ratio);
         await bottomNav(page, 'Workout');
         await tap(page, '.settings-btn');

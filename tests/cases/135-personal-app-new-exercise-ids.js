@@ -32,7 +32,7 @@ const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap } = require('../lib/browser');
 const { workoutEntry } = require('../lib/state');
 const { ACTIVE, readDeckNames, readDeckCard, bottomNav } = require('../lib/deck');
-const { HISTORY_SESSION, historyGoTo } = require('../lib/history');
+const { readHistoryCard } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
@@ -246,10 +246,7 @@ const content = (history) => history.map(({ week, ...w }) => w);
         // --- History tab: old sessions under their logged names ---
         await bottomNav(page, 'History');
         // History opens on today; the old-id session is on its own card.
-        await historyGoTo(page, OLD_SESSION.date);
-        const rows = await page.evaluate((sel) => Array.from(document.querySelectorAll(sel + ' .history-exercise'))
-            .map(r => r.querySelector('.history-exercise-name').textContent.trim() + ': ' +
-                r.querySelector('.history-exercise-data').textContent.trim()), HISTORY_SESSION);
+        const rows = (await readHistoryCard(page, OLD_SESSION.date)).rows.map((r) => r.name + ': ' + r.data);
         ok(rows.includes('Shoulder Press: 255lbs × 4'),
             `History still shows the old Shoulder Press session (rows: ${rows.join(' / ')})`);
         ok(rows.includes('Leg Press: 260lbs × 5'), 'History still shows the old Leg Press session');
