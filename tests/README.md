@@ -91,6 +91,15 @@ need — a card rendering, a key appearing in localStorage — and give
 `waitFor` a label, because that label is the entire error message when it
 times out.
 
+**Calendar days.** A case that compares calendar days pins the page clock with
+`setNow` (in `lib/clock.js`) to an instant after midnight UTC, such as
+`2026-11-25T20:00:00-07:00` (20:00 in the harness's America/Phoenix zone),
+builds its dates from that instant with `daysAgo(now, n)`, and compares them
+with `localDate(iso)`. Never slice an ISO string to get a day: after 17:00
+Phoenix the UTC date is already tomorrow, and a case that does so passes by
+day and fails by evening. Pinned after midnight UTC, that mistake fails on
+every run.
+
 The argument is a substring match on the case name. A filtered run says
 so in its header and footer, so it can't be mistaken for a full one.
 

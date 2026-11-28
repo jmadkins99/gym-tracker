@@ -356,7 +356,12 @@
                 return Promise.all([local.loadAll(), workoutsCol.get(), configDoc.get()])
                     .then(([localData, cloudSnap, cloudCfg]) => {
                         const localHistory = localData.workoutHistory || [];
-                        const dayOf = (w) => String(w.date || '').slice(0, 10);
+                        // Calendar day, as logging compares it. The saved
+                        // timestamp is UTC, so slicing it would call a 18:00
+                        // Phoenix workout the next day.
+                        const dayOf = (w) => new Date(w.date).toDateString();
+                        // The entryId label keeps the UTC date, as before.
+                        const labelOf = (w) => String(w.date || '').slice(0, 10);
                         const cloudDays = new Set(cloudSnap.docs.map((d) => dayOf(d.data())));
 
                         // Local entries for days the cloud doesn't have; if the
@@ -372,7 +377,7 @@
                         });
                         pickedByDay.forEach((w) => {
                             if (!w.entryId) {
-                                w.entryId = 'w-' + dayOf(w) + '-' + Math.random().toString(36).slice(2, 7);
+                                w.entryId = 'w-' + labelOf(w) + '-' + Math.random().toString(36).slice(2, 7);
                             }
                             toUpload.push(w);
                         });

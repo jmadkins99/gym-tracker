@@ -26,22 +26,18 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap, setNow } = require('../lib/browser');
 const { readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq } = require('../lib/assert');
+const { daysAgo } = require('../lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
 const TARGET = 'pecs-transverse-shoulder-adduction';   // default 2.5, pin stack
 const CONTROL = 'calves-ankle-extension';   // default 2.5, never saved
 
-function daysAgo(n) {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - n);
-    return d.toISOString().split('T')[0];
-}
+const NOW = '2026-11-25T20:00:00-07:00';   // 20:00 Phoenix, already the 26th in UTC
 
 async function openManageExercises(page) {
     await page.click('.settings-btn');
@@ -102,12 +98,13 @@ const readRawConfig = (page) =>
     const browser = await launch();
     try {
         const page = await browser.newPage();
+        await setNow(page, NOW);
         const errors = attachConsole(page);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
 
         // Last session hit the top of the range, so the card suggests a bump.
         const history = [workoutEntry({
-            date: daysAgo(7),
+            date: daysAgo(NOW, 7),
             day: 'anterior',
             exercises: [{ id: TARGET, name: 'Chest Flies', weight: '200', reps: '6' }],
         })];

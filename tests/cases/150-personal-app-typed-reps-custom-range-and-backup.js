@@ -18,6 +18,7 @@ const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap, openSett
 const { goToCardById, revealCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { eq } = require('../lib/assert');
+const { setNow, daysAgo } = require('../lib/clock');
 const { HISTORY_SESSION, dateKey, historyGoTo } = require('../lib/history');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -25,16 +26,12 @@ const NS = 'gym-local:';
 const TARGET = 'pecs-transverse-shoulder-adduction';   // Chest Flies, anterior-2
 const CONTROL = 'pecs-shoulder-flexion';              // Low to High Flies, anterior-2
 
-function daysAgo(n) {
-    const d = new Date();
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() - n);
-    return d.toISOString();
-}
-const today = () => daysAgo(0).slice(0, 10);
+// Pinned after midnight UTC (20:00 Phoenix), when the UTC date is already
+// tomorrow, so every date below comes from this instant.
+const NOW = '2026-11-25T20:00:00-07:00';
 
 const flies = (daysBack, weight, reps, extra = {}) => workoutEntry({
-    date: daysAgo(daysBack), day: 'anterior-2',
+    date: daysAgo(NOW, daysBack), day: 'anterior-2',
     exercises: [{ id: TARGET, name: 'Chest Flies', weight, reps, ...extra }] });
 
 // Tap Settings' Close and wait for the modal to be gone.
@@ -134,6 +131,7 @@ async function changeIncrement(page, step) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.reload({ waitUntil: 'networkidle0' });

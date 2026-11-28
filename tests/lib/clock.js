@@ -33,4 +33,23 @@ async function setNow(page, isoString) {
     await page.evaluateOnNewDocument(CLOCK_JS, ms);
 }
 
-module.exports = { setNow };
+// ISO timestamp of local noon, n calendar days before the instant `now` (an
+// ISO string or anything Date accepts). Noon keeps the stamp well away from a
+// day boundary in either direction. Local means the harness's America/Phoenix
+// zone, which run.sh and lib/browser.js set for Node as well.
+function daysAgo(now, n) {
+    const d = new Date(now);
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - n);
+    return d.toISOString();
+}
+
+// The local calendar day of a timestamp, as YYYY-MM-DD. After 17:00 Phoenix
+// the UTC date is already tomorrow, so never compare iso.slice(0, 10).
+function localDate(iso) {
+    const d = new Date(iso);
+    const pad = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+
+module.exports = { setNow, daysAgo, localDate };
