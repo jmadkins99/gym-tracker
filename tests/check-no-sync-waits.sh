@@ -27,7 +27,8 @@
 # To use setTimeout on purpose (simulating slow work the case then polls for),
 # put `// allow-sync-wait: <reason>` on the call's line. The same goes for
 # `// allow-history-selector: <reason>` and `// allow-set-viewport: <reason>`.
-# A marker with no reason allows nothing.
+# A marker with no reason allows nothing. allow-sync-wait may sit on any line of
+# the call; the other two must sit on the line the string or the call starts on.
 #
 # Compares the working tree (uncommitted and untracked cases included).
 # CACHE_BUST_BASE overrides the base ref, as in check-cache-bust.sh.
@@ -39,14 +40,18 @@ if ! BASE="$(git merge-base HEAD "$BASE_REF" 2>/dev/null)"; then
     echo "no-sync-waits: no $BASE_REF to compare with (CI must fetch full history); FAIL"
     exit 1
 fi
-if [ ! -d tests/node_modules/@babel/standalone ]; then
+# BABEL_STANDALONE points at another copy of Babel (the guardrail self-test uses
+# it so fixtures need not each hold the 37 MB package).
+BABEL_STANDALONE="${BABEL_STANDALONE:-$ROOT/tests/node_modules/@babel/standalone}"
+export BABEL_STANDALONE
+if [ ! -d "$BABEL_STANDALONE" ]; then
     (cd tests && npm install --silent --no-audit --no-fund) >&2 ||
         { echo "no-sync-waits: could not install tests/node_modules; FAIL"; exit 1; }
 fi
 BASE="$BASE" node - <<'JS'
 const { execFileSync } = require('child_process');
 const fs = require('fs');
-const B = require(process.cwd() + '/tests/node_modules/@babel/standalone');
+const B = require(process.env.BABEL_STANDALONE);
 const traverse = B.packages.traverse.default || B.packages.traverse;
 const BASE = process.env.BASE;
 const PATHSPEC = 'tests/cases/*.js';
@@ -118,10 +123,10 @@ function scan(src) {
         if (/allow-history-selector:\s*\S/.test(c.value)) allowedHistory.add(c.loc.start.line);
         if (/allow-set-viewport:\s*\S/.test(c.value)) allowedViewport.add(c.loc.start.line);
     }
-    const isAllowed = (set, node) => {
-        for (let l = node.loc.start.line; l <= node.loc.end.line; l++) if (set.has(l)) return true;
-        return false;
-    };
+    // An allow-history-selector / allow-set-viewport escape counts only on the
+    // line the flagged node starts on, so a marker elsewhere in a multiline
+    // call (a later argument, the closing line) does not clear it.
+    const isAllowed = (set, node) => set.has(node.loc.start.line);
     const out = [];
     traverse(ast, {
         'CallExpression|OptionalCallExpression'(path) {
