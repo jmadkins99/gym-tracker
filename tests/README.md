@@ -424,13 +424,22 @@ If your test stays green when you sabotage the code, the test is
 asserting the wrong thing.
 
 **UTC-day check and guardrail self-test.** `bash check-utc-days.sh` scans app
-and test code and fails on a workout `.date` sliced to ten characters, or
-`toISOString()` sliced to ten characters or split on `T`, naming each file and
-line. A line that really means UTC carries `utc-ok: <reason>`; a marker with
-no reason fails. `bash check-guardrails.sh` is the shared self-test: it plants
-each violation in a temporary copy, expects the check to fail, and expects a
-pass on a clean copy. To cover a new rule, add a planter function and one line
-to its `ENTRIES` table. CI's `guardrails` job runs both.
+and test code (including the runner self-test cases) and fails on a workout
+`.date` sliced to ten characters, or `toISOString()` sliced to ten characters or
+split on `T`, naming each file and line. A chain split across lines (the next
+line starts with a dot) counts as one finding. A line that really means UTC
+carries `utc-ok: <reason>` in a comment; the same text inside a string clears
+nothing, and a marker with no reason fails. `bash check-guardrails.sh` is the
+shared self-test: it snapshots the working tree once, copies the snapshot per
+fixture (a failed setup step fails the run), plants each violation in a copy,
+expects the check to fail, and expects a pass on a clean copy, the sync-waits
+ratchet included. Fixtures borrow Babel through `BABEL_STANDALONE` instead of
+copying `node_modules`. To cover a new rule, add a planter function and one
+line to its `ENTRIES` table. CI's `guardrails` job runs both.
+
+The sync-waits ratchet accepts `allow-history-selector` and `allow-set-viewport`
+only on the line the flagged string or call starts on; a marker on a later line
+of a multiline call clears nothing.
 
 **Shellcheck.** `bash check-shellcheck.sh` lints every `*.sh` under `tests/` at
 warning severity (errors and warnings fail; info and style notes do not). Fix a
