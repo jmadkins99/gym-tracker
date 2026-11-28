@@ -7,7 +7,13 @@
 #     hit-testing, so a tap an overlay blocks still passes; use tap() from
 #     lib/browser.js, a real click, or ElementHandle.click() from Node, or
 #   - a fixed sleep: a sleep(, setTimeout( or waitForTimeout( call (they race
-#     and slow the suite; use waitFor() from lib/browser.js, which polls).
+#     and slow the suite; use waitFor() from lib/browser.js, which polls),
+#   - a History selector: a string or template holding `.history-` or
+#     `data-history-` (read a card with readHistoryCard() and move with
+#     historyGoTo() / historyPress() from lib/history.js; a field the reader
+#     lacks is added to the reader), or
+#   - a direct setViewport( call (use resizeTo() from lib/browser.js, which
+#     waits for the app to re-fit its shell to the new size).
 # Lines already on main are left alone, so existing cases stay as they are
 # until a later ticket migrates them.
 #
@@ -19,7 +25,9 @@
 # that does not parse FAILS the check rather than passing it.
 #
 # To use setTimeout on purpose (simulating slow work the case then polls for),
-# put `// allow-sync-wait: <reason>` on the call's line.
+# put `// allow-sync-wait: <reason>` on the call's line. The same goes for
+# `// allow-history-selector: <reason>` and `// allow-set-viewport: <reason>`.
+# A marker with no reason allows nothing.
 #
 # Compares the working tree (uncommitted and untracked cases included).
 # CACHE_BUST_BASE overrides the base ref, as in check-cache-bust.sh.
@@ -78,6 +86,7 @@ try {
 
 const BROWSER_CALLS = new Set(['evaluate', '$eval', '$$eval', 'evaluateHandle', 'waitForFunction', 'evaluateOnNewDocument',
     'waitFor']); // the harness's waitFor(page, label, fn) runs fn in the page
+const HISTORY_SELECTOR = /\.history-|data-history-/;
 const SLEEPS = new Set(['sleep', 'setTimeout', 'waitForTimeout']);
 const nameOf = (callee) => callee.type === 'Identifier' ? callee.name
     : (callee.type === 'MemberExpression' || callee.type === 'OptionalMemberExpression') && !callee.computed &&
@@ -103,14 +112,25 @@ function scan(src) {
             }
         },
     });
-    const allowed = new Set();
-    for (const c of ast.comments || []) if (/allow-sync-wait:\s*\S/.test(c.value)) allowed.add(c.loc.start.line);
+    const allowed = new Set(), allowedHistory = new Set(), allowedViewport = new Set();
+    for (const c of ast.comments || []) {
+        if (/allow-sync-wait:\s*\S/.test(c.value)) allowed.add(c.loc.start.line);
+        if (/allow-history-selector:\s*\S/.test(c.value)) allowedHistory.add(c.loc.start.line);
+        if (/allow-set-viewport:\s*\S/.test(c.value)) allowedViewport.add(c.loc.start.line);
+    }
+    const isAllowed = (set, node) => {
+        for (let l = node.loc.start.line; l <= node.loc.end.line; l++) if (set.has(l)) return true;
+        return false;
+    };
     const out = [];
     traverse(ast, {
         'CallExpression|OptionalCallExpression'(path) {
             const name = nameOf(path.node.callee);
             let what = null;
-            if (SLEEPS.has(name)) what = 'fixed wait ' + name + '() (use waitFor)';
+            if (name === 'setViewport') {
+                if (isAllowed(allowedViewport, path.node)) return;
+                what = 'direct setViewport() (use resizeTo from lib/browser.js)';
+            } else if (SLEEPS.has(name)) what = 'fixed wait ' + name + '() (use waitFor)';
             else if (name === 'click' && path.node.arguments.length === 0 &&
                      path.findParent((p) => browserFns.has(p.node))) {
                 what = 'DOM .click() inside a browser-context callback (use tap())';
@@ -119,6 +139,13 @@ function scan(src) {
             const { start, end } = path.node.loc;
             for (let l = start.line; l <= end.line; l++) if (allowed.has(l)) return;
             out.push({ line: start.line, endLine: end.line, what });
+        },
+        'StringLiteral|TemplateElement'(path) {
+            const text = path.node.type === 'StringLiteral' ? path.node.value : path.node.value.raw;
+            if (!HISTORY_SELECTOR.test(text) || isAllowed(allowedHistory, path.node)) return;
+            const { start, end } = path.node.loc;
+            out.push({ line: start.line, endLine: end.line,
+                what: 'History selector in a case (use readHistoryCard / historyGoTo / historyPress from lib/history.js)' });
         },
     });
     return out;
@@ -136,6 +163,6 @@ for (const [file, lines] of added) {
         if (hit) { console.log(`no-sync-waits: ${file}:${f.line}: ${f.what}`); fail = true; }
     }
 }
-if (!fail) console.log('no-sync-waits: OK (no added DOM .click() or fixed sleep in tests/cases)');
+if (!fail) console.log('no-sync-waits: OK (no added DOM .click(), fixed sleep, History selector or direct setViewport in tests/cases)');
 process.exit(fail ? 1 : 0);
 JS

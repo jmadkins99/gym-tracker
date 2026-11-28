@@ -415,6 +415,25 @@ async function waitForPageTime(page, label, ms) {
     await waitFor(page, label, (t) => Date.now() >= t, ms);
 }
 
+// Resizes the page to width x height and returns once the app has re-fit to
+// it. `page.setViewport` returns before the app hears about the new size: it
+// sizes its shell from the visualViewport `resize` event, which arrives
+// later, so a measurement taken straight after reads the old layout (case 155
+// failed on CI only for this). Done when the bottom nav (the workout app's and
+// the weight app's both carry `.bottom-nav`) sits on the new bottom edge.
+// Keeps the rest of the viewport (scale factor, mobile and touch flags). Needs
+// the app mounted, so it waits for the nav to exist and times out loudly if
+// the page has none. A case never calls `page.setViewport` itself (the ratchet
+// in tests/check-no-sync-waits.sh flags it).
+async function resizeTo(page, width, height) {
+    await page.setViewport({ ...page.viewport(), width, height });
+    await waitFor(page, `the shell to fit a ${width}x${height} screen`, (w, h) => {
+        const nav = document.querySelector('.bottom-nav');
+        return !!nav && window.innerWidth === w && window.innerHeight === h &&
+            Math.abs(nav.getBoundingClientRect().bottom - window.innerHeight) < 2;
+    }, width, height);
+}
+
 // The two conditions almost every case waits on.
 const waitForStorageKey = (page, ns, key) =>
     waitFor(page, `${key} to appear in localStorage`,
@@ -426,4 +445,4 @@ const waitForCards = (page) =>
 
 module.exports = { launch, launchChrome, setNow, TIME_ZONE, attachConsole, waitForApp, readCards, selectDayType, readDayToggle,
                    openSettings, closeSettings, openManageExercises,
-                   waitFor, waitForPageTime, tap, waitForStorageKey, waitForCards };
+                   resizeTo, waitFor, waitForPageTime, tap, waitForStorageKey, waitForCards };
