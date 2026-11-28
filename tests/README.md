@@ -70,6 +70,14 @@ cases folder) and `TEST_OUT_DIR` (the last-run folder), which exist only for
 it. Because the runner deletes the output folder at the start of a run, an
 explicit `TEST_OUT_DIR` is refused unless it is missing, empty, or holds the
 `.runner-last-run` marker an earlier run wrote. CI's `guardrails` job runs it.
+kanban's runner is a copy of this one: when you fix either `run.sh` or its
+self-test, check the same fix against the other and open a ticket if it is
+missing there.
+
+**Settings are checked first.** `TEST_SHARD` must be `i/n` in decimal with
+1 <= i <= n (`2/4`, not `1`, `0/4`, `5/4` or `1/08`), and `TEST_JOBS` a whole
+number of 1 or more. Anything else is rejected with a message before anything
+runs. A failed `npm install` stops the run with a non-zero exit.
 An interrupted run (Ctrl+C, kill) still publishes a log for every case that
 had started and a `summary.txt` marked `INTERRUPTED`.
 
@@ -142,11 +150,14 @@ copies this convention exactly, so change both together:
 The pid is bash's own `$$`, which in Git Bash is the MSYS pid, not the Windows
 one. Every runner is a Git Bash process, so they all see the same pids and
 `kill -0` works across them. A crash can leave a pid that an unrelated process
-later reuses, and a run killed in the few milliseconds between claiming a stale
-lock and retiring it leaves that lock claimed; delete the directory by hand if
-a run waits on a holder that is not a test run, or on a stale lock for good. `check-runner.sh` covers the default path, waiting, reporting
-the holder, stale takeover (including several runs racing for one stale lock)
-and release on SIGTERM.
+later reuses. A run killed in the few milliseconds between claiming a stale
+lock and retiring it leaves its claim folder behind, but a claim older than 60
+seconds counts as stale: a waiter moves it aside and tries again, so the lock
+can't wedge. Delete the directory by hand only if a run waits on a holder that
+is not a test run. `check-runner.sh` covers the default path (inside its own
+temp folder, never the real lock, which it proves it left alone), waiting,
+reporting the holder, stale takeover (including several runs racing for one
+stale lock, an old claim and a fresh claim) and release on SIGTERM.
 
 ### Requirements
 

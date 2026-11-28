@@ -51,6 +51,12 @@ ONLY="${TEST_CASES:-}"
 # pipeline that produced nothing) must never quietly become a full run.
 ONLY_SET="${TEST_CASES+x}"
 JOBS="${TEST_JOBS:-8}"   # also the number of slot Chromes
+# Whole decimal number, no leading zero or sign: refuse anything else before
+# anything runs (a typo must not start a broken run).
+if ! [[ "$JOBS" =~ ^[1-9][0-9]*$ ]]; then
+    echo "TEST_JOBS must be a whole number of 1 or more, got: $JOBS"
+    exit 1
+fi
 CASE_TIMEOUT="${TEST_CASE_TIMEOUT:-120}"
 
 # TEST_SHARD=i/n runs every n-th case starting at the i-th (1-based), so n
@@ -60,8 +66,9 @@ CASE_TIMEOUT="${TEST_CASE_TIMEOUT:-120}"
 SHARD="${TEST_SHARD:-}"
 if [ -n "$SHARD" ]; then
     SHARD_I="${SHARD%/*}"; SHARD_N="${SHARD#*/}"
-    if ! [[ "$SHARD_I" =~ ^[0-9]+$ && "$SHARD_N" =~ ^[0-9]+$ ]] ||
-       [ "$SHARD_I" -lt 1 ] || [ "$SHARD_I" -gt "$SHARD_N" ]; then
+    # Whole decimal numbers without leading zeros: bash arithmetic reads 08 as
+    # a bad octal number. Also rejects a bare `1`, `0/4` and `5/4`.
+    if ! [[ "$SHARD" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || [ "$SHARD_I" -gt "$SHARD_N" ]; then
         echo "TEST_SHARD must look like 2/4 (shard 2 of 4), got: $SHARD"
         exit 1
     fi
@@ -117,7 +124,10 @@ if [ -n "${TEST_CASES_DIR:-}" ] && [ "${TEST_SLOT_CHROME:-}" != 1 ]; then SLOT_C
 # cases, which are plain node scripts unless they use Chrome.
 if [ ! -d node_modules ] && [ "$SLOT_CHROME" = 1 ] && [ -z "${TEST_CASES_DIR:-}" ]; then
     echo "Installing test dependencies..."
-    npm install --silent --no-audit --no-fund
+    if ! npm install --silent --no-audit --no-fund; then
+        echo "npm install failed. Nothing was run."
+        exit 1
+    fi
 fi
 
 # Collect the cases to run, in filename order.
@@ -221,9 +231,12 @@ echo
 #             (the INT and TERM traps turn into `exit`).
 # A pid can be reused by an unrelated process after a crash; the run then waits
 # for it until it ends. A run killed between claiming a stale lock and retiring
-# it (a few milliseconds) leaves that lock claimed for good, and so does a
-# leftover claim folder in a lock whose holder then dies before writing its
-# info. Delete the directory by hand if any of these ever happens.
+# it (a few milliseconds) leaves a claim folder behind in that lock. A claim
+# folder older than 60 seconds (its mtime) is stale: a waiter that fails to make
+# its own claim moves an old one aside in one rename and deletes it, then tries
+# again, so a dead waiter can't wedge the lock. A claim left in a lock whose
+# holder then dies before writing its info is dealt with the same way once it is
+# 60 s old. If a lock still wedges, delete the directory by hand.
 
 # claim_dir <dir>: makes <dir> and succeeds only for the one call that made it.
 # A bare `mkdir` can't promise that: the uutils coreutils that Ubuntu 26.04
@@ -284,7 +297,20 @@ release_lock() {
 # own watch-<pid> folder inside it; the folder still being there proves it is
 # still the same lock and not a new one that is about to write its info.
 takeover_stale() {
-    claim_dir "$LOCK_DIR/takeover-$1-$2" || return 0
+    local claim="$LOCK_DIR/takeover-$1-$2" mtime aside
+    if ! claim_dir "$claim"; then
+        # Someone else holds the claim. A real claim lives for milliseconds, so
+        # one older than 60 s belongs to a waiter that died: move it aside (one
+        # atomic rename, so only one waiter wins) and let the loop try again.
+        mtime=$(stat -c %Y "$claim" 2>/dev/null) || return 0
+        if [ $(( $(date +%s) - mtime )) -gt 60 ]; then
+            aside="$claim.stale.$$.$RANDOM"
+            if mv -T "$claim" "$aside" 2>/dev/null; then
+                rm -rf "$aside" 2>/dev/null
+            fi
+        fi
+        return 0
+    fi
     if [ -z "$1" ] && [ ! -d "$LOCK_DIR/watch-$$" ]; then           # not the lock it watched
         return 0                                    # leave the claim: see Stale above
     fi
