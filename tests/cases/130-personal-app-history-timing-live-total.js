@@ -31,10 +31,10 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, tap } = require('../lib/browser');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { waitForDeckToSettle } = require('../lib/deck');
-const { HISTORY_CARD, historyGoTo } = require('../lib/history');
+const { readHistoryCard, historyGoTo } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
@@ -63,20 +63,13 @@ const SUBMITTED = [
 
 // What the shown History card says about its session's time: the total after
 // the day label (" · 58m", plus " so far" while live) and each row's M:SS.
-function readTiming(page) {
-    return page.evaluate((card) => {
-        const root = document.querySelector(card);
-        const totalEl = root.querySelector('[data-history-total]');
-        const text = totalEl ? totalEl.textContent.replace(/^\s*·\s*/, '').trim() : null;
-        return {
-            live: !!text && / so far$/.test(text),
-            total: text ? text.replace(/ so far$/, '') : null,
-            rows: Array.from(root.querySelectorAll('[data-history-time]')).map(r => [
-                r.getAttribute('data-history-time'),
-                r.textContent.trim(),
-            ]),
-        };
-    }, HISTORY_CARD);
+async function readTiming(page) {
+    const card = await readHistoryCard(page);
+    return {
+        live: !!card.total && / so far$/.test(card.total),
+        total: card.total ? card.total.replace(/ so far$/, '') : null,
+        rows: card.rows.filter((r) => r.time !== null).map((r) => [r.id, r.time + (r.estimated ? ' *' : '')]),
+    };
 }
 
 // Reads the shown History card once its total is on screen (a card holds one
@@ -84,24 +77,26 @@ function readTiming(page) {
 // gets its own seed).
 async function openTiming(page) {
     await waitForDeckToSettle(page);
-    await waitFor(page, 'the card total', (card) =>
-        !!document.querySelector(card + ' [data-history-total]'), HISTORY_CARD);
-    return readTiming(page);
+    const until = Date.now() + 8000;
+    for (;;) {
+        const timing = await readTiming(page);
+        if (timing.total !== null) return timing;
+        if (Date.now() > until) throw new Error('the card total never appeared');
+    }
 }
 
 // Move the page's clock on, then wait for the card's next tick to show it.
 async function advanceTo(page, ms, expectedTotal) {
     await page.evaluate((ms) => window.__advanceClock(ms), ms);
-    await page.waitForFunction((card, t) => {
-        const el = document.querySelector(card + ' [data-history-total]');
-        return !!el && el.textContent.replace(/^\s*·\s*/, '').replace(/ so far$/, '').trim() === t;
-    }, { timeout: 8000 }, HISTORY_CARD, expectedTotal)
-        .catch(async () => {
-            const got = await readTiming(page);
+    const until = Date.now() + 8000;
+    for (;;) {
+        const got = await readTiming(page);
+        if (got.total === expectedTotal) return got;
+        if (Date.now() > until) {
             throw new Error(`total never reached ${JSON.stringify(expectedTotal)}; ` +
                 `last read ${JSON.stringify(got.total)}`);
-        });
-    return readTiming(page);
+        }
+    }
 }
 
 (async () => {

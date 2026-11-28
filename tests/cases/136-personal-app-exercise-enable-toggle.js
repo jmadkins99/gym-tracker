@@ -25,7 +25,7 @@ const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
 const { readDeckNames, activeName, goToCard, revealCard, logCard, todayWorkout, bottomNav } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
-const { HISTORY_CARD, historyGoTo } = require('../lib/history');
+const { readHistoryCard } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
@@ -166,9 +166,7 @@ const listNames = (page) => page.evaluate(() =>
 
         // === 3. History =====================================================
         await bottomNav(page, 'History');
-        await historyGoTo(page, session.date);
-        const rows = await page.evaluate((card) => Array.from(document.querySelectorAll(card + ' .history-exercise-name'))
-            .map(e => e.textContent.trim()), HISTORY_CARD);
+        const rows = (await readHistoryCard(page, session.date)).rows.map((r) => r.name);
         ok(!rows.includes(nameOf(JM)), 'History hides a disabled row that was not logged');
         ok(rows.includes(nameOf(CP)), 'and keeps a disabled row that was');
         eq(rows.length, roster.length - 1, 'every other row is still there');

@@ -29,7 +29,7 @@ const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType, waitFor, setNow, tap } = require('../lib/browser');
 const { ACTIVE, readDeckCard, goToCardById, revealCard, logCard, waitForDeckToSettle } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
-const { HISTORY_CARD, HISTORY_SESSION, HISTORY_EDIT, historyGoTo } = require('../lib/history');
+const { HISTORY_EDIT, historyGoTo, readHistoryCard } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
 const { daysAgo, localDate } = require('../lib/clock');
 
@@ -263,13 +263,10 @@ const readStore = (page) => page.evaluate((ns) =>
 
         await tap(page, '.bottom-nav-btn', { text: /History/ });
         // One card per date: today's session, then each seeded session, newest first.
-        const readFlies = () => page.evaluate((sel) => Array.from(document.querySelectorAll(sel + ' .history-exercise'))
-            .filter(r => r.querySelector('.history-exercise-name').textContent.trim() === 'Chest Flies')
-            .map(r => !!r.querySelector('[data-pr-badge]')), HISTORY_SESSION);
         const badges = [];
         for (const date of [NOW, ...history.map(w => w.date)]) {
-            await historyGoTo(page, date);
-            badges.push(...await readFlies());
+            const card = await readHistoryCard(page, date);
+            badges.push(...card.rows.filter((r) => r.name === 'Chest Flies').map((r) => r.pr !== null));
         }
         eq(badges, [true, false, false, false],
             'History badges today (typed 3 over 2); older sessions keep their verdicts, the unstamped 200 x 3 stays failed');
