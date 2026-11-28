@@ -22,8 +22,9 @@
 //   (7) When the date rolls over with History open, the deck gains the new
 //       today at the end and stays on the card being read.
 //
-// The clock starts at Wed 25 Nov 2026, noon in the harness's Phoenix time zone,
-// and can be pushed forward by the case, as in case 145.
+// The clock starts at Wed 25 Nov 2026, 20:00 in the harness's Phoenix time
+// zone (already the 26th in UTC, so a UTC day comparison would go wrong), and
+// can be pushed forward by the case, as in case 145.
 
 const path = require('path');
 const { start } = require('../lib/server');
@@ -36,7 +37,7 @@ const { eq, ok } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
-const START = Date.parse('2026-11-25T12:00:00-07:00');
+const START = Date.parse('2026-11-25T20:00:00-07:00');
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const CURLS = 'biceps-elbow-flexion-with-shoulder-extension';
@@ -106,7 +107,9 @@ async function setVisibility(page, state) {
         await waitForApp(page);
         await bottomNav(page, 'History');
         eq(await shownDate(page), '2026-11-25', 'with no sessions History is today');
-        ok((await readHistoryCard(page)).rest, 'a rest day');
+        const empty = await readHistoryCard(page);
+        eq(empty.restText, 'No workout', 'a rest day');
+        eq(empty.buttons, 0, 'with no buttons');
         eq(await disabled(page), { back: true, prev: true, next: true, forward: true },
             'and the only card, so every footer button is disabled');
 
@@ -126,10 +129,12 @@ async function setVisibility(page, state) {
         await historyPress(page, 'next');
         eq(await shownDate(page), '2026-11-25', '› goes forward to today');
         card = await readHistoryCard(page);
-        ok(card.rest, 'today has no session: a rest day reads "No workout"');
+        ok(card.rest, 'today has no session: a rest day');
+        eq(card.restText, 'No workout', 'and reads "No workout"');
         eq(card.heading, 'Wednesday, November 25, 2026', 'with its full date');
         eq(card.label, null, 'and no day label');
         eq(card.edit, false, 'and no Edit gear');
+        eq(card.buttons, 0, 'and no buttons at all');
         eq(card.total, null, 'and no total');
         eq(await disabled(page), { back: false, prev: false, next: true, forward: true },
             'on today only the backward controls are live');
@@ -159,7 +164,9 @@ async function setVisibility(page, state) {
         // === (3) 7-day jumps ===============================================
         await historyPress(page, 'back');
         eq(await shownDate(page), '2026-11-17', '← Week moves exactly 7 dates');
-        ok((await readHistoryCard(page)).rest, '17 Nov is a rest day');
+        card = await readHistoryCard(page);
+        eq(card.restText, 'No workout', '17 Nov is a rest day');
+        eq(card.buttons, 0, 'with no buttons');
         await historyPress(page, 'forward');
         eq(await shownDate(page), '2026-11-24', 'Week → moves exactly 7 dates forward');
         await historyPress(page, 'forward');
@@ -186,7 +193,8 @@ async function setVisibility(page, state) {
         // === (5) Times and the Edit gear ===================================
         card = await readHistoryCard(page);
         eq(card.label, 'Anterior', '18 Nov is the Anterior session');
-        eq(card.total, '4m', 'its total follows the day label');
+        eq(card.totalText, ' · 4m', 'its total follows the day label, after the dot');
+        eq(card.total, '4m', 'and reads 4m');
         eq(timesOf(card), { [FLIES]: '4:00' }, 'and the row shows its own time');
         ok(card.edit, 'the timed session offers the Edit gear');
         await tap(page, HISTORY_EDIT);
@@ -217,7 +225,9 @@ async function setVisibility(page, state) {
         await waitForFootEnabled(page, 'next');
         eq(await shownDate(page), '2026-11-20', 'the rollover leaves you on the card you were reading');
         await historyGoTo(page, '2026-11-26');
-        ok((await readHistoryCard(page)).rest, 'the new today is a rest day');
+        card = await readHistoryCard(page);
+        eq(card.restText, 'No workout', 'the new today is a rest day');
+        eq(card.buttons, 0, 'with no buttons');
         eq((await disabled(page)).forward, true, 'and is the deck\'s last card');
 
         // Another midnight passes with the app on screen (no visibilitychange):
