@@ -29,6 +29,7 @@ const { ACTIVE, goToCardById, revealCard, logCard, waitForDeckToSettle } = requi
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { HISTORY_CARD, HISTORY_SESSION, HISTORY_EDIT, historyGoTo, dateKey } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
+const { daysAgo, localDate } = require('../lib/clock');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
@@ -40,16 +41,9 @@ const CONTROL = 'pecs-shoulder-flexion';              // Low to High Flies, ante
 // it with the local date is what broke this case after 17:00 Phoenix (#48), so
 // days are compared by local date and the case runs at that hour every time.
 const NOW = '2026-11-25T20:00:00-07:00';
-function daysAgo(n) {
-    const d = new Date(NOW);
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() - n);
-    return d.toISOString();
-}
-const localDate = (iso) => new Date(iso).toDateString();
 
 const flies = (daysBack, weight, reps, extra = {}) => workoutEntry({
-    date: daysAgo(daysBack), day: 'anterior-2',
+    date: daysAgo(NOW, daysBack), day: 'anterior-2',
     exercises: [{ id: TARGET, name: 'Chest Flies', weight, reps, ...extra }] });
 
 async function setup(page, VERSION, history, overrides = { increment: 0 }) {
@@ -228,7 +222,7 @@ async function changeIncrement(page, step) {
 
         // --- History edit: placeholder, stamp, invalid input ---------------------
         await setup(page, VERSION, [flies(7, '200', '2', { noRange: true }),
-            workoutEntry({ date: daysAgo(14), day: 'anterior-2', exercises: [
+            workoutEntry({ date: daysAgo(NOW, 14), day: 'anterior-2', exercises: [
                 { id: TARGET, name: 'Chest Flies', weight: '190', reps: '5', repMin: 4, repMax: 6 }] })]);
         // Logging the other exercise creates today's workout with blank rows.
         await goToCardById(page, CONTROL);
@@ -270,7 +264,7 @@ async function changeIncrement(page, step) {
         await setup(page, VERSION, []);
         const week = await page.evaluate(() => Number(document.body.innerText.match(/Week (\d+)/)[1]));
         const legacyRow = (row) => [{ ...workoutEntry({
-            date: daysAgo(0), day: 'upper', submitted: false, exercises: [
+            date: daysAgo(NOW, 0), day: 'upper', submitted: false, exercises: [
                 { id: TARGET, name: 'Chest Flies', type: undefined, ...row }] }), week }];
         await setup(page, VERSION, legacyRow({ weight: '200', reps: '8' }));
         await openEdit(page);
@@ -295,7 +289,7 @@ async function changeIncrement(page, step) {
         await setup(page, VERSION, []);
         const thisWeek = await page.evaluate(() => Number(document.body.innerText.match(/Week (\d+)/)[1]));
         await setup(page, VERSION, [{ ...workoutEntry({
-            date: daysAgo(0), day: 'anterior-2', submitted: false, exercises: [
+            date: daysAgo(NOW, 0), day: 'anterior-2', submitted: false, exercises: [
                 { id: TARGET, name: 'Chest Flies', weight: '200', reps: '5', repMin: 4, repMax: 6 }] }), week: thisWeek }]);
         await openEdit(page);
         await typeInto(page, '[data-t="w"]', '205');

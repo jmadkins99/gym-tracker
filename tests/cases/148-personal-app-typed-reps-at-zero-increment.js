@@ -31,6 +31,7 @@ const { ACTIVE, readDeckCard, goToCardById, revealCard, logCard, waitForDeckToSe
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { HISTORY_CARD, HISTORY_SESSION, HISTORY_EDIT, historyGoTo } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
+const { daysAgo, localDate } = require('../lib/clock');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
@@ -42,25 +43,18 @@ const CONTROL = 'pecs-shoulder-flexion';              // stays on the 2.5 seed
 // it with the local date is what broke this case after 17:00 Phoenix (#48), so
 // days are compared by local date and the case runs at that hour every time.
 const NOW = '2026-11-25T20:00:00-07:00';
-function daysAgo(n) {
-    const d = new Date(NOW);
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() - n);
-    return d.toISOString();
-}
-const localDate = (iso) => new Date(iso).toDateString();
 
 const ex = (id, name, weight, reps, extra = {}) => ({ id, name, weight, reps, ...extra });
 
 // Newest first. The 14-day-old 200 x 3 was logged under the default 3-6 range
 // (no stamp), so it was a failed set then and still is.
 const history = [
-    workoutEntry({ date: daysAgo(7), day: 'anterior-2', exercises: [
+    workoutEntry({ date: daysAgo(NOW, 7), day: 'anterior-2', exercises: [
         ex(TARGET, 'Chest Flies', '200', '2', { noRange: true }),
         ex(CONTROL, 'Low to High Flies', '100', '5')] }),
-    workoutEntry({ date: daysAgo(14), day: 'anterior-2', exercises: [
+    workoutEntry({ date: daysAgo(NOW, 14), day: 'anterior-2', exercises: [
         ex(TARGET, 'Chest Flies', '200', '3')] }),
-    workoutEntry({ date: daysAgo(21), day: 'anterior-2', exercises: [
+    workoutEntry({ date: daysAgo(NOW, 21), day: 'anterior-2', exercises: [
         ex(TARGET, 'Chest Flies', '200', '2')] }),
 ];
 
