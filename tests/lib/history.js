@@ -205,4 +205,10 @@ async function readHistoryCard(page, date) {
     }, HISTORY_CARD);
 }
 
-module.exports = { readHistoryCard, waitForShown, waitForFootEnabled, scrollHistoryCard, HISTORY_CARD, HISTORY_SESSION, HISTORY_EDIT, dateKey, shownDate, footDisabled, historyPress, historyGoTo };
+// The dates of the mounted History cards that draw a PR flame. The deck mounts
+// a card and its neighbours at once, so this spans more than the shown card.
+const flameCardDates = (page) => page.evaluate(() => Array.from(new Set(
+    Array.from(document.querySelectorAll('.pr-flame'))
+        .map((f) => f.closest('[data-history-date]').getAttribute('data-history-date')))));
+
+module.exports = { flameCardDates, readHistoryCard, waitForShown, waitForFootEnabled, scrollHistoryCard, HISTORY_CARD, HISTORY_SESSION, HISTORY_EDIT, dateKey, shownDate, footDisabled, historyPress, historyGoTo };

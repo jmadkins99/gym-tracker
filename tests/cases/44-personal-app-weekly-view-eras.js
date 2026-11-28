@@ -41,7 +41,7 @@ const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, tap, waitFor } = require('../lib/browser');
 const { bottomNav, waitForDeckToSettle } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
-const { HISTORY_SESSION, HISTORY_EDIT, dateKey, historyGoTo } = require('../lib/history');
+const { HISTORY_EDIT, dateKey, historyGoTo, readHistoryCard } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
@@ -163,14 +163,8 @@ const MIXED_DAY_IDS = [
 async function historyItems(page, dates) {
     const items = [];
     for (const date of dates) {
-        await historyGoTo(page, date);
-        items.push(await page.evaluate((session) => {
-            const item = document.querySelector(session);
-            return {
-                heading: item.querySelector('.history-date')?.textContent?.trim() || '',
-                rows: Array.from(item.querySelectorAll('.history-exercise-name')).map(e => e.textContent.trim()),
-            };
-        }, HISTORY_SESSION));
+        const card = await readHistoryCard(page, date);
+        items.push({ heading: card.heading, rows: card.rows.map((r) => r.name) });
     }
     return items;
 }

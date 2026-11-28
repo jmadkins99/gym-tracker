@@ -538,8 +538,13 @@ async function submitDay(page) {
     return true;
 }
 
+// Is the Workout tab's deck mounted? (History has a deck of its own, which
+// this does not count.)
+const workoutDeckMounted = (page) =>
+    page.evaluate(() => !!document.querySelector('.deck:not(.history-deck)'));
+
 module.exports = {
-    ACTIVE, DEFAULT_NS,
+    ACTIVE, DEFAULT_NS, workoutDeckMounted,
     swipe, swipeFrom, revealCard, isRevealed, logCard,
     recordGestures, gestures, resetGestures, RAIL_MS, activeExerciseId,
     activeName, deckPosition, deckIndex, onFinishCard,

@@ -32,7 +32,7 @@ const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType, tap } = require('../lib/browser');
 const { ACTIVE, bottomNav, goToCardById, revealCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
-const { HISTORY_SESSION, historyGoTo } = require('../lib/history');
+const { readHistoryCard } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
@@ -94,31 +94,14 @@ function buildHistory() {
     }));
 }
 
-// The session on the shown History card, as { name -> badge }.
-const readSession = (page) => page.evaluate((sel) => {
-    const item = document.querySelector(sel);
-    const rows = {};
-    item.querySelectorAll('.history-exercise').forEach((row) => {
-        const name = row.querySelector('.history-exercise-name');
-        if (!name) return;
-        const badge = row.querySelector('[data-pr-badge]');
-        rows[name.textContent.trim()] = {
-            text: badge ? window.pillView(badge).visible : null,
-            streakAttr: badge ? badge.getAttribute('data-streak') : null,
-            border: badge ? getComputedStyle(badge).borderTopColor : null,
-            className: badge ? badge.className : null,
-        };
-    });
-    return rows;
-}, HISTORY_SESSION);
-
-// Every seeded session's card, newest first, read one date at a time.
+// Every seeded session's card, newest first, read one date at a time, each as
+// { exercise name -> badge or null }.
 async function readHistory(page, history) {
     const dates = history.map((w) => w.date).reverse();
     const items = [];
     for (const date of dates) {
-        await historyGoTo(page, date);
-        items.push(await readSession(page));
+        const card = await readHistoryCard(page, date);
+        items.push(Object.fromEntries(card.rows.map((r) => [r.name, r.badge])));
     }
     return items;
 }
@@ -159,11 +142,11 @@ async function readCardBadge(page, exerciseId) {
 
         EXPECTED.forEach((want, i) => {
             const age = i === 0 ? 'newest' : `${i} session(s) back`;
-            eq(items[i][CURLS].text, want.curls,
+            eq(items[i][CURLS]?.text ?? null, want.curls,
                 `Recline Curls, ${age}: badge reads the run as of that session`);
-            eq(items[i][SHRUGS].text, want.shrugs,
+            eq(items[i][SHRUGS]?.text ?? null, want.shrugs,
                 `Kelso Shrugs, ${age}: badge reads the run as of that session`);
-            eq(items[i][PREACHER].text, null,
+            eq(items[i][PREACHER]?.text ?? null, null,
                 `${PREACHER}, ${age}: a flat session never badges`);
         });
 
@@ -174,8 +157,8 @@ async function readCardBadge(page, exerciseId) {
         ok(newest.className.includes('streak-badge'),
             'the counted History badge reuses the streak-badge container class');
         eq(newest.border, BADGE_BORDER, 'the counted History badge keeps the shared gold border');
-        eq(newest.streakAttr, '3', 'the counted History badge carries the count on data-streak');
-        eq(items[2][CURLS].streakAttr, null,
+        eq(newest.streak, '3', 'the counted History badge carries the count on data-streak');
+        eq(items[2][CURLS].streak, null,
             'a lone PR is not a run, so its badge carries no data-streak');
 
         eq(errors, [], 'no console errors');

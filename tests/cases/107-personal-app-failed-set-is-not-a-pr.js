@@ -29,7 +29,7 @@ const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
 const { ACTIVE, bottomNav, goToCardById, logCard, revealCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
-const { HISTORY_SESSION, historyGoTo } = require('../lib/history');
+const { readHistoryCard } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
@@ -103,21 +103,11 @@ async function readCardBadge(page, exerciseId) {
     }, ACTIVE);
 }
 
-// The newest session's History card, keyed by exercise name.
+// The newest session's History card: each exercise name to its badge text, or
+// null when it has none.
 async function readHistoryBadges(page) {
-    await historyGoTo(page, LATEST.date);
-    return page.evaluate((sel) => {
-        const out = {};
-        const latest = document.querySelector(sel);
-        if (!latest) return out;
-        latest.querySelectorAll('.history-exercise').forEach((row) => {
-            const name = row.querySelector('.history-exercise-name');
-            if (!name) return;
-            const badge = row.querySelector('[data-pr-badge]');
-            out[name.textContent.trim()] = badge ? window.pillView(badge).visible : null;
-        });
-        return out;
-    }, HISTORY_SESSION);
+    const card = await readHistoryCard(page, LATEST.date);
+    return Object.fromEntries(card.rows.map((r) => [r.name, r.badge ? r.badge.text : null]));
 }
 
 (async () => {
