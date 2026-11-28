@@ -54,6 +54,37 @@ plant_utc_marker_no_reason() {
     plant_append "$1" js/utils.js "const planted = String(w.date).slice(0, 10); // utc-ok"
 }
 
+# The sync-waits ratchet diffs against origin/main, so its planters first turn
+# the clean copy into a git repo whose origin/main is that copy, then plant.
+plant_ratchet_base() {
+    git -C "$1" init -q &&
+    git -C "$1" add -A &&
+    git -c user.name=guardrails -c user.email=guardrails@example.invalid -C "$1" commit -q -m clean &&
+    git -C "$1" update-ref refs/remotes/origin/main HEAD &&
+    cp -r "$REPO/tests/node_modules" "$1/tests/node_modules" 2>/dev/null
+    return 0
+}
+plant_history_selector() {
+    plant_ratchet_base "$1"
+    plant_append "$1" tests/cases/155-personal-app-history-deck.js "const planted = '.history-item';"
+}
+plant_history_selector_allowed() {
+    plant_ratchet_base "$1"
+    plant_append "$1" tests/cases/155-personal-app-history-deck.js "const planted = '.history-item'; // allow-history-selector: planted by the self-test"
+}
+plant_history_selector_no_reason() {
+    plant_ratchet_base "$1"
+    plant_append "$1" tests/cases/155-personal-app-history-deck.js "const planted = '.history-item'; // allow-history-selector:"
+}
+plant_set_viewport() {
+    plant_ratchet_base "$1"
+    plant_append "$1" tests/cases/155-personal-app-history-deck.js "page.setViewport({ width: 390, height: 420 });"
+}
+plant_set_viewport_allowed() {
+    plant_ratchet_base "$1"
+    plant_append "$1" tests/cases/155-personal-app-history-deck.js "page.setViewport({ width: 390, height: 420 }); // allow-set-viewport: planted by the self-test"
+}
+
 # --- Entries ----------------------------------------------------------------
 # <label>|<check script under tests/>|<text the failure must print>|<planter>
 # The text is matched as a fixed string against the check's output.
@@ -61,6 +92,15 @@ ENTRIES=(
     'old slice comparison back in case 148|check-utc-days.sh|148-personal-app-typed-reps-at-zero-increment.js:|plant_utc_case_148'
     "toISOString().split('T') in an app file, no marker|check-utc-days.sh|js/utils.js:|plant_utc_app_split"
     'utc-ok marker with no reason|check-utc-days.sh|has no reason|plant_utc_marker_no_reason'
+    'History selector in an added case line|check-no-sync-waits.sh|155-personal-app-history-deck.js:|plant_history_selector'
+    'allow-history-selector with no reason|check-no-sync-waits.sh|155-personal-app-history-deck.js:|plant_history_selector_no_reason'
+    'direct setViewport in an added case line|check-no-sync-waits.sh|direct setViewport|plant_set_viewport'
+)
+
+# Planted escapes that a check must ACCEPT (it passes): <label>|<check>|<planter>
+ACCEPTS=(
+    'allow-history-selector with a reason|check-no-sync-waits.sh|plant_history_selector_allowed'
+    'allow-set-viewport with a reason|check-no-sync-waits.sh|plant_set_viewport_allowed'
 )
 
 # Checks that must pass on a clean copy. They are run as `bash tests/<name>`
@@ -108,6 +148,17 @@ for entry in "${ENTRIES[@]}"; do
     else
         ok "$label: $check fails and names it"
     fi
+done
+
+echo "planted escapes: each check accepts them"
+for entry in "${ACCEPTS[@]}"; do
+    IFS='|' read -r label check planter <<< "$entry"
+    n=$((n + 1))
+    copy="$WORK/plant-$n"
+    make_copy "$copy"
+    if ! "$planter" "$copy"; then fail "$label: the planter could not edit the copy"; continue; fi
+    if out=$(cd "$copy" && bash "tests/$check" 2>&1); then ok "$label: $check accepts it"
+    else fail "$label: $check rejected it"; echo "$out" | sed 's/^/         /'; fi
 done
 
 [ "$FAILED" = 0 ] && echo "guardrails self-test: all ok" || echo "guardrails self-test: FAILED"
