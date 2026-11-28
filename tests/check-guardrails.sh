@@ -19,6 +19,7 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 REPO="$PWD"
+unset CACHE_BUST_BASE   # fixtures diff against their own origin/main
 
 WORK=$(mktemp -d) || exit 1
 trap 'rm -rf "$WORK"' EXIT
