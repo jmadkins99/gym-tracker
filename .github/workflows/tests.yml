@@ -75,6 +75,9 @@ jobs:
       # it plants each violation in a temporary copy and expects the checks to
       # fail, and to pass on a clean copy (tests/check-guardrails.sh).
       - run: bash tests/check-utc-days.sh
+      # Every shell script under tests/ passes shellcheck at warning severity
+      # (tests/check-shellcheck.sh; preinstalled on ubuntu-latest).
+      - run: bash tests/check-shellcheck.sh
       - run: bash tests/check-guardrails.sh
       # The runner self-test: run.sh as a whole process against made-up cases
       # (tests/selftest-cases), plus real Chrome cases (tests/selftest-chrome-cases)
