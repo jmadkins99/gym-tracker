@@ -33,27 +33,23 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, selectDayType, setNow } = require('../lib/browser');
 const { readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
+const { daysAgo } = require('../lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
 
-// A date far enough back to be "last session" but not today.
-function daysAgo(n) {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - n);
-    return d.toISOString().split('T')[0];
-}
+const NOW = '2026-11-25T20:00:00-07:00';   // 20:00 Phoenix, already the 26th in UTC
 
 (async () => {
     const server = await start({ root: PERSONAL_APP_ROOT });
     const browser = await launch();
     try {
         const page = await browser.newPage();
+        await setNow(page, NOW);
         const errors = attachConsole(page);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: [] });
@@ -144,7 +140,7 @@ function daysAgo(n) {
         // same number under both load types now — which is the point of the
         // control pass below rather than a reason to drop it.
         const history = [workoutEntry({
-            date: daysAgo(7),
+            date: daysAgo(NOW, 7),
             day: 'anterior',
             exercises: [{ id: 'pecs-transverse-shoulder-adduction', name: 'Chest Flies', weight: '200', reps: '6' }],
         })];

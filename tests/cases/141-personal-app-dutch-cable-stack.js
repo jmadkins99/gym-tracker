@@ -26,10 +26,11 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap, setNow } = require('../lib/browser');
 const { ACTIVE, readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { eq } = require('../lib/assert');
+const { daysAgo } = require('../lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
@@ -37,12 +38,7 @@ const TARGET = 'pecs-transverse-shoulder-adduction';   // Chest Flies, pin
 const CONTROL = 'calves-ankle-extension';               // Calf Raises, pin, switch left off
 const PLATE = 'quads-knee-extension-during-hip-flexion'; // Squats, set plate-loaded below
 
-function daysAgo(n) {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - n);
-    return d.toISOString().split('T')[0];
-}
+const NOW = '2026-11-25T20:00:00-07:00';   // 20:00 Phoenix, already the 26th in UTC
 
 const rowSel = (id) => `.exercise-row[data-exercise-id="${id}"]`;
 
@@ -95,12 +91,13 @@ async function reload(page) {
     const browser = await launch();
     try {
         const page = await browser.newPage();
+        await setNow(page, NOW);
         const errors = attachConsole(page);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
 
         await seedPersonalApp(page, {
             workoutHistory: [workoutEntry({
-                date: daysAgo(7), day: 'full-body',
+                date: daysAgo(NOW, 7), day: 'full-body',
                 exercises: [{ id: TARGET, name: 'Chest Flies', weight: '52.5', reps: '6' }],
             })],
         });
@@ -119,7 +116,7 @@ async function reload(page) {
             const ex = { id: 'probe', loadType: 'pin', ...cfg };
             const pr = getSimplePR(ex, hist, resolveLoadType(ex));
             return pr && { weight: pr.weight, increment: pr.increment };
-        }, last, cfg, daysAgo(7));
+        }, last, cfg, daysAgo(NOW, 7));
         const on = (increment) => ({ increment, cableStack: true });
 
         eq(await suggest(50, on(1.25)), { weight: '51.25', increment: 1.25 }, '50 + 1.25 → 51.25 (one microplate)');
@@ -168,7 +165,7 @@ async function reload(page) {
         await page.evaluate((ns, hist) => {
             localStorage.setItem(ns + 'gymWorkoutHistory', JSON.stringify(hist));
         }, NS, [7, 14, 21, 28, 35, 42].map(offset => workoutEntry({
-            date: daysAgo(offset), day: 'full-body',
+            date: daysAgo(NOW, offset), day: 'full-body',
             exercises: [
                 { id: TARGET, name: 'Chest Flies', weight: '84.5', reps: '6' },
                 { id: CONTROL, name: 'Calf Raises', weight: '100', reps: '5' },
