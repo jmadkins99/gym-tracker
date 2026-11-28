@@ -19,7 +19,7 @@ const { goToCardById, revealCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { eq } = require('../lib/assert');
 const { setNow, daysAgo } = require('../lib/clock');
-const { dateKey, readHistoryCard } = require('../lib/history');
+const { exercisePrs } = require('../lib/history');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
@@ -51,20 +51,6 @@ async function setup(page, VERSION, history, overrides = { increment: 0 }) {
     await selectDayType(page, 'anterior-2');
     await goToCardById(page, TARGET);
     await revealCard(page);
-}
-
-// The Chest Flies row's PR badge (its streak, 'PR' for a lone one, null for
-// none) on the History card of every stored session, newest first.
-async function chestFliesPrs(page) {
-    const dates = [...new Set((await readStore(page)).map(w => dateKey(w.date)))].sort().reverse();
-    await tap(page, '.bottom-nav-btn', { text: /History/ });
-    await readHistoryCard(page);
-    const prs = [];
-    for (const date of dates) {
-        const card = await readHistoryCard(page, date);
-        prs.push(...card.rows.filter((r) => r.name === 'Chest Flies').map((r) => r.pr));
-    }
-    return prs;
 }
 
 async function importBackup(page, backup) {
@@ -139,12 +125,12 @@ async function changeIncrement(page, step) {
         await setup(page, VERSION, [flies(7, '200', '6', { repMin: 7, repMax: 9 }), older],
             { increment: 2.5, repMin: 7, repMax: 9 });
         await changeIncrement(page, '0');
-        eq(await chestFliesPrs(page), [null, null],
+        eq(await exercisePrs(page, 'Chest Flies'), [null, null],
             '200 x 6 under a 7-9 range was a failed set, and stays one after the switch to 0');
         await setup(page, VERSION, [flies(7, '200', '6', { noRange: true }), older],
             { increment: 2.5, repMin: 7, repMax: 9 });
         await changeIncrement(page, '0');
-        eq(await chestFliesPrs(page), ['PR', null], 'the same set logged with no range is a PR');
+        eq(await exercisePrs(page, 'Chest Flies'), ['PR', null], 'the same set logged with no range is a PR');
 
         // --- Backup and restore: the app's own Export, then Import -----------------
         const sets = [
@@ -160,7 +146,7 @@ async function changeIncrement(page, step) {
         eq(restored.map(e => [e.reps, e.noRange, e.repMin]),
             [['3', true, undefined], ['2', true, undefined], ['4', undefined, undefined]],
             'stamped sets keep noRange and the legacy set stays unstamped after restore');
-        eq(await chestFliesPrs(page), ['PR', null, null],
+        eq(await exercisePrs(page, 'Chest Flies'), ['PR', null, null],
             'restored verdicts: the stamped 3 beats the stamped 2; the legacy 4 is the baseline');
 
         eq(errors, [], 'no console errors');
