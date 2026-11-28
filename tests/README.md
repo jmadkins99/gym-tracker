@@ -432,6 +432,11 @@ each violation in a temporary copy, expects the check to fail, and expects a
 pass on a clean copy. To cover a new rule, add a planter function and one line
 to its `ENTRIES` table. CI's `guardrails` job runs both.
 
+**Shellcheck.** `bash check-shellcheck.sh` lints every `*.sh` under `tests/` at
+warning severity (errors and warnings fail; info and style notes do not). Fix a
+finding, or disable it on its own line with a comment giving the reason. CI
+has shellcheck; on a PC without it the check prints a skip line and passes.
+
 ## Directory layout
 
 ```
@@ -441,6 +446,7 @@ tests/
 ├── run.sh             (the runner)
 ├── check-runner.sh    (runner self-test; uses selftest-cases/)
 ├── check-utc-days.sh  (fails on a UTC slice used as a calendar day)
+├── check-shellcheck.sh (shellcheck at warning severity on every script here; skips if not installed)
 ├── check-guardrails.sh (shared guardrail self-test: plants violations)
 ├── lib/
 │   ├── assert.js      (eq / ok / contains)
