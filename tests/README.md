@@ -423,6 +423,15 @@ genuinely catches the bug.
 If your test stays green when you sabotage the code, the test is
 asserting the wrong thing.
 
+**UTC-day check and guardrail self-test.** `bash check-utc-days.sh` scans app
+and test code and fails on a workout `.date` sliced to ten characters, or
+`toISOString()` sliced to ten characters or split on `T`, naming each file and
+line. A line that really means UTC carries `utc-ok: <reason>`; a marker with
+no reason fails. `bash check-guardrails.sh` is the shared self-test: it plants
+each violation in a temporary copy, expects the check to fail, and expects a
+pass on a clean copy. To cover a new rule, add a planter function and one line
+to its `ENTRIES` table. CI's `guardrails` job runs both.
+
 ## Directory layout
 
 ```
@@ -431,6 +440,8 @@ tests/
 ├── package.json       (just puppeteer-core)
 ├── run.sh             (the runner)
 ├── check-runner.sh    (runner self-test; uses selftest-cases/)
+├── check-utc-days.sh  (fails on a UTC slice used as a calendar day)
+├── check-guardrails.sh (shared guardrail self-test: plants violations)
 ├── lib/
 │   ├── assert.js      (eq / ok / contains)
 │   ├── browser.js     (puppeteer launch + page helpers)

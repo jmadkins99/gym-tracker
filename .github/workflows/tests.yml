@@ -70,6 +70,12 @@ jobs:
           fetch-depth: 0
       - run: bash tests/check-cache-bust.sh
       - run: bash tests/check-no-sync-waits.sh
+      # No UTC slice or split used as a calendar day, anywhere in app or test
+      # code (tests/check-utc-days.sh), and the shared guardrail self-test:
+      # it plants each violation in a temporary copy and expects the checks to
+      # fail, and to pass on a clean copy (tests/check-guardrails.sh).
+      - run: bash tests/check-utc-days.sh
+      - run: bash tests/check-guardrails.sh
       # The runner self-test: run.sh as a whole process against made-up cases
       # (tests/selftest-cases), plus real Chrome cases (tests/selftest-chrome-cases)
       # that check two cases on one slot's Chrome don't share storage and that a
