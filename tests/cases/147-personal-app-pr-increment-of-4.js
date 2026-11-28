@@ -25,21 +25,17 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap, setNow } = require('../lib/browser');
 const { ACTIVE, readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { eq } = require('../lib/assert');
+const { daysAgo } = require('../lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
 const TARGET = 'pecs-transverse-shoulder-adduction';   // Chest Flies, pin, default 2.5
 
-function daysAgo(n) {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - n);
-    return d.toISOString().split('T')[0];
-}
+const NOW = '2026-11-25T20:00:00-07:00';   // 20:00 Phoenix, already the 26th in UTC
 
 const rowSel = (id) => `.exercise-row[data-exercise-id="${id}"]`;
 
@@ -105,7 +101,7 @@ async function readCard(page) {
 async function seedHistory(page, weight) {
     await seedPersonalApp(page, {
         workoutHistory: [workoutEntry({
-            date: daysAgo(7), day: 'anterior',
+            date: daysAgo(NOW, 7), day: 'anterior',
             exercises: [{ id: TARGET, name: 'Chest Flies', weight, reps: '6' }],
         })],
     });
@@ -141,6 +137,7 @@ async function importBackup(page, backup) {
     const browser = await launch();
     try {
         const page = await browser.newPage();
+        await setNow(page, NOW);
         const errors = attachConsole(page);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
 
@@ -198,7 +195,7 @@ async function importBackup(page, backup) {
             const ex = { id: 'probe', loadType: 'pin', increment: 4, cableStack: true };
             const pr = getSimplePR(ex, hist, resolveLoadType(ex));
             return pr && { weight: pr.weight, increment: pr.increment };
-        }, last, daysAgo(7));
+        }, last, daysAgo(NOW, 7));
         eq(await suggest(52.5), { weight: '56.5', increment: 4 }, '52.5 + 4 → 56.5 (54 + both 1.25s)');
         eq(await suggest(53), { weight: '58', increment: 5 }, '53 + 4 = 57 → 58, the next stack plate');
         eq(await suggest(82), { weight: '84.5', increment: 2.5 }, '82 + 4 is capped at 84.5');
@@ -232,7 +229,7 @@ async function importBackup(page, backup) {
                 exercises: DEFAULT_EXERCISES.map(ex => (ex.id === id ? { ...ex, increment: 4 } : { ...ex })),
             },
             exportDate: new Date().toISOString(),
-        }), TARGET, daysAgo(7));
+        }), TARGET, daysAgo(NOW, 7));
         await importBackup(page, backup);
         await reload(page);
         eq(await savedIncrement(page), { version: VERSION, increment: 4 },

@@ -22,25 +22,21 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap, setNow } = require('../lib/browser');
 const { ACTIVE, readDeckCard, goToCardAndLog } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq } = require('../lib/assert');
+const { daysAgo } = require('../lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
 const TARGET = 'pecs-transverse-shoulder-adduction';   // seeds 2.5, pin stack
 const CONTROL = 'calves-ankle-extension';   // left on the default range throughout
 
-function daysAgo(n) {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - n);
-    return d.toISOString().split('T')[0];
-}
+const NOW = '2026-11-25T20:00:00-07:00';   // 20:00 Phoenix, already the 26th in UTC
 
 const lastSession = (reps) => [workoutEntry({
-    date: daysAgo(7),
+    date: daysAgo(NOW, 7),
     day: 'full-body',
     exercises: [{ id: TARGET, name: 'Chest Flies', weight: '200', reps }],
 })];
@@ -110,6 +106,7 @@ async function reload(page) {
     const browser = await launch();
     try {
         const page = await browser.newPage();
+        await setNow(page, NOW);
         const errors = attachConsole(page);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
 

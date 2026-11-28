@@ -23,14 +23,9 @@ const path = require('path');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, setNow } = require('../lib/browser');
 const { eq } = require('../lib/assert');
+const { localDate } = require('../lib/clock');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-// The calendar day (YYYY-MM-DD) of a timestamp, on the harness's Phoenix clock.
-const localDate = (iso) => {
-    const d = new Date(iso);
-    const p = (n) => String(n).padStart(2, '0');
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
-};
 
 const NOW = '2026-11-25T20:00:00-07:00';   // 2026-11-26 03:00 UTC
 
@@ -105,9 +100,9 @@ const row = (date, extra = {}) => ({
         await page.reload({ waitUntil: 'networkidle0' });
         await waitForApp(page);
 
-        // The pinned instant is the next day in UTC, so a UTC slice differs
+        // The pinned instant is the next day in UTC, so the UTC day differs
         // from the calendar day here.
-        eq(await page.evaluate(() => new Date().toISOString().slice(0, 10)), '2026-11-26',
+        eq(await page.evaluate(() => new Date().getUTCDate()), 26,
             'the pinned clock is already the next day in UTC');
         eq(localDate(NOW), '2026-11-25', 'and still the 25th on the calendar');
 
