@@ -45,25 +45,23 @@ const { ACTIVE, setWeightAndOpen, logCard, submitDay, bottomNav, readDeckCard, s
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
 const { eq, ok } = require('../lib/assert');
-const { HISTORY_SESSION, HISTORY_EDIT } = require('../lib/history');
+const { setNow, daysAgo, localDate } = require('../lib/clock');
+const { HISTORY_EDIT, readHistoryCard } = require('../lib/history');
 
 const NS = 'gym-local:';
 const FLIES = 'pecs-transverse-shoulder-adduction';
 const LOW_HIGH = 'pecs-shoulder-flexion';
 
-const daysAgo = (n) => {
-    const d = new Date();
-    d.setHours(9, 0, 0, 0);
-    d.setDate(d.getDate() - n);
-    return d.toISOString();
-};
+// Pinned after midnight UTC (20:00 Phoenix), so a day compared by its UTC date
+// would be off by one; every date below is built from this instant.
+const NOW = '2026-11-25T20:00:00-07:00';
 
 // Three earlier sessions, each heavier than the last, so Chest Flies carries a
 // PR streak into today and logging it heavier again lands "PR x3".
 const HISTORY = [
     [21, '170', '100'], [14, '180', '105'], [7, '190', '110'],
 ].map(([ago, flies, lowHigh]) => workoutEntry({
-    date: daysAgo(ago),
+    date: daysAgo(NOW, ago),
     day: 'anterior-2',
     exercises: [
         { id: FLIES, name: 'Chest Flies', weight: flies, reps: '8' },
@@ -167,6 +165,7 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
         const newPhone = async () => {
             const pg = await browser.newPage();
             await pg.setViewport({ width: 390, height: 844 });
+            await setNow(pg, NOW);
             return pg;
         };
         // Real tap on the modal button whose words match `re`, then wait for
@@ -237,11 +236,9 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
         await bottomNav(page, 'History');
         // The deck opens on today, whose session was just submitted.
         // The card carries the session's total and row times, and the Edit gear.
-        await look('History, a card with its times and Edit gear', (session) => {
-            const item = document.querySelector(session);
-            return !!item && !!item.querySelector('[data-history-total]')
-                && !!item.querySelector('[aria-label="Edit workout"]');
-        }, HISTORY_SESSION);
+        const shown = await readHistoryCard(page);
+        ok(shown.total !== null && shown.edit, 'the History card shows its total and the Edit gear');
+        await look('History, a card with its times and Edit gear', () => true);
 
         await tap(page, HISTORY_EDIT);
         await look('edit workout modal', modalHas, 'Chest Flies');
@@ -291,8 +288,8 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
         await submitDay(emptyPage);
         await dialogsHandled(emptyDialogs, 1, 'the Submit Day with nothing logged alert');
         await bottomNav(emptyPage, 'History');
-        await lookFor(emptyPage)('History, empty',
-            (a) => !!document.querySelector(a + ' .history-rest'), ACTIVE);
+        ok((await readHistoryCard(emptyPage)).rest, 'the empty History shows a rest-day card');
+        await lookFor(emptyPage)('History, empty', () => true);
         await emptyPage.close();
 
         // === Sign-in banner and Settings sign-in states =================
@@ -342,12 +339,10 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
         await weightTab('History');
         await wlook('weight History, empty', () => !!document.querySelector('.empty-state'));
 
-        await wpage.evaluate((ns) => {
-            const day = (n) => {
-                const d = new Date();
-                d.setDate(d.getDate() - n);
-                return d.toISOString().split('T')[0];
-            };
+        const dayOf = {};
+        for (let n = 1; n <= 21; n++) dayOf[n] = localDate(daysAgo(NOW, n));
+        await wpage.evaluate((ns, dayOf) => {
+            const day = (n) => dayOf[n];
             const log = [];
             for (let n = 21; n >= 1; n--) {
                 log.push({ date: day(n), weight: 180 - n * 0.2, loggedAt: day(n) + 'T14:30:00.000Z' });
@@ -356,7 +351,7 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
             localStorage.setItem(ns + 'gymWeightPlan', JSON.stringify({
                 name: 'Cut', startDate: day(21), startWeight: 184, goalWeight: 170,
                 ratePerWeek: 1, weeks: 14, solveFor: 'weeks' }));
-        }, NS);
+        }, NS, dayOf);
         await wpage.reload({ waitUntil: 'networkidle0' });
         await wlook('weight check-in, with plan and readings', () => !!document.querySelector('.weigh-card'));
         await weightTab('History');

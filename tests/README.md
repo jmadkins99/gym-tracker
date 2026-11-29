@@ -70,6 +70,16 @@ cases folder) and `TEST_OUT_DIR` (the last-run folder), which exist only for
 it. Because the runner deletes the output folder at the start of a run, an
 explicit `TEST_OUT_DIR` is refused unless it is missing, empty, or holds the
 `.runner-last-run` marker an earlier run wrote. CI's `guardrails` job runs it.
+kanban's runner is a copy of this one: when you fix either `run.sh` or its
+self-test, check the same fix against the other and open a ticket if it is
+missing there.
+
+**Settings are checked first.** `TEST_SHARD` must be `i/n` in decimal with
+1 <= i <= n (`2/4`, not `1`, `0/4`, `5/4` or `1/08`), and `TEST_JOBS` a whole
+number of 1 or more. Each number has one to three digits, so a value too long
+for bash arithmetic is refused rather than misread. Left unset, each takes its
+default; set but empty, it is refused. Anything else is rejected with a
+message before anything runs. A failed `npm install` stops the run with a non-zero exit.
 An interrupted run (Ctrl+C, kill) still publishes a log for every case that
 had started and a `summary.txt` marked `INTERRUPTED`.
 
@@ -82,6 +92,15 @@ in-page settle ticks. When you add a case, wait for the thing you actually
 need — a card rendering, a key appearing in localStorage — and give
 `waitFor` a label, because that label is the entire error message when it
 times out.
+
+**Calendar days.** A case that compares calendar days pins the page clock with
+`setNow` (in `lib/clock.js`) to an instant after midnight UTC, such as
+`2026-11-25T20:00:00-07:00` (20:00 in the harness's America/Phoenix zone),
+builds its dates from that instant with `daysAgo(now, n)`, and compares them
+with `localDate(iso)`. Never slice an ISO string to get a day: after 17:00
+Phoenix the UTC date is already tomorrow, and a case that does so passes by
+day and fails by evening. Pinned after midnight UTC, that mistake fails on
+every run.
 
 The argument is a substring match on the case name. A filtered run says
 so in its header and footer, so it can't be mistaken for a full one.
@@ -103,7 +122,8 @@ copies this convention exactly, so change both together:
 - **Where:** a directory `machine-test-run.lock` in the user's temp folder,
   found the same way in every session whatever `TMPDIR` a session sets: in Git
   Bash on Windows `$LOCALAPPDATA/Temp` (through `cygpath`), otherwise `/tmp`.
-  `TEST_LOCK_FILE` overrides the path; only `check-runner.sh` uses that.
+  `TEST_LOCK_FILE` overrides the path and `TEST_LOCK_TMP` stands in for
+  `/tmp`; only `check-runner.sh` sets them.
 - **Contents:** one file, `<lock>/info`, three `key=value` lines:
   `repo=<repo folder name>`, `pid=<the runner's own $$>`,
   `started=<epoch seconds>`.
@@ -134,6 +154,16 @@ copies this convention exactly, so change both together:
   claim ever retires a lock, and nothing removes a lock by path after a
   separate check, so a lock another run has just taken is never removed. The
   next run to take the lock deletes any `.gone.*` copy left behind.
+- **Old claims:** a run killed in the few milliseconds between claiming a
+  stale lock and retiring it leaves its claim folder behind. A claim older
+  than 60 seconds (its mtime) is stale, and the claim's next generation is
+  open: a run that finds `takeover-P-S` that old tries
+  `claim_dir <lock>/takeover-P-S.1`, then `.2` if that is old too, and so on.
+  The first generation it can't make that is younger than 60 seconds is a
+  takeover in progress: the run says so once and waits. No claim is ever moved
+  or deleted (they go with their lock when it is retired), so a fresh claim is
+  always respected, and only one of the runs that find a claim old makes the
+  next one.
 - **Release:** the `EXIT` trap retires the directory if `info` still names this
   pid, on a normal end, a failure, Ctrl+C or kill. It also stops cases still in
   flight, and an interrupted run first publishes the logs it has and a summary
@@ -142,11 +172,22 @@ copies this convention exactly, so change both together:
 The pid is bash's own `$$`, which in Git Bash is the MSYS pid, not the Windows
 one. Every runner is a Git Bash process, so they all see the same pids and
 `kill -0` works across them. A crash can leave a pid that an unrelated process
-later reuses, and a run killed in the few milliseconds between claiming a stale
-lock and retiring it leaves that lock claimed; delete the directory by hand if
-a run waits on a holder that is not a test run, or on a stale lock for good. `check-runner.sh` covers the default path, waiting, reporting
-the holder, stale takeover (including several runs racing for one stale lock)
-and release on SIGTERM.
+later reuses. Delete the directory by hand only if a run waits on a holder
+that is not a test run.
+
+One window is left open, because a claim counts as dead by its age alone and
+nothing can tell a stalled run from a dead one. If a run stalls for more than
+60 seconds (stopped with `SIGSTOP`, or the machine slept) in the few
+milliseconds between re-reading `info` and the rename that retires the lock, a
+waiter can make the next claim, retire the stale lock and take the lock. The
+stalled run then resumes and renames that new, live lock away, and the next
+waiter can start a second suite alongside it.
+
+`check-runner.sh` covers the default path (both branches where they can run,
+inside its own temp folder, never the real lock, which it proves it left
+alone), waiting, reporting the holder, stale takeover (including several runs
+racing for one stale lock, with and without an old claim, an old claim and a
+fresh claim) and release on SIGTERM.
 
 ### Requirements
 
@@ -403,6 +444,29 @@ genuinely catches the bug.
 If your test stays green when you sabotage the code, the test is
 asserting the wrong thing.
 
+**UTC-day check and guardrail self-test.** `bash check-utc-days.sh` scans app
+and test code (including the runner self-test cases) and fails on a workout
+`.date` sliced to ten characters, or `toISOString()` sliced to ten characters or
+split on `T`, naming each file and line. A chain split across lines (the next
+line starts with a dot) counts as one finding. A line that really means UTC
+carries `utc-ok: <reason>` in a comment; the same text inside a string clears
+nothing, and a marker with no reason fails. `bash check-guardrails.sh` is the
+shared self-test: it snapshots the working tree once, copies the snapshot per
+fixture (a failed setup step fails the run), plants each violation in a copy,
+expects the check to fail, and expects a pass on a clean copy, the sync-waits
+ratchet included. Fixtures borrow Babel through `BABEL_STANDALONE` instead of
+copying `node_modules`. To cover a new rule, add a planter function and one
+line to its `ENTRIES` table. CI's `guardrails` job runs both.
+
+The sync-waits ratchet accepts `allow-history-selector` and `allow-set-viewport`
+only on the line the flagged string or call starts on; a marker on a later line
+of a multiline call clears nothing.
+
+**Shellcheck.** `bash check-shellcheck.sh` lints every `*.sh` under `tests/` at
+warning severity (errors and warnings fail; info and style notes do not). Fix a
+finding, or disable it on its own line with a comment giving the reason. CI
+has shellcheck; on a PC without it the check prints a skip line and passes.
+
 ## Directory layout
 
 ```
@@ -411,6 +475,9 @@ tests/
 ├── package.json       (just puppeteer-core)
 ├── run.sh             (the runner)
 ├── check-runner.sh    (runner self-test; uses selftest-cases/)
+├── check-utc-days.sh  (fails on a UTC slice used as a calendar day)
+├── check-shellcheck.sh (shellcheck at warning severity on every script here; skips if not installed)
+├── check-guardrails.sh (shared guardrail self-test: plants violations)
 ├── lib/
 │   ├── assert.js      (eq / ok / contains)
 │   ├── browser.js     (puppeteer launch + page helpers)

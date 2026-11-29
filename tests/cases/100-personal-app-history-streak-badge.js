@@ -29,27 +29,22 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, tap } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, selectDayType, setNow } = require('../lib/browser');
+const { daysAgo } = require('../lib/clock');
 const { ACTIVE, bottomNav, goToCardById, revealCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
-const { HISTORY_SESSION, historyGoTo } = require('../lib/history');
+const { readHistoryCard } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const BADGE_BORDER = 'rgb(212, 175, 55)';
 
-// Monday of last week, plus `dayOffset` days. Every session is anchored to one
-// Monday rather than counted back in "days ago" so the five dates are the same
-// whatever weekday the suite runs on, and all of them are in the past (History
-// has a card for each date up to today). The case visits each date's card.
-function lastWeek(dayOffset) {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    const day = d.getDay();
-    d.setDate(d.getDate() + (day === 0 ? -6 : 1 - day) - 7 + dayOffset);
-    d.setHours(9, 0, 0, 0);
-    return d.toISOString();
-}
+// The page clock is pinned to a Phoenix evening, after midnight UTC, and the
+// five sessions sit on the five days Monday to Friday of last week (9 to 5 days
+// before NOW), so all of them are in the past (History has a card for each date
+// up to today). The case visits each date's card.
+const NOW = '2026-11-25T20:00:00-07:00';
+const lastWeek = (dayOffset) => daysAgo(NOW, 9 - dayOffset);
 
 const CURLS = 'Recline Curls';
 const SHRUGS = 'Kelso Shrugs';
@@ -94,31 +89,14 @@ function buildHistory() {
     }));
 }
 
-// The session on the shown History card, as { name -> badge }.
-const readSession = (page) => page.evaluate((sel) => {
-    const item = document.querySelector(sel);
-    const rows = {};
-    item.querySelectorAll('.history-exercise').forEach((row) => {
-        const name = row.querySelector('.history-exercise-name');
-        if (!name) return;
-        const badge = row.querySelector('[data-pr-badge]');
-        rows[name.textContent.trim()] = {
-            text: badge ? window.pillView(badge).visible : null,
-            streakAttr: badge ? badge.getAttribute('data-streak') : null,
-            border: badge ? getComputedStyle(badge).borderTopColor : null,
-            className: badge ? badge.className : null,
-        };
-    });
-    return rows;
-}, HISTORY_SESSION);
-
-// Every seeded session's card, newest first, read one date at a time.
+// Every seeded session's card, newest first, read one date at a time, each as
+// { exercise name -> row }.
 async function readHistory(page, history) {
     const dates = history.map((w) => w.date).reverse();
     const items = [];
     for (const date of dates) {
-        await historyGoTo(page, date);
-        items.push(await readSession(page));
+        const card = await readHistoryCard(page, date);
+        items.push(Object.fromEntries(card.rows.map((r) => [r.name, r])));
     }
     return items;
 }
@@ -138,6 +116,7 @@ async function readCardBadge(page, exerciseId) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: buildHistory() });
         await page.evaluate(() => localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));
@@ -159,23 +138,26 @@ async function readCardBadge(page, exerciseId) {
 
         EXPECTED.forEach((want, i) => {
             const age = i === 0 ? 'newest' : `${i} session(s) back`;
-            eq(items[i][CURLS].text, want.curls,
+            for (const name of [CURLS, SHRUGS, PREACHER]) {
+                ok(items[i][name], `${name}, ${age}: the exercise has a row on its card`);
+            }
+            eq(items[i][CURLS].badge?.text ?? null, want.curls,
                 `Recline Curls, ${age}: badge reads the run as of that session`);
-            eq(items[i][SHRUGS].text, want.shrugs,
+            eq(items[i][SHRUGS].badge?.text ?? null, want.shrugs,
                 `Kelso Shrugs, ${age}: badge reads the run as of that session`);
-            eq(items[i][PREACHER].text, null,
+            eq(items[i][PREACHER].badge?.text ?? null, null,
                 `${PREACHER}, ${age}: a flat session never badges`);
         });
 
         // The counted badge is the card's pill, not a second thing that happens
         // to say a number: same container class, same gold outline, and the
         // count is on data-streak exactly as the card puts it there.
-        const newest = items[0][CURLS];
+        const newest = items[0][CURLS].badge;
         ok(newest.className.includes('streak-badge'),
             'the counted History badge reuses the streak-badge container class');
         eq(newest.border, BADGE_BORDER, 'the counted History badge keeps the shared gold border');
-        eq(newest.streakAttr, '3', 'the counted History badge carries the count on data-streak');
-        eq(items[2][CURLS].streakAttr, null,
+        eq(newest.streak, '3', 'the counted History badge carries the count on data-streak');
+        eq(items[2][CURLS].badge.streak, null,
             'a lone PR is not a run, so its badge carries no data-streak');
 
         eq(errors, [], 'no console errors');

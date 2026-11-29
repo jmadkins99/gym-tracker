@@ -29,11 +29,12 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap, setNow } = require('../lib/browser');
 const { workoutEntry } = require('../lib/state');
 const { ACTIVE, readDeckNames, readDeckCard, bottomNav } = require('../lib/deck');
-const { HISTORY_SESSION, historyGoTo } = require('../lib/history');
+const { readHistoryCard } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
+const { daysAgo } = require('../lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
@@ -98,10 +99,14 @@ const V24_CONFIG = {
     ].map((e, order) => ({ ...e, order })),
 };
 
+// The page clock is pinned to 20:00 Phoenix, after midnight UTC, so a day
+// taken from the UTC date would be wrong (README, Calendar days).
+const NOW = '2026-11-25T20:00:00-07:00';
+
 // Monday of last week plus `dayOffset` days; see case 100 for why these
 // cases anchor to a Monday rather than counting back.
 function lastWeek(dayOffset) {
-    const d = new Date();
+    const d = new Date(daysAgo(NOW, 0));
     d.setHours(0, 0, 0, 0);
     const day = d.getDay();
     d.setDate(d.getDate() + (day === 0 ? -6 : 1 - day) - 7 + dayOffset);
@@ -167,6 +172,7 @@ const content = (history) => history.map(({ week, ...w }) => w);
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
 
         const seededHistory = [NEW_SESSION, OLD_SESSION];
@@ -246,10 +252,7 @@ const content = (history) => history.map(({ week, ...w }) => w);
         // --- History tab: old sessions under their logged names ---
         await bottomNav(page, 'History');
         // History opens on today; the old-id session is on its own card.
-        await historyGoTo(page, OLD_SESSION.date);
-        const rows = await page.evaluate((sel) => Array.from(document.querySelectorAll(sel + ' .history-exercise'))
-            .map(r => r.querySelector('.history-exercise-name').textContent.trim() + ': ' +
-                r.querySelector('.history-exercise-data').textContent.trim()), HISTORY_SESSION);
+        const rows = (await readHistoryCard(page, OLD_SESSION.date)).rows.map((r) => r.name + ': ' + r.data);
         ok(rows.includes('Shoulder Press: 255lbs × 4'),
             `History still shows the old Shoulder Press session (rows: ${rows.join(' / ')})`);
         ok(rows.includes('Leg Press: 260lbs × 5'), 'History still shows the old Leg Press session');

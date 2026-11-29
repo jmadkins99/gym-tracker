@@ -12,71 +12,65 @@
 // submitted day must read exactly what it read before this existed — nothing
 // is stored at tap time for it to be overridden by.
 //
-// The page's clock is frozen at noon today and moved only by the test, so the
-// expected strings do not depend on the hour the suite runs at (or on running
-// near midnight, where "40 minutes ago" would be yesterday).
+// The page's clock is frozen at 20:00 Phoenix on 25 Nov 2026 (already the 26th
+// in UTC, so a UTC day comparison would go wrong) and moved only by the test,
+// so the expected strings do not depend on the hour the suite runs at (or on
+// running near midnight, where "40 minutes ago" would be yesterday).
 //
-//   1. Unsubmitted, today: 11:00 -> shown at 12:00 = "1h 0m so far".
-//      Breaking the live branch reads "40m" (the last log, 11:40).
+//   1. Unsubmitted, today: 19:00 -> shown at 20:00 = "1h 0m so far".
+//      Breaking the live branch reads "40m" (the last log, 19:40).
 //   2. A minute later it reads "1h 1m so far" with no tap — it ticks. (The
 //      card shows whole minutes, so the step is a minute.)
-//   3. Past 30 minutes since the last log (12:10:06) it falls back to the
+//   3. Past 30 minutes since the last log (20:10:06) it falls back to the
 //      last log, "40m", with no "so far". Dropping the cutoff reads "1h 10m".
 //   4. Submitted, today (a second seed, since a History card holds one session
-//      and the in-progress day is today's): 11:30 -> 11:50 = "20m", with no
-//      "so far". The last log is only 10 minutes before noon, inside the
+//      and the in-progress day is today's): 19:30 -> 19:50 = "20m", with no
+//      "so far". The last log is only 10 minutes before 20:00, inside the
 //      30-minute window, so dropping the `submitted` check reads "30m so far".
 //   5. The per-movement rows are the same either way — the live end moves the
 //      total only.
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, tap } = require('../lib/browser');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { waitForDeckToSettle } = require('../lib/deck');
-const { HISTORY_CARD, historyGoTo } = require('../lib/history');
+const { readHistoryCard, historyGoTo, waitForCardTotal } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
-function todayAt(hour, min = 0) {
-    const d = new Date();
+const NOW = '2026-11-25T20:00:00-07:00';
+// The given local time on NOW's calendar day (Phoenix, as the page sees it).
+const iso = (hour, min) => {
+    const d = new Date(NOW);
     d.setHours(hour, min, 0, 0);
-    return d;
-}
-const NOW = todayAt(12).getTime();
-const iso = (hour, min) => todayAt(hour, min).toISOString();
+    return d.toISOString();
+};
 
 const IN_PROGRESS = [
     { id: 'pecs-transverse-shoulder-adduction-with-elbow-extension', name: 'Chest Press', weight: '200', reps: '6',
-      startedAt: iso(11, 0), loggedAt: iso(11, 20) },
+      startedAt: iso(19, 0), loggedAt: iso(19, 20) },
     { id: 'pecs-transverse-shoulder-adduction', name: 'Chest Flies', weight: '165', reps: '6',
-      startedAt: iso(11, 35), loggedAt: iso(11, 40) },
+      startedAt: iso(19, 35), loggedAt: iso(19, 40) },
 ];
 
 const SUBMITTED = [
     { id: 'pecs-transverse-shoulder-adduction-with-elbow-extension', name: 'Chest Press', weight: '195', reps: '6',
-      startedAt: iso(11, 30), loggedAt: iso(11, 40) },
+      startedAt: iso(19, 30), loggedAt: iso(19, 40) },
     { id: 'pecs-transverse-shoulder-adduction', name: 'Chest Flies', weight: '160', reps: '6',
-      startedAt: iso(11, 45), loggedAt: iso(11, 50) },
+      startedAt: iso(19, 45), loggedAt: iso(19, 50) },
 ];
 
 // What the shown History card says about its session's time: the total after
 // the day label (" · 58m", plus " so far" while live) and each row's M:SS.
-function readTiming(page) {
-    return page.evaluate((card) => {
-        const root = document.querySelector(card);
-        const totalEl = root.querySelector('[data-history-total]');
-        const text = totalEl ? totalEl.textContent.replace(/^\s*·\s*/, '').trim() : null;
-        return {
-            live: !!text && / so far$/.test(text),
-            total: text ? text.replace(/ so far$/, '') : null,
-            rows: Array.from(root.querySelectorAll('[data-history-time]')).map(r => [
-                r.getAttribute('data-history-time'),
-                r.textContent.trim(),
-            ]),
-        };
-    }, HISTORY_CARD);
+async function readTiming(page) {
+    const card = await readHistoryCard(page);
+    return {
+        live: !!card.total && / so far$/.test(card.total),
+        total: card.total ? card.total.replace(/ so far$/, '') : null,
+        rows: card.rows.filter((r) => r.time !== null).map((r) => [r.id, r.time + (r.estimated ? ' *' : '')]),
+    };
 }
 
 // Reads the shown History card once its total is on screen (a card holds one
@@ -84,23 +78,14 @@ function readTiming(page) {
 // gets its own seed).
 async function openTiming(page) {
     await waitForDeckToSettle(page);
-    await waitFor(page, 'the card total', (card) =>
-        !!document.querySelector(card + ' [data-history-total]'), HISTORY_CARD);
+    await waitForCardTotal(page);
     return readTiming(page);
 }
 
 // Move the page's clock on, then wait for the card's next tick to show it.
 async function advanceTo(page, ms, expectedTotal) {
     await page.evaluate((ms) => window.__advanceClock(ms), ms);
-    await page.waitForFunction((card, t) => {
-        const el = document.querySelector(card + ' [data-history-total]');
-        return !!el && el.textContent.replace(/^\s*·\s*/, '').replace(/ so far$/, '').trim() === t;
-    }, { timeout: 8000 }, HISTORY_CARD, expectedTotal)
-        .catch(async () => {
-            const got = await readTiming(page);
-            throw new Error(`total never reached ${JSON.stringify(expectedTotal)}; ` +
-                `last read ${JSON.stringify(got.total)}`);
-        });
+    await waitForCardTotal(page, expectedTotal);
     return readTiming(page);
 }
 
@@ -125,13 +110,13 @@ async function advanceTo(page, ms, expectedTotal) {
             }
             window.Date = FrozenDate;
             window.__advanceClock = (ms) => { offset += ms; };
-        }, NOW);
+        }, Date.parse(NOW));
 
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
 
         await seedPersonalApp(page, {
             workoutHistory: [
-                workoutEntry({ date: iso(11, 0), day: 'full-body', submitted: false, exercises: IN_PROGRESS }),
+                workoutEntry({ date: iso(19, 0), day: 'full-body', submitted: false, exercises: IN_PROGRESS }),
             ],
         });
         await page.evaluate(() =>
@@ -164,7 +149,7 @@ async function advanceTo(page, ms, expectedTotal) {
 
         // === 4. Today, submitted: ends at the last log ===================
         await seedPersonalApp(page, {
-            workoutHistory: [workoutEntry({ date: iso(11, 30), day: 'full-body', exercises: SUBMITTED })],
+            workoutHistory: [workoutEntry({ date: iso(19, 30), day: 'full-body', exercises: SUBMITTED })],
         });
         await page.reload({ waitUntil: 'networkidle0' });
         await waitForApp(page);

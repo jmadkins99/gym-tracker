@@ -13,11 +13,23 @@
 # `npm install` for a custom cases folder, so install it first).
 
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 FAILED=0
+
+# The real machine-wide lock (the user's temp folder) belongs to whichever suite
+# holds it, gym-tracker's or kanban's. This self-test must never touch it, and
+# the last check of the file proves it by comparing this snapshot with the lock
+# afterwards (see "the real machine-wide lock was never touched").
+if [ -n "${LOCALAPPDATA:-}" ] && command -v cygpath > /dev/null 2>&1; then
+    REAL_LOCK="$(cygpath -u "$LOCALAPPDATA")/Temp/machine-test-run.lock"
+else
+    REAL_LOCK=/tmp/machine-test-run.lock
+fi
+real_lock_state() { if [ -d "$REAL_LOCK" ]; then echo "present $(tr '\n' ' ' < "$REAL_LOCK/info" 2>/dev/null)"; else echo absent; fi; }
+REAL_BEFORE=$(real_lock_state)
 
 ok()   { echo "  ok   - $1"; }
 fail() { echo "  FAIL - $1"; FAILED=1; }
@@ -54,9 +66,9 @@ runner_bg() {
 lock_pid() { sed -n 's/^pid=//p' "$LOCK/info" 2>/dev/null; }
 has() { grep -q -- "$2" "$WORK/$1.out"; }   # has <label> <fixed text>
 # wait_for <label> <fixed text>: polls a background run's output for up to 15s.
-wait_for() { local n; for n in $(seq 1 75); do has "$1" "$2" && return 0; sleep 0.2; done; return 1; }
+wait_for() { for _ in $(seq 1 75); do has "$1" "$2" && return 0; sleep 0.2; done; return 1; }
 # wait_file <path>: polls up to 15s for a non-empty file.
-wait_file() { local n; for n in $(seq 1 75); do [ -s "$1" ] && return 0; sleep 0.2; done; return 1; }
+wait_file() { for _ in $(seq 1 75); do [ -s "$1" ] && return 0; sleep 0.2; done; return 1; }
 write_lock() { mkdir -p "$LOCK"; printf 'repo=%s\npid=%s\nstarted=%s\n' "$1" "$2" "$3" > "$LOCK/info"; }   # write_lock <repo> <pid> <epoch>
 
 echo "mixed run: pass, fail and a flaky case"
@@ -67,7 +79,7 @@ grep -q "^FAILED" "$O/summary.txt" && grep -q "02-fail" "$O/summary.txt" && ok "
 grep -q "^FLAKY" "$O/summary.txt" && grep -q "03-flaky" "$O/summary.txt" && ok "summary lists the flaky case as FLAKY" || fail "summary misses FLAKY 03-flaky"
 has mixed "FLAKY" && ok "FLAKY is in the printed output too" || fail "FLAKY not printed"
 [ -f "$O/01-pass.log" ] && [ -f "$O/02-fail.log" ] && [ -f "$O/03-flaky.log" ] && ok "one output file per case" || fail "missing per-case files in last-run folder"
-[ "$(ls "$O" | grep -c '\.log$')" = 3 ] && ok "no extra per-case files" || fail "unexpected number of .log files"
+[ "$(find "$O" -maxdepth 1 -name '*.log' | wc -l)" = 3 ] && ok "no extra per-case files" || fail "unexpected number of .log files"
 grep -q "SELFTEST-FAIL-MARKER" "$O/02-fail.log" && ok "failed case's output is in its file" || fail "02-fail.log lacks the case's output"
 grep -q "SELFTEST-FLAKY-MARKER" "$O/03-flaky.log" && ok "flaky case's first attempt is in its file" || fail "03-flaky.log lacks the first attempt"
 grep -q "^PASSED" "$O/summary.txt" && grep -q "01-pass" "$O/summary.txt" && ok "summary lists the passed case" || fail "summary misses 01-pass"
@@ -113,6 +125,29 @@ runner shard TEST_SHARD=1/2 bash run.sh
 [ "$CODE" = 0 ] && ok "shard 1/2 runs 01 and 03 and exits 0" || fail "shard 1/2 exit $CODE"
 runner badshard TEST_SHARD=3/2 bash run.sh
 [ "$CODE" != 0 ] && ok "bad TEST_SHARD rejected" || fail "bad TEST_SHARD accepted"
+# '' is set but empty (unset is fine, set-but-empty is a broken setting). The
+# 20-digit values overflow bash arithmetic, so [ -gt ] errors on them instead of
+# comparing; that error must reject the setting, not let the run go on.
+for bad in '' 1 0/4 5/4 1/08 01/2 a/b 1/2/3 -1/2 1/0 1/99999999999999999999 99999999999999999999/1 1/1000; do
+    runner badshard2 TEST_SHARD="$bad" bash run.sh
+    { [ "$CODE" != 0 ] && has badshard2 "TEST_SHARD must look like" && ! has badshard2 "Running"; } && ok "TEST_SHARD='$bad' rejected before anything ran" || fail "TEST_SHARD='$bad' accepted or ran (exit $CODE)"
+done
+runner bigshard TEST_SHARD=999/999 bash run.sh
+{ [ "$CODE" = 1 ] && has bigshard "No cases matched"; } && ok "TEST_SHARD=999/999 (three digits) is accepted" || fail "TEST_SHARD=999/999 rejected (exit $CODE)"
+
+echo "TEST_JOBS"
+for bad in '' 0 -1 x 1.5 08x 99999999999999999999 1000; do
+    runner badjobs TEST_JOBS="$bad" bash run.sh 01
+    { [ "$CODE" != 0 ] && has badjobs "TEST_JOBS must be" && ! has badjobs "Running"; } && ok "TEST_JOBS='$bad' rejected before anything ran" || fail "TEST_JOBS='$bad' accepted or ran (exit $CODE)"
+done
+
+echo "a failed npm install stops the run"
+NPMT="$WORK/npm-tests"; mkdir -p "$NPMT" "$WORK/fakebin"
+cp run.sh "$NPMT/run.sh"
+printf '#!/bin/sh\necho fake npm failing >&2\nexit 1\n' > "$WORK/fakebin/npm"; chmod +x "$WORK/fakebin/npm"
+( cd "$NPMT" && env -u TEST_CASES_DIR -u TEST_SLOT_CHROME PATH="$WORK/fakebin:$PATH" TEST_OUT_DIR="$WORK/out-npm" \
+    TEST_LOCK_FILE="$LOCK" bash run.sh nothing-matches > "$WORK/npm.out" 2>&1 ); CODE=$?
+{ [ "$CODE" != 0 ] && has npm "npm install failed" && ! has npm "No cases matched"; } && ok "failed npm install exits non-zero with a message and stops" || fail "npm failure did not stop the run (exit $CODE)"
 
 # ── machine-wide lock ────────────────────────────────────────────────────────
 # The holders below are made up: a lock naming a live process (a sleep) or one
@@ -122,26 +157,32 @@ echo "no lock is left behind after runs that passed or failed"
 [ ! -e "$LOCK" ] && ok "no lock after the earlier runs, including failing ones" || fail "lock left behind"
 
 echo "the default lock path does not depend on TMPDIR"
-if [ -n "${LOCALAPPDATA:-}" ] && command -v cygpath > /dev/null 2>&1; then
-    WANT_LOCK="$(cygpath -u "$LOCALAPPDATA")/Temp/machine-test-run.lock"
-else
-    WANT_LOCK=/tmp/machine-test-run.lock
+# The real default lock may be held by a live suite this self-test must never
+# touch or delete, so the default is derived inside $WORK. Both branches of the
+# derivation are probed wherever they can run: the Git Bash/Windows one from a
+# made-up LOCALAPPDATA (the cygpath derivation is what is under test), and the
+# other one (Linux, and Windows without LOCALAPPDATA) through TEST_LOCK_TMP,
+# which stands in for /tmp. CI's Linux runner takes only the second.
+SLOWD="$WORK/slow-cases"; mkdir -p "$SLOWD"
+echo "setTimeout(() => {}, 15000);" > "$SLOWD/01-slow.js"
+# probe_default_lock <label> <lock it must take> [VAR=value ...]
+probe_default_lock() {
+    local label="$1" want="$2" pid; shift 2
+    mkdir -p "$(dirname "$want")" "$WORK/tmp-$label"
+    ( exec env -u TEST_LOCK_FILE "$@" TMPDIR="$WORK/tmp-$label" TEST_CASES_DIR="$SLOWD" TEST_OUT_DIR="$WORK/out-$label" TEST_JOBS=1 \
+        bash run.sh > "$WORK/$label.out" 2>&1 ) &
+    pid=$!
+    for _ in $(seq 1 50); do [ -s "$want/info" ] && break; sleep 0.2; done
+    { [ -d "$want" ] && grep -q "^pid=$pid$" "$want/info"; } && ok "$label: lock is in the user's temp folder, not in the session's TMPDIR" || fail "$label: lock not at $want"
+    compgen -G "$WORK/tmp-$label/*machine-test-run*" >/dev/null && fail "$label: lock was created under TMPDIR" || ok "$label: nothing created under TMPDIR"
+    kill -TERM "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+    [ ! -e "$want" ] && ok "$label: default lock released" || fail "$label: default lock left behind"
+}
+if command -v cygpath > /dev/null 2>&1; then
+    mkdir -p "$WORK/fakelocal/Temp"
+    probe_default_lock lock-localappdata "$WORK/fakelocal/Temp/machine-test-run.lock" LOCALAPPDATA="$(cygpath -w "$WORK/fakelocal")"
 fi
-if [ -e "$WANT_LOCK" ]; then
-    echo "  skip - a real test run holds $WANT_LOCK right now"
-else
-    SLOWD="$WORK/slow-cases"; mkdir -p "$SLOWD"
-    echo "setTimeout(() => {}, 15000);" > "$SLOWD/01-slow.js"
-    mkdir -p "$WORK/tmpA"
-    ( exec env -u TEST_LOCK_FILE TMPDIR="$WORK/tmpA" TEST_CASES_DIR="$SLOWD" TEST_OUT_DIR="$WORK/out-default-lock" TEST_JOBS=1 \
-        bash run.sh > "$WORK/default-lock.out" 2>&1 ) &
-    DL_PID=$!
-    for n in $(seq 1 50); do [ -s "$WANT_LOCK/info" ] && break; sleep 0.2; done
-    { [ -d "$WANT_LOCK" ] && grep -q "^pid=$DL_PID$" "$WANT_LOCK/info"; } && ok "lock is in the user's temp folder, not in the session's TMPDIR" || fail "lock not at $WANT_LOCK"
-    ls "$WORK/tmpA" | grep -q "machine-test-run" && fail "lock was created under TMPDIR" || ok "nothing created under TMPDIR"
-    kill -TERM "$DL_PID" 2>/dev/null; wait "$DL_PID" 2>/dev/null
-    [ ! -e "$WANT_LOCK" ] && ok "default lock released" || { fail "default lock left behind"; rm -rf "$WANT_LOCK"; }
-fi
+probe_default_lock lock-tmp "$WORK/faketmp/machine-test-run.lock" -u LOCALAPPDATA TEST_LOCK_TMP="$WORK/faketmp"
 
 echo "a run holds the lock while it runs; SIGTERM stops its cases, publishes what it has and releases the lock"
 SLOW="$WORK/slow-cases2"; mkdir -p "$SLOW"
@@ -200,7 +241,7 @@ echo "a stale lock is taken over"
 sleep 0.1 & DEAD=$!; wait "$DEAD" 2>/dev/null
 write_lock kanban "$DEAD" "$(( $(date +%s) - 3600 ))"
 runner stale bash run.sh 01
-{ [ "$CODE" = 0 ] && has stale "stale test lock" && ! has stale "Waiting"; } && ok "stale lock taken over without waiting" || fail "stale lock not taken over (exit $CODE)"
+{ [ "$CODE" = 0 ] && has stale "Taking over a stale test lock" && ! has stale "Waiting"; } && ok "stale lock taken over without waiting" || fail "stale lock not taken over (exit $CODE)"
 [ ! -e "$LOCK" ] && ok "no lock left after the takeover run" || fail "lock left after the takeover run"
 mkdir -p "$LOCK"; printf 'garbage\n' > "$LOCK/info"
 runner garbage bash run.sh 01
@@ -215,10 +256,17 @@ fs.appendFileSync(process.env.SERIAL_LOG, 'start\n');
 setTimeout(() => { fs.appendFileSync(process.env.SERIAL_LOG, 'end\n'); }, 600);
 EOF
 RACE_OK=1
-for round in 1 2 3; do
+# Rounds 4 and 5 start with a claim left 5 minutes ago by a waiter that died,
+# so the racers also race for the claim's next generation.
+for round in 1 2 3 4 5; do
     SLOG="$WORK/serial-log-$round"; : > "$SLOG"
     sleep 0.1 & DEAD=$!; wait "$DEAD" 2>/dev/null
-    write_lock kanban "$DEAD" "$(( $(date +%s) - 3600 ))"
+    RACE_START=$(( $(date +%s) - 3600 ))
+    write_lock kanban "$DEAD" "$RACE_START"
+    if [ "$round" -ge 4 ]; then
+        mkdir -p "$LOCK/takeover-$DEAD-$RACE_START"; : > "$LOCK/takeover-$DEAD-$RACE_START/.made"
+        touch -d '5 minutes ago' "$LOCK/takeover-$DEAD-$RACE_START"
+    fi
     PIDS=()
     for k in 1 2 3 4; do
         runner_bg "race-$round-$k" TEST_CASES_DIR="$SERIAL" SERIAL_LOG="$SLOG" TEST_JOBS=1 bash run.sh
@@ -227,13 +275,46 @@ for round in 1 2 3; do
     for p in "${PIDS[@]}"; do wait "$p" 2>/dev/null; done
     [ "$(cat "$SLOG" | tr '\n' ' ')" = "start end start end start end start end " ] || RACE_OK=0
 done
-[ "$RACE_OK" = 1 ] && ok "four runs per round, three rounds: each case ended before the next began" || fail "runs overlapped or one did not run: $(tr '\n' ' ' < "$SLOG")"
+[ "$RACE_OK" = 1 ] && ok "four runs per round, five rounds (two with an old claim): each case ended before the next began" || fail "runs overlapped or one did not run: $(tr '\n' ' ' < "$SLOG")"
 LEFT=$(ls -d "$LOCK" "$LOCK".* 2>/dev/null)
 [ -z "$LEFT" ] && ok "no lock or retired copy left behind" || fail "left behind: $LEFT"
-for round in 1 2 3; do
-    [ "$(cat "$WORK"/race-$round-*.out | grep -c 'stale test lock')" = 1 ] || RACE_ONE=0
+for round in 1 2 3 4 5; do
+    [ "$(cat "$WORK"/race-$round-*.out | grep -c 'Taking over a stale test lock')" = 1 ] || RACE_ONE=0
 done
 [ "${RACE_ONE:-1}" = 1 ] && ok "exactly one run took over each stale lock" || fail "several runs took over the same stale lock"
+
+echo "a takeover claim older than 60 seconds is stale; a fresh one is respected"
+# A waiter that died between making its claim and retiring the lock leaves
+# <lock>/takeover-<pid>-<started> behind. A real claim lives for milliseconds.
+sleep 0.1 & DEAD=$!; wait "$DEAD" 2>/dev/null
+CLAIM_START=$(( $(date +%s) - 3600 ))
+write_lock kanban "$DEAD" "$CLAIM_START"
+mkdir -p "$LOCK/takeover-$DEAD-$CLAIM_START"; : > "$LOCK/takeover-$DEAD-$CLAIM_START/.made"
+touch -d '5 minutes ago' "$LOCK/takeover-$DEAD-$CLAIM_START"
+runner oldclaim bash run.sh 01
+{ [ "$CODE" = 0 ] && has oldclaim "Taking over a stale test lock" && [ ! -e "$LOCK" ]; } && ok "a claim 5 minutes old is taken over" || fail "old claim wedged the lock (exit $CODE)"
+write_lock kanban "$DEAD" "$CLAIM_START"
+mkdir -p "$LOCK/takeover-$DEAD-$CLAIM_START"; : > "$LOCK/takeover-$DEAD-$CLAIM_START/.made"
+runner_bg freshclaim bash run.sh 01
+FRESH_PID=$BG_PID
+# The message is printed when the run has found the claim and judged it fresh,
+# so the checks after it look at a run that really reached the claim.
+wait_for freshclaim "Another run is taking over the stale test lock" && ok "the run reached the fresh claim and said it waits for it" || fail "the run never reported the fresh claim"
+sleep 2
+{ kill -0 "$FRESH_PID" 2>/dev/null && [ ! -e "$WORK/out-freshclaim" ] && ! has freshclaim "Taking over a stale test lock"; } && ok "a fresh claim is respected: the run keeps waiting" || fail "a fresh claim was taken over"
+[ "$(grep -c "Another run is taking over" "$WORK/freshclaim.out")" = 1 ] && ok "the fresh claim was reported once" || fail "the fresh claim was reported more than once"
+[ -e "$LOCK/takeover-$DEAD-$CLAIM_START/.made" ] && ok "the fresh claim is still in place" || fail "the fresh claim was moved or removed"
+kill -TERM "$FRESH_PID" 2>/dev/null; wait "$FRESH_PID" 2>/dev/null
+# An old claim followed by a fresh next generation: the fresh one is respected.
+touch -d '5 minutes ago' "$LOCK/takeover-$DEAD-$CLAIM_START"
+mkdir -p "$LOCK/takeover-$DEAD-$CLAIM_START.1"; : > "$LOCK/takeover-$DEAD-$CLAIM_START.1/.made"
+runner_bg freshgen bash run.sh 01
+FRESH_PID=$BG_PID
+wait_for freshgen "Another run is taking over the stale test lock" || fail "the run never reached the fresh next-generation claim"
+sleep 1
+{ has freshgen "Another run is taking over" && kill -0 "$FRESH_PID" 2>/dev/null && [ ! -e "$WORK/out-freshgen" ] && ! has freshgen "Taking over a stale test lock"; } && ok "an old claim's fresh next generation is respected" || fail "a fresh next-generation claim was taken over"
+kill -TERM "$FRESH_PID" 2>/dev/null; wait "$FRESH_PID" 2>/dev/null
+rm -rf "$LOCK"
 
 # ── one Chrome per slot ──────────────────────────────────────────────────────
 # Real Chrome cases (selftest-chrome-cases/), so this part needs puppeteer-core
@@ -260,6 +341,21 @@ grep -q "the retry ran on a live Chrome" "$WORK/out-chrome/03-crash.log" && ok "
 { [ -n "$W3" ] && [ -n "$W3R" ] && [ "$W3R" != "$W3" ]; } && ok "the retry got a fresh Chrome, not the crashed one" || fail "retry Chrome not fresh ($W3 / $W3R)"
 { [ -n "$W4" ] && [ "$W4" != "$W1" ]; } && ok "the slot got a fresh Chrome after the crash" || fail "04 did not run on a replacement Chrome ($W1 / $W4)"
 grep -q "^RESULT: PASS" "$WORK/out-chrome/04-after-crash.log" && ok "the next case on the slot passed" || fail "04 did not pass after the crash"
+
+echo "the real machine-wide lock was never touched"
+# A live suite may legitimately finish and release its lock while this runs, so
+# a lock that is gone only counts as touched if its holder is still alive.
+REAL_AFTER=$(real_lock_state)
+REAL_PID=$(sed -n 's/.*pid=\([0-9]*\).*/\1/p' <<< "$REAL_BEFORE")
+if [ "$REAL_AFTER" = "$REAL_BEFORE" ]; then
+    ok "the real lock is as it was before the self-test"
+elif [ "$REAL_BEFORE" = absent ]; then
+    ok "no real lock existed before; one taken since belongs to another run"
+elif [ -n "$REAL_PID" ] && ! kill -0 "$REAL_PID" 2>/dev/null && [ ! -e "/proc/$REAL_PID" ]; then
+    ok "the real lock's holder (pid $REAL_PID) ended on its own; the self-test did not touch it"
+else
+    fail "the real lock changed during the self-test: was '$REAL_BEFORE', now '$REAL_AFTER'"
+fi
 
 echo
 if [ "$FAILED" = 0 ]; then

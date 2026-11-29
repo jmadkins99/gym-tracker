@@ -18,23 +18,20 @@ const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap, openSett
 const { goToCardById, revealCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { eq } = require('../lib/assert');
-const { HISTORY_SESSION, dateKey, historyGoTo } = require('../lib/history');
+const { setNow, daysAgo } = require('../lib/clock');
+const { exercisePrs } = require('../lib/history');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
 const TARGET = 'pecs-transverse-shoulder-adduction';   // Chest Flies, anterior-2
 const CONTROL = 'pecs-shoulder-flexion';              // Low to High Flies, anterior-2
 
-function daysAgo(n) {
-    const d = new Date();
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() - n);
-    return d.toISOString();
-}
-const today = () => daysAgo(0).slice(0, 10);
+// Pinned after midnight UTC (20:00 Phoenix), when the UTC date is already
+// tomorrow, so every date below comes from this instant.
+const NOW = '2026-11-25T20:00:00-07:00';
 
 const flies = (daysBack, weight, reps, extra = {}) => workoutEntry({
-    date: daysAgo(daysBack), day: 'anterior-2',
+    date: daysAgo(NOW, daysBack), day: 'anterior-2',
     exercises: [{ id: TARGET, name: 'Chest Flies', weight, reps, ...extra }] });
 
 // Tap Settings' Close and wait for the modal to be gone.
@@ -54,25 +51,6 @@ async function setup(page, VERSION, history, overrides = { increment: 0 }) {
     await selectDayType(page, 'anterior-2');
     await goToCardById(page, TARGET);
     await revealCard(page);
-}
-
-// The Chest Flies row's PR badge (its streak, 'PR' for a lone one, null for
-// none) on the History card of every stored session, newest first.
-async function readHistory(page) {
-    const dates = [...new Set((await readStore(page)).map(w => dateKey(w.date)))].sort().reverse();
-    await tap(page, '.bottom-nav-btn', { text: /History/ });
-    await waitFor(page, 'the History deck', () => !!document.querySelector('[data-history-shown]'));
-    const rows = [];
-    for (const date of dates) {
-        await historyGoTo(page, date);
-        rows.push(...await page.evaluate((session) => Array.from(document.querySelectorAll(session + ' .history-exercise'))
-            .filter(r => r.querySelector('.history-exercise-name').textContent.trim() === 'Chest Flies')
-            .map(r => {
-                const b = r.querySelector('[data-pr-badge]');
-                return b ? (b.getAttribute('data-streak') || 'PR') : null;
-            }), HISTORY_SESSION));
-    }
-    return rows;
 }
 
 async function importBackup(page, backup) {
@@ -134,6 +112,7 @@ async function changeIncrement(page, step) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.reload({ waitUntil: 'networkidle0' });
@@ -146,12 +125,12 @@ async function changeIncrement(page, step) {
         await setup(page, VERSION, [flies(7, '200', '6', { repMin: 7, repMax: 9 }), older],
             { increment: 2.5, repMin: 7, repMax: 9 });
         await changeIncrement(page, '0');
-        eq(await readHistory(page), [null, null],
+        eq(await exercisePrs(page, 'Chest Flies'), [null, null],
             '200 x 6 under a 7-9 range was a failed set, and stays one after the switch to 0');
         await setup(page, VERSION, [flies(7, '200', '6', { noRange: true }), older],
             { increment: 2.5, repMin: 7, repMax: 9 });
         await changeIncrement(page, '0');
-        eq(await readHistory(page), ['PR', null], 'the same set logged with no range is a PR');
+        eq(await exercisePrs(page, 'Chest Flies'), ['PR', null], 'the same set logged with no range is a PR');
 
         // --- Backup and restore: the app's own Export, then Import -----------------
         const sets = [
@@ -167,7 +146,7 @@ async function changeIncrement(page, step) {
         eq(restored.map(e => [e.reps, e.noRange, e.repMin]),
             [['3', true, undefined], ['2', true, undefined], ['4', undefined, undefined]],
             'stamped sets keep noRange and the legacy set stays unstamped after restore');
-        eq(await readHistory(page), ['PR', null, null],
+        eq(await exercisePrs(page, 'Chest Flies'), ['PR', null, null],
             'restored verdicts: the stamped 3 beats the stamped 2; the legacy 4 is the baseline');
 
         eq(errors, [], 'no console errors');

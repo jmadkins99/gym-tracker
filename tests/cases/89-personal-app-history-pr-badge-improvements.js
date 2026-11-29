@@ -31,18 +31,22 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, selectDayType, setNow } = require('../lib/browser');
 const { ACTIVE, bottomNav, goToCardById, logCard, revealCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
-const { HISTORY_SESSION, dateKey, historyGoTo } = require('../lib/history');
+const { daysAgo } = require('../lib/clock');
+const { dateKey, historyGoTo, readHistoryCard, flameCardDates } = require('../lib/history');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const BADGE_BG = 'rgba(0, 0, 0, 0)';
 const BADGE_BORDER = 'rgb(212, 175, 55)';
 
+// The page clock is pinned to 20:00 Phoenix, after midnight UTC, so a day
+// taken from the UTC date would be wrong (README, Calendar days).
+const NOW = '2026-11-25T20:00:00-07:00';
 const dayOffset = (days, hour) => {
-    const d = new Date();
+    const d = new Date(daysAgo(NOW, 0));
     d.setDate(d.getDate() + days);
     d.setHours(hour, 0, 0, 0);
     return d.toISOString();
@@ -104,31 +108,8 @@ async function enterSet(page, exerciseId, weight, reps) {
     // LOG button only after that.
 }
 
-// The session on the History card on screen, keyed by exercise name.
-async function readHistoryRows(page, names) {
-    return page.evaluate((wanted, session) => {
-        const rows = {};
-        const latest = document.querySelector(session);
-        if (!latest) return rows;
-
-        latest.querySelectorAll('.history-exercise').forEach((row) => {
-            const name = row.querySelector('.history-exercise-name');
-            if (!name || !wanted.includes(name.textContent.trim())) return;
-
-            const badge = row.querySelector('[data-pr-badge]');
-            rows[name.textContent.trim()] = {
-                badgeText: badge ? window.pillView(badge).visible : null,
-                badgeClass: badge ? badge.className : null,
-                badgeView: badge ? window.pillView(badge) : null,
-                badgeBg: badge ? getComputedStyle(badge).backgroundColor : null,
-                badgeBorder: badge ? getComputedStyle(badge).borderTopColor : null,
-                badgeRightOfName: badge ? name.nextElementSibling === badge : false,
-            };
-        });
-
-        return rows;
-    }, names, HISTORY_SESSION);
-}
+// The History card's rows keyed by exercise name.
+const rowsByName = (card) => Object.fromEntries(card.rows.map((r) => [r.name, r]));
 
 async function readCardBadge(page, exerciseId) {
     await goToCardById(page, exerciseId);
@@ -145,6 +126,7 @@ async function readCardBadge(page, exerciseId) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: [LATEST, BASELINE] });
         await page.evaluate(() => localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));
@@ -161,36 +143,33 @@ async function readCardBadge(page, exerciseId) {
 
         // History opens on today, which has no session yet: go to LATEST's date.
         await bottomNav(page, 'History');
-        await historyGoTo(page, dateKey(LATEST.date));
-        await page.waitForSelector(HISTORY_SESSION, { timeout: 8000 });
-
-        const historyRows = await readHistoryRows(page, EXERCISES.map(([, name]) => name));
+        const historyRows = rowsByName(await readHistoryCard(page, dateKey(LATEST.date)));
 
         for (const [, name] of EXERCISES) {
             ok(historyRows[name], `History includes ${name}`);
         }
 
-        eq(historyRows['Kelso Shrugs'].badgeView.flame,
+        eq(historyRows['Kelso Shrugs'].badge.view.flame,
             { hidden: true, hasPath: true, gradientResolves: true, drawn: true },
             'a lone PR pill in History draws a real flame');
-        eq(historyRows['Kelso Shrugs'].badgeView.exposed, 'PR',
+        eq(historyRows['Kelso Shrugs'].badge.view.exposed, 'PR',
             'a lone PR exposes its visible "PR" as text');
-        eq(historyRows['Kelso Shrugs'].badgeView.role, null, 'the pill is plain text, not a role=img');
-        eq(historyRows['Kelso Shrugs'].badgeText, 'PR',
+        eq(historyRows['Kelso Shrugs'].badge.view.role, null, 'the pill is plain text, not a role=img');
+        eq(historyRows['Kelso Shrugs'].badge.text, 'PR',
             'History shows PR at 6 reps when a normal 3-6 exercise improved');
-        eq(historyRows['Preacher Curls'].badgeText, 'PR',
+        eq(historyRows['Preacher Curls'].badge.text, 'PR',
             'History shows PR at 5 reps — mid-range, so not a range-top marker');
-        eq(historyRows['Sagittal Pulldowns'].badgeText, null,
+        eq(historyRows['Sagittal Pulldowns'].badge, null,
             'History does not show PR for top reps after a weight drop');
-        eq(historyRows['Frontal Pulldowns'].badgeText, null,
+        eq(historyRows['Frontal Pulldowns'].badge, null,
             'History does not show PR for top reps without any previous row');
-        ok(historyRows['Kelso Shrugs'].badgeClass.includes('streak-badge'),
+        ok(historyRows['Kelso Shrugs'].badge.className.includes('streak-badge'),
             'History PR badge reuses the streak-badge container class');
-        eq(historyRows['Kelso Shrugs'].badgeBg, BADGE_BG,
+        eq(historyRows['Kelso Shrugs'].badge.bg, BADGE_BG,
             'History PR badge uses the shared transparent background');
-        eq(historyRows['Kelso Shrugs'].badgeBorder, BADGE_BORDER,
+        eq(historyRows['Kelso Shrugs'].badge.border, BADGE_BORDER,
             'History PR badge uses the shared gold border');
-        ok(historyRows['Kelso Shrugs'].badgeRightOfName,
+        ok(historyRows['Kelso Shrugs'].badge.afterName,
             'History PR badge sits immediately to the right of the exercise name');
 
         // Log against LATEST without submitting: Shoulder Flexion Curls 55x5 -> 55x6
@@ -204,7 +183,6 @@ async function readCardBadge(page, exerciseId) {
 
         // The tab opens on today, where the in-progress entry now sits.
         await bottomNav(page, 'History');
-        await page.waitForSelector(HISTORY_SESSION, { timeout: 8000 });
 
         const submitted = await page.evaluate(() => {
             const hist = JSON.parse(localStorage.getItem('gym-local:gymWorkoutHistory') || '[]');
@@ -212,16 +190,16 @@ async function readCardBadge(page, exerciseId) {
         });
         eq(submitted[0], false, 'the newest history entry is still unsubmitted');
 
-        const todayRows = await readHistoryRows(page, EXERCISES.map(([, name]) => name));
+        const todayRows = rowsByName(await readHistoryCard(page));
         // 55x4 -> 55x5 -> 55x6 is a run of two, so this row reads the count
         // rather than "PR" — the pre-submit badge is the streak pill from the
         // moment the set is logged, exactly as the lone-PR badge above is.
         // Case 100 owns that rule; what this line pins is that logging alone,
         // with no Submit Day, is enough to earn it.
-        eq(todayRows['Preacher Curls'].badgeView.flame,
+        eq(todayRows['Preacher Curls'].badge.view.flame,
             { hidden: true, hasPath: true, gradientResolves: true, drawn: true },
             'the History streak pill draws a real flame');
-        eq(todayRows['Preacher Curls'].badgeView.exposed, 'PR streak 2',
+        eq(todayRows['Preacher Curls'].badge.view.exposed, 'PR streak 2',
             'the History streak pill exposes "PR streak 2" as text');
         // Yesterday is a rest day whose neighbours are LATEST's card (its PR
         // flames) and today's (this streak flame), so the deck mounts flames
@@ -231,20 +209,19 @@ async function readCardBadge(page, exerciseId) {
         const flames = await page.evaluate(() => window.allFlames());
         ok(flames.count >= 2 && flames.allDrawn && flames.uniqueIds,
             'every History flame draws with its own resolving gradient id: ' + JSON.stringify(flames));
-        eq(await page.evaluate(() => new Set(Array.from(document.querySelectorAll('.pr-flame'))
-            .map((f) => f.closest('[data-history-date]').getAttribute('data-history-date'))).size), 2,
+        eq((await flameCardDates(page)).length, 2,
             'and the flames come from two sessions\' cards, so the unique-id check spans both');
-        eq(todayRows['Preacher Curls'].badgeText, '×2',
+        eq(todayRows['Preacher Curls'].badge.text, '×2',
             'History badges an improvement as soon as it is logged, before Submit Day');
-        eq(todayRows['Preacher Curls'].badgeBorder, BADGE_BORDER,
+        eq(todayRows['Preacher Curls'].badge.border, BADGE_BORDER,
             'the pre-submit History badge is the same gold-outlined pill');
-        eq(todayRows['Kelso Shrugs'].badgeText, null,
+        eq(todayRows['Kelso Shrugs'].badge, null,
             'a repeated session gets no pre-submit History badge');
         // Sagittal Pulldowns is the NA probe: it has a baseline in history,
         // so an unlogged row here is the case where a badge is conceivable and
         // must not appear. (Reverse Wrist Curls held this probe until the wrist
         // pair left the program, then Transverse Rows until v28.)
-        eq(todayRows['Sagittal Pulldowns'].badgeText, null,
+        eq(todayRows['Sagittal Pulldowns'].badge, null,
             'an unlogged NA row in the in-progress entry gets no History badge');
 
         eq(errors, [], 'no console errors');

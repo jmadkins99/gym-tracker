@@ -35,7 +35,7 @@ const { eq, ok } = require('../lib/assert');
 const {
     DEFAULT_NS, revealCard, isRevealed, activeName, deckIndex,
     stepTo, selectDeckDay, bottomNav, startAnchors, swipe,
-    recordGestures, gestures, resetGestures, RAIL_MS, activeExerciseId,
+    recordGestures, gestures, resetGestures, RAIL_MS, activeExerciseId, workoutDeckMounted,
 } = require('../lib/deck');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
@@ -70,7 +70,7 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
         eq(anchored.length, 1, 'opening the panel stamped exactly one anchor');
 
         await bottomNav(page, 'History');
-        eq(await page.evaluate(() => !!document.querySelector('.deck:not(.history-deck)')), false,
+        eq(await workoutDeckMounted(page), false,
             'the deck is gone while History is up — the state under test is not its own');
 
         await bottomNav(page, 'Workout');

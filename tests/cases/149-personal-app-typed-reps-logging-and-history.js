@@ -27,8 +27,9 @@ const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType, waitFor, openSettings, setNow, tap } = require('../lib/browser');
 const { ACTIVE, goToCardById, revealCard, logCard, waitForDeckToSettle } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
-const { HISTORY_CARD, HISTORY_SESSION, HISTORY_EDIT, historyGoTo, dateKey } = require('../lib/history');
+const { HISTORY_EDIT, historyGoTo, exercisePrs } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
+const { daysAgo, localDate } = require('../lib/clock');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
@@ -40,16 +41,9 @@ const CONTROL = 'pecs-shoulder-flexion';              // Low to High Flies, ante
 // it with the local date is what broke this case after 17:00 Phoenix (#48), so
 // days are compared by local date and the case runs at that hour every time.
 const NOW = '2026-11-25T20:00:00-07:00';
-function daysAgo(n) {
-    const d = new Date(NOW);
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() - n);
-    return d.toISOString();
-}
-const localDate = (iso) => new Date(iso).toDateString();
 
 const flies = (daysBack, weight, reps, extra = {}) => workoutEntry({
-    date: daysAgo(daysBack), day: 'anterior-2',
+    date: daysAgo(NOW, daysBack), day: 'anterior-2',
     exercises: [{ id: TARGET, name: 'Chest Flies', weight, reps, ...extra }] });
 
 async function setup(page, VERSION, history, overrides = { increment: 0 }) {
@@ -98,25 +92,6 @@ async function pressLog(page, { expectLogged }) {
 // The callers wait for what they need from the destination view.
 async function bottomTo(page, label) {
     await tap(page, '.bottom-nav-btn', { text: new RegExp(label) });
-}
-
-// The Chest Flies row's PR badge (its streak, 'PR' for a lone one, null for
-// none) on every stored session's History card, newest first.
-async function readHistory(page) {
-    await bottomTo(page, 'History');
-    const dates = [...new Set((await readStore(page)).map(w => dateKey(w.date)))].sort().reverse();
-    const readCard = () => page.evaluate((sel) => Array.from(document.querySelectorAll(sel + ' .history-exercise'))
-        .filter(r => r.querySelector('.history-exercise-name').textContent.trim() === 'Chest Flies')
-        .map(r => {
-            const b = r.querySelector('[data-pr-badge]');
-            return b ? (b.getAttribute('data-streak') || 'PR') : null;
-        }), HISTORY_SESSION);
-    const rows = [];
-    for (const date of dates) {
-        await historyGoTo(page, date);
-        rows.push(...await readCard());
-    }
-    return rows;
 }
 
 // Opens the edit modal on today's History card (the session these cases edit)
@@ -224,11 +199,11 @@ async function changeIncrement(page, step) {
         await pressLog(page, { expectLogged: true });
         eq(await page.evaluate((sel) => document.querySelector(sel + ' [data-logged-pr-badge]')
             .getAttribute('data-streak'), ACTIVE), '2', 'the card shows a streak of 2');
-        eq(await readHistory(page), ['2', 'PR', null], 'History shows the same streak, then the first PR, then the baseline');
+        eq(await exercisePrs(page, 'Chest Flies'), ['2', 'PR', null], 'History shows the same streak, then the first PR, then the baseline');
 
         // --- History edit: placeholder, stamp, invalid input ---------------------
         await setup(page, VERSION, [flies(7, '200', '2', { noRange: true }),
-            workoutEntry({ date: daysAgo(14), day: 'anterior-2', exercises: [
+            workoutEntry({ date: daysAgo(NOW, 14), day: 'anterior-2', exercises: [
                 { id: TARGET, name: 'Chest Flies', weight: '190', reps: '5', repMin: 4, repMax: 6 }] })]);
         // Logging the other exercise creates today's workout with blank rows.
         await goToCardById(page, CONTROL);
@@ -249,7 +224,7 @@ async function changeIncrement(page, step) {
         set = await todaysSet(page);
         eq([set.weight, set.reps, set.noRange, set.repMin], ['200', '3', true, undefined],
             'a placeholder filled in History is stamped noRange');
-        eq((await readHistory(page))[0], '2', '200 x 3 is a PR in History, the second in a row after 190 x 5 and 200 x 2');
+        eq((await exercisePrs(page, 'Chest Flies'))[0], '2', '200 x 3 is a PR in History, the second in a row after 190 x 5 and 200 x 2');
 
         for (const bad of ['3.5', '-5', '1e2', '0', '']) {
             await openEdit(page);
@@ -270,7 +245,7 @@ async function changeIncrement(page, step) {
         await setup(page, VERSION, []);
         const week = await page.evaluate(() => Number(document.body.innerText.match(/Week (\d+)/)[1]));
         const legacyRow = (row) => [{ ...workoutEntry({
-            date: daysAgo(0), day: 'upper', submitted: false, exercises: [
+            date: daysAgo(NOW, 0), day: 'upper', submitted: false, exercises: [
                 { id: TARGET, name: 'Chest Flies', type: undefined, ...row }] }), week }];
         await setup(page, VERSION, legacyRow({ weight: '200', reps: '8' }));
         await openEdit(page);
@@ -295,7 +270,7 @@ async function changeIncrement(page, step) {
         await setup(page, VERSION, []);
         const thisWeek = await page.evaluate(() => Number(document.body.innerText.match(/Week (\d+)/)[1]));
         await setup(page, VERSION, [{ ...workoutEntry({
-            date: daysAgo(0), day: 'anterior-2', submitted: false, exercises: [
+            date: daysAgo(NOW, 0), day: 'anterior-2', submitted: false, exercises: [
                 { id: TARGET, name: 'Chest Flies', weight: '200', reps: '5', repMin: 4, repMax: 6 }] }), week: thisWeek }]);
         await openEdit(page);
         await typeInto(page, '[data-t="w"]', '205');

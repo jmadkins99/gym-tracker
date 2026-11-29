@@ -34,21 +34,24 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, tap, waitFor, setNow } = require('../lib/browser');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
-const { HISTORY_SESSION, HISTORY_EDIT, dateKey, historyGoTo } = require('../lib/history');
+const { HISTORY_EDIT, dateKey, historyGoTo, readHistoryCard } = require('../lib/history');
 const { waitForDeckToSettle } = require('../lib/deck');
+const { daysAgo } = require('../lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
 // A past date at a given hour: the timed workout two days ago, the untimed one
 // three days ago. Each gets its own History card (one session per date), and
 // neither can be a future date whenever the suite runs.
-function daysAgoAt(daysAgo, hour, min = 0) {
-    const d = new Date();
+// The page clock is pinned to 20:00 Phoenix, after midnight UTC, so a day
+// taken from the UTC date would be wrong (README, Calendar days).
+const NOW = '2026-11-25T20:00:00-07:00';
+function daysAgoAt(n, hour, min = 0) {
+    const d = new Date(daysAgo(NOW, n));
     d.setHours(hour, min, 0, 0);
-    d.setDate(d.getDate() - daysAgo);
     return d;
 }
 const base = daysAgoAt(2, 9);
@@ -84,28 +87,11 @@ const UNTIMED = [
     { id: 'pecs-transverse-shoulder-adduction', name: 'Chest Flies', weight: '160', reps: '5' },
 ];
 
-// What the session on the shown History card says about its time: the day
-// label, the total after it, each row's M:SS, the footnote, and whether the
-// Edit gear is there.
-async function readCardTiming(page) {
-    return page.evaluate((session) => {
-        const item = document.querySelector(session);
-        if (!item) return null;
-        const label = item.querySelector('.history-day-label');
-        const total = item.querySelector('[data-history-total]');
-        const note = item.querySelector('.history-time-note');
-        return {
-            label: label ? label.firstChild.textContent.trim() : null,
-            total: total ? total.textContent.replace(/^\s*·\s*/, '').trim() : null,
-            rows: Object.fromEntries(Array.from(item.querySelectorAll('[data-history-time]')).map(r => [
-                r.getAttribute('data-history-time'),
-                r.textContent.trim(),
-            ])),
-            note: note ? note.textContent.trim() : null,
-            edit: !!item.querySelector('[aria-label="Edit workout"]'),
-        };
-    }, HISTORY_SESSION);
-}
+// The timed rows of a History card, by exercise id, as shown (the estimate
+// keeps its asterisk).
+const timesOf = (card) => Object.fromEntries(card.rows
+    .filter((r) => r.time !== null)
+    .map((r) => [r.id, r.time + (r.estimated ? ' *' : '')]));
 
 (async () => {
     const server = await start({ root: PERSONAL_APP_ROOT });
@@ -113,6 +99,7 @@ async function readCardTiming(page) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
 
         await seedPersonalApp(page, {
@@ -133,23 +120,21 @@ async function readCardTiming(page) {
         const UNTIMED_DATE = dateKey(daysAgoAt(3, 7));
 
         // === 1. The card reports its own session's timing ================
-        await historyGoTo(page, TIMED_DATE);
-        const timed = await readCardTiming(page);
+        const timed = await readHistoryCard(page, TIMED_DATE);
         eq(timed.label, 'Anterior',
             'the total sits after the day label of the workout on the card');
         eq(timed.total, EXPECTED_TOTAL,
             'the total runs from the first Weight Breakdown tap to the last log');
-        eq(timed.rows, EXPECTED_ROWS,
+        eq(timesOf(timed), EXPECTED_ROWS,
             'every movement shows its time under its weight and reps, with the estimate marked');
         ok(timed.note && /estimated/.test(timed.note),
             'the asterisk footnote renders alongside an estimated row');
 
         // === 2. An untimed workout shows no times at all =================
-        await historyGoTo(page, UNTIMED_DATE);
-        const untimed = await readCardTiming(page);
+        const untimed = await readHistoryCard(page, UNTIMED_DATE);
         eq(untimed.total, null,
             'a workout with no timestamps shows no total after its day label');
-        eq(untimed.rows, {}, 'and no row times');
+        eq(timesOf(untimed), {}, 'and no row times');
         eq(untimed.note, null, 'and no footnote');
         ok(untimed.edit, 'it still offers the Edit gear');
 

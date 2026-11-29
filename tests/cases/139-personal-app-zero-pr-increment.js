@@ -27,22 +27,18 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap, setNow } = require('../lib/browser');
 const { ACTIVE, readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq } = require('../lib/assert');
+const { daysAgo } = require('../lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
 const TARGET = 'pecs-transverse-shoulder-adduction';   // seeds 2.5, pin stack
 const CONTROL = 'calves-ankle-extension';   // left on the 2.5 seed throughout
 
-function daysAgo(n) {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - n);
-    return d.toISOString().split('T')[0];
-}
+const NOW = '2026-11-25T20:00:00-07:00';   // 20:00 Phoenix, already the 26th in UTC
 
 // Two sessions, the later one an improvement on the first, so there is a flame
 // streak to watch as well as a bump: 200x5 then 200x6, and 6 tops the default
@@ -50,7 +46,7 @@ function daysAgo(n) {
 // "last session" reads the array, not the dates.
 const history = [
     workoutEntry({
-        date: daysAgo(7),
+        date: daysAgo(NOW, 7),
         day: 'full-body',
         exercises: [
             { id: TARGET, name: 'Chest Flies', weight: '200', reps: '6' },
@@ -58,7 +54,7 @@ const history = [
         ],
     }),
     workoutEntry({
-        date: daysAgo(14),
+        date: daysAgo(NOW, 14),
         day: 'full-body',
         exercises: [
             { id: TARGET, name: 'Chest Flies', weight: '200', reps: '5' },
@@ -141,7 +137,7 @@ const plateauTag = (page) => page.evaluate((sel) => {
 const seedStagnantHistory = (page) => page.evaluate((ns, hist) => {
     localStorage.setItem(ns + 'gymWorkoutHistory', JSON.stringify(hist));
 }, NS, [7, 14, 21, 28, 35, 42].map(offset => ({
-    date: daysAgo(offset),
+    date: daysAgo(NOW, offset),
     day: 'full-body',
     submitted: true,
     week: 1,
@@ -162,6 +158,7 @@ async function reload(page) {
     const browser = await launch();
     try {
         const page = await browser.newPage();
+        await setNow(page, NOW);
         const errors = attachConsole(page);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
 

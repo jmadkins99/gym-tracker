@@ -22,20 +22,22 @@
 //   (7) When the date rolls over with History open, the deck gains the new
 //       today at the end and stays on the card being read.
 //
-// The clock starts at Wed 25 Nov 2026, noon in the harness's Phoenix time zone,
-// and can be pushed forward by the case, as in case 145.
+// The clock starts at Wed 25 Nov 2026, 20:00 in the harness's Phoenix time
+// zone (already the 26th in UTC, so a UTC day comparison would go wrong), and
+// can be pushed forward by the case, as in case 145.
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, tap, waitFor, resizeTo } = require('../lib/browser');
 const { bottomNav, swipe } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
-const { HISTORY_CARD, HISTORY_SESSION, HISTORY_EDIT, shownDate, footDisabled, historyPress, historyGoTo } = require('../lib/history');
+const { HISTORY_EDIT, shownDate, footDisabled, historyPress, historyGoTo, readHistoryCard,
+    waitForShown, waitForFootEnabled, scrollHistoryCard } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
-const START = Date.parse('2026-11-25T12:00:00-07:00');
+const START = Date.parse('2026-11-25T20:00:00-07:00');
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const CURLS = 'biceps-elbow-flexion-with-shoulder-extension';
@@ -61,25 +63,8 @@ function history() {
     ];
 }
 
-// The shown card. `label` is the day label alone; `total` is what follows it
-// (" · 4m"), and `times` maps each row's exercise id to its time.
-const readCard = (page) => page.evaluate((card, session) => {
-    const el = document.querySelector(card);
-    const q = (sel) => el && el.querySelector(sel);
-    const labelEl = q('.history-day-label');
-    return {
-        date: el && el.getAttribute('data-history-date'),
-        session: !!document.querySelector(session),
-        heading: (q('.history-date-full') || {}).textContent || null,
-        label: labelEl ? labelEl.firstChild.textContent.trim() : null,
-        total: (q('[data-history-total]') || {}).textContent || null,
-        times: el ? Object.fromEntries(Array.from(el.querySelectorAll('[data-history-time]'))
-            .map((t) => [t.getAttribute('data-history-time'), t.textContent.trim()])) : {},
-        text: el ? el.textContent : '',
-        buttons: el ? el.querySelectorAll('button').length : 0,
-        edit: !!q('[aria-label="Edit workout"]'),
-    };
-}, HISTORY_CARD, HISTORY_SESSION);
+// Each timed row's time, keyed by its exercise id.
+const timesOf = (card) => Object.fromEntries(card.rows.filter((r) => r.time !== null).map((r) => [r.id, r.time]));
 
 const disabled = async (page) => ({
     back: await footDisabled(page, 'back'), prev: await footDisabled(page, 'prev'),
@@ -122,7 +107,9 @@ async function setVisibility(page, state) {
         await waitForApp(page);
         await bottomNav(page, 'History');
         eq(await shownDate(page), '2026-11-25', 'with no sessions History is today');
-        ok((await readCard(page)).text.indexOf('No workout') !== -1, 'a rest day');
+        const empty = await readHistoryCard(page);
+        eq(empty.restText, 'No workout', 'a rest day');
+        eq(empty.buttons, 0, 'with no buttons');
         eq(await disabled(page), { back: true, prev: true, next: true, forward: true },
             'and the only card, so every footer button is disabled');
 
@@ -134,19 +121,20 @@ async function setVisibility(page, state) {
         // === (1) Opens on the newest session; › reaches today's rest day ====
         await bottomNav(page, 'History');
         eq(await shownDate(page), '2026-11-24', 'History opens on the newest session, not today');
-        let card = await readCard(page);
-        ok(card.session, 'the newest date has its session');
+        let card = await readHistoryCard(page);
+        ok(!card.rest, 'the newest date has its session');
         eq(card.label, 'Posterior', 'with its day label');
         eq(await disabled(page), { back: false, prev: false, next: false, forward: false },
             'the deck still runs on to today, so every footer button is live');
         await historyPress(page, 'next');
         eq(await shownDate(page), '2026-11-25', '› goes forward to today');
-        card = await readCard(page);
-        ok(!card.session, 'today has no session');
-        ok(card.text.indexOf('No workout') !== -1, 'a rest day reads "No workout"');
+        card = await readHistoryCard(page);
+        ok(card.rest, 'today has no session: a rest day');
+        eq(card.restText, 'No workout', 'and reads "No workout"');
         eq(card.heading, 'Wednesday, November 25, 2026', 'with its full date');
         eq(card.label, null, 'and no day label');
-        eq(card.buttons, 0, 'and no buttons: no Edit gear');
+        eq(card.edit, false, 'and no Edit gear');
+        eq(card.buttons, 0, 'and no buttons at all');
         eq(card.total, null, 'and no total');
         eq(await disabled(page), { back: false, prev: false, next: true, forward: true },
             'on today only the backward controls are live');
@@ -154,49 +142,31 @@ async function setVisibility(page, state) {
         // === (2) One date back: a session card ============================
         await historyPress(page, 'prev');
         eq(await shownDate(page), '2026-11-24', '‹ moves back one date');
-        card = await readCard(page);
-        ok(card.session, '24 Nov has its session');
+        card = await readHistoryCard(page);
+        ok(!card.rest, '24 Nov has its session');
         eq(card.heading, 'Tuesday, November 24, 2026', 'the card shows the full date');
         eq(card.label, 'Posterior', 'and the session\'s day label');
         ok(!/Day \d/.test(card.text), 'and no "Day N" counter');
         ok(!/Week \d/.test(card.text), 'and no training "Week N"');
         ok(card.edit, 'a session offers the Edit gear');
         eq(card.total, null, 'a session without timestamps shows no total');
-        eq(card.times, {}, 'and no row times');
+        eq(timesOf(card), {}, 'and no row times');
         // On a screen too short for its rows, the card scrolls inside itself
         // and the footer stays on screen below it.
         const viewport = page.viewport();
-        await page.setViewport({ width: 390, height: 420 });
-        // App sizes its shell from visualViewport's resize event, which
-        // arrives after setViewport returns: wait for the nav to sit on the
-        // new bottom edge before measuring.
-        await waitFor(page, 'the shell to fit the 420px screen', () => {
-            const nav = document.querySelector('.bottom-nav');
-            return !!nav && Math.abs(nav.getBoundingClientRect().bottom - window.innerHeight) < 2;
-        });
-        const short = await page.evaluate((sel) => {
-            const el = document.querySelector(sel);
-            el.scrollTop = 40;
-            const foot = document.querySelector('.history-foot').getBoundingClientRect();
-            return {
-                overflows: el.scrollHeight > el.clientHeight,
-                scrolled: el.scrollTop > 0,
-                footOnScreen: foot.bottom <= window.innerHeight && foot.top >= el.getBoundingClientRect().bottom - 1,
-            };
-        }, HISTORY_CARD);
+        await resizeTo(page, 390, 420);
+        const short = await scrollHistoryCard(page, 40);
         eq(short, { overflows: true, scrolled: true, footOnScreen: true },
             'a card taller than the stage scrolls inside itself above the footer instead of clipping');
-        await page.evaluate((sel) => { document.querySelector(sel).scrollTop = 0; }, HISTORY_CARD);
-        await page.setViewport(viewport);
-        await waitFor(page, 'the shell to fit the screen again', () => {
-            const nav = document.querySelector('.bottom-nav');
-            return !!nav && Math.abs(nav.getBoundingClientRect().bottom - window.innerHeight) < 2;
-        });
+        await scrollHistoryCard(page, 0);
+        await resizeTo(page, viewport.width, viewport.height);
 
         // === (3) 7-day jumps ===============================================
         await historyPress(page, 'back');
         eq(await shownDate(page), '2026-11-17', '← Week moves exactly 7 dates');
-        ok((await readCard(page)).text.indexOf('No workout') !== -1, '17 Nov is a rest day');
+        card = await readHistoryCard(page);
+        eq(card.restText, 'No workout', '17 Nov is a rest day');
+        eq(card.buttons, 0, 'with no buttons');
         await historyPress(page, 'forward');
         eq(await shownDate(page), '2026-11-24', 'Week → moves exactly 7 dates forward');
         await historyPress(page, 'forward');
@@ -205,7 +175,7 @@ async function setVisibility(page, state) {
         await historyGoTo(page, '2026-11-05');
         await historyPress(page, 'back');
         eq(await shownDate(page), '2026-11-02', 'a jump that would pass the first date stops on it');
-        eq((await readCard(page)).label, 'Posterior', 'the first card is the first session');
+        eq((await readHistoryCard(page)).label, 'Posterior', 'the first card is the first session');
         eq(await disabled(page), { back: true, prev: true, next: false, forward: false },
             'on the first date only the forward controls are live');
         await historyPress(page, 'forward');
@@ -221,10 +191,11 @@ async function setVisibility(page, state) {
         eq(await shownDate(page), '2026-11-18', 'a vertical drag does not move the deck');
 
         // === (5) Times and the Edit gear ===================================
-        card = await readCard(page);
+        card = await readHistoryCard(page);
         eq(card.label, 'Anterior', '18 Nov is the Anterior session');
-        eq(card.total, ' · 4m', 'its total follows the day label');
-        eq(card.times, { [FLIES]: '4:00' }, 'and the row shows its own time');
+        eq(card.totalText, ' · 4m', 'its total follows the day label, after the dot');
+        eq(card.total, '4m', 'and reads 4m');
+        eq(timesOf(card), { [FLIES]: '4:00' }, 'and the row shows its own time');
         ok(card.edit, 'the timed session offers the Edit gear');
         await tap(page, HISTORY_EDIT);
         await waitFor(page, 'the Edit modal for 18 Nov', () => {
@@ -251,13 +222,12 @@ async function setVisibility(page, state) {
         await page.evaluate((ms) => window.__advanceClock(ms), DAY_MS);
         await setVisibility(page, 'hidden');
         await setVisibility(page, 'visible');
-        await waitFor(page, 'the deck to gain 26 Nov', () => {
-            const n = document.querySelector('.history-foot [aria-label="Next day"]');
-            return !!n && !n.disabled;
-        });
+        await waitForFootEnabled(page, 'next');
         eq(await shownDate(page), '2026-11-20', 'the rollover leaves you on the card you were reading');
         await historyGoTo(page, '2026-11-26');
-        ok((await readCard(page)).text.indexOf('No workout') !== -1, 'the new today is a rest day');
+        card = await readHistoryCard(page);
+        eq(card.restText, 'No workout', 'the new today is a rest day');
+        eq(card.buttons, 0, 'with no buttons');
         eq((await disabled(page)).forward, true, 'and is the deck\'s last card');
 
         // Another midnight passes with the app on screen (no visibilitychange):
@@ -265,8 +235,7 @@ async function setVisibility(page, state) {
         // has grown to the real today.
         await page.evaluate((ms) => window.__advanceClock(ms), DAY_MS);
         await bottomNav(page, 'History');
-        await waitFor(page, 'History to open on 24 Nov',
-            () => (document.querySelector('[data-history-shown]') || {}).getAttribute?.('data-history-shown') === '2026-11-24');
+        await waitForShown(page, 'History to open on 24 Nov', '2026-11-24');
         await historyGoTo(page, '2026-11-27');
         eq((await disabled(page)).forward, true, '27 Nov, the real today, is the last card');
 

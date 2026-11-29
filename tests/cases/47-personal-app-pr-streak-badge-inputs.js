@@ -27,9 +27,13 @@ const { launch, attachConsole, waitForApp, selectDayType, tap, waitFor } = requi
 const { ACTIVE, goToCardById, revealCard, logCardById, submitDay } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
+const { setNow, daysAgo, localDate } = require('../lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
+// Pinned after midnight UTC (20:00 Phoenix), when the UTC date is already
+// tomorrow, so a day compared by its UTC date would be off by one.
+const NOW = '2026-11-25T20:00:00-07:00';
 const EXERCISE = 'pecs-transverse-shoulder-adduction-with-elbow-extension';
 
 // React installs its own value setter on the input/select prototypes, so a
@@ -72,15 +76,15 @@ async function logCard(page, exerciseId, weight, reps) {
 // `date` to now on every tap, so one browser session can only ever produce one
 // dated entry. Backdating the entry we just submitted and reloading is what
 // lets a seven-session streak be built through the real UI.
-async function backdateAndReload(page, daysAgo) {
-    await page.evaluate((ns, d) => {
+async function backdateAndReload(page, daysBack) {
+    await page.evaluate((ns, date) => {
         const key = ns + 'gymWorkoutHistory';
         const hist = JSON.parse(localStorage.getItem(key) || '[]');
         const latest = hist.find(w => w.submitted && !w.backdated);
-        latest.date = new Date(Date.now() - d * 86400000).toISOString();
+        latest.date = date;
         latest.backdated = true;
         localStorage.setItem(key, JSON.stringify(hist));
-    }, NS, daysAgo);
+    }, NS, daysAgo(NOW, daysBack));
     await page.reload({ waitUntil: 'networkidle0' });
     await waitForApp(page);
     await selectDayType(page, 'anterior-2');
@@ -101,15 +105,14 @@ async function readBadge(page, exerciseId) {
 // The most recently backdated entry's values for our exercise, read straight
 // out of storage: a badge computed from values the user never entered would
 // otherwise look like a pass.
-async function readStored(page, exerciseId, daysAgo) {
-    return page.evaluate((ns, id, d) => {
-        const hist = JSON.parse(localStorage.getItem(ns + 'gymWorkoutHistory') || '[]');
-        const target = new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
-        const entry = hist.find(w => w.date.slice(0, 10) === target);
-        if (!entry) return null;
-        const ex = entry.exercises.find(e => e.id === id);
-        return ex ? { weight: ex.weight, reps: ex.reps } : null;
-    }, NS, exerciseId, daysAgo);
+async function readStored(page, exerciseId, daysBack) {
+    const hist = await page.evaluate((ns) =>
+        JSON.parse(localStorage.getItem(ns + 'gymWorkoutHistory') || '[]'), NS);
+    const target = localDate(daysAgo(NOW, daysBack));
+    const entry = hist.find(w => localDate(w.date) === target);
+    if (!entry) return null;
+    const ex = entry.exercises.find(e => e.id === exerciseId);
+    return ex ? { weight: ex.weight, reps: ex.reps } : null;
 }
 
 // weight, reps, days-ago to backdate to, expected badge after the reload.
@@ -129,6 +132,7 @@ const ROUNDS = [
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate((ns) => localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);

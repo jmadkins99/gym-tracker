@@ -1045,7 +1045,7 @@
                 const url = URL.createObjectURL(dataBlob);
                 const link = document.createElement('a');
                 link.href = url;
-                link.download = `gym-tracker-backup-${new Date().toISOString().split('T')[0]}.json`;
+                link.download = `gym-tracker-backup-${new Date().toISOString().split('T')[0]}.json`; // utc-ok: backup file name, not a calendar day
                 link.click();
                 URL.revokeObjectURL(url);
             };

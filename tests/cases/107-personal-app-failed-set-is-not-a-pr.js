@@ -26,16 +26,21 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, selectDayType, setNow } = require('../lib/browser');
 const { ACTIVE, bottomNav, goToCardById, logCard, revealCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
-const { HISTORY_SESSION, historyGoTo } = require('../lib/history');
+const { readHistoryCard } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
+const { daysAgo } = require('../lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
+// The page clock is pinned to 20:00 Phoenix, after midnight UTC, so a day
+// taken from the UTC date would be wrong (README, Calendar days).
+const NOW = '2026-11-25T20:00:00-07:00';
+
 const dayOffset = (days, hour) => {
-    const d = new Date();
+    const d = new Date(daysAgo(NOW, 0));
     d.setDate(d.getDate() + days);
     d.setHours(hour, 0, 0, 0);
     return d.toISOString();
@@ -103,21 +108,11 @@ async function readCardBadge(page, exerciseId) {
     }, ACTIVE);
 }
 
-// The newest session's History card, keyed by exercise name.
+// The newest session's History card: each exercise name to its badge text, or
+// null when it has none.
 async function readHistoryBadges(page) {
-    await historyGoTo(page, LATEST.date);
-    return page.evaluate((sel) => {
-        const out = {};
-        const latest = document.querySelector(sel);
-        if (!latest) return out;
-        latest.querySelectorAll('.history-exercise').forEach((row) => {
-            const name = row.querySelector('.history-exercise-name');
-            if (!name) return;
-            const badge = row.querySelector('[data-pr-badge]');
-            out[name.textContent.trim()] = badge ? window.pillView(badge).visible : null;
-        });
-        return out;
-    }, HISTORY_SESSION);
+    const card = await readHistoryCard(page, LATEST.date);
+    return Object.fromEntries(card.rows.map((r) => [r.name, r.badge ? r.badge.text : null]));
 }
 
 (async () => {
@@ -126,6 +121,7 @@ async function readHistoryBadges(page) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: [LATEST, BASELINE] });
         await page.evaluate(() => localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));
