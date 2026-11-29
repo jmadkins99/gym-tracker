@@ -125,13 +125,18 @@ runner shard TEST_SHARD=1/2 bash run.sh
 [ "$CODE" = 0 ] && ok "shard 1/2 runs 01 and 03 and exits 0" || fail "shard 1/2 exit $CODE"
 runner badshard TEST_SHARD=3/2 bash run.sh
 [ "$CODE" != 0 ] && ok "bad TEST_SHARD rejected" || fail "bad TEST_SHARD accepted"
-for bad in 1 0/4 5/4 1/08 01/2 a/b 1/2/3 -1/2 1/0; do
+# '' is set but empty (unset is fine, set-but-empty is a broken setting). The
+# 20-digit values overflow bash arithmetic, so [ -gt ] errors on them instead of
+# comparing; that error must reject the setting, not let the run go on.
+for bad in '' 1 0/4 5/4 1/08 01/2 a/b 1/2/3 -1/2 1/0 1/99999999999999999999 99999999999999999999/1 1/1000; do
     runner badshard2 TEST_SHARD="$bad" bash run.sh
-    { [ "$CODE" != 0 ] && has badshard2 "TEST_SHARD must look like" && ! has badshard2 "Running"; } && ok "TEST_SHARD=$bad rejected before anything ran" || fail "TEST_SHARD=$bad accepted or ran (exit $CODE)"
+    { [ "$CODE" != 0 ] && has badshard2 "TEST_SHARD must look like" && ! has badshard2 "Running"; } && ok "TEST_SHARD='$bad' rejected before anything ran" || fail "TEST_SHARD='$bad' accepted or ran (exit $CODE)"
 done
+runner bigshard TEST_SHARD=999/999 bash run.sh
+{ [ "$CODE" = 1 ] && has bigshard "No cases matched"; } && ok "TEST_SHARD=999/999 (three digits) is accepted" || fail "TEST_SHARD=999/999 rejected (exit $CODE)"
 
 echo "TEST_JOBS"
-for bad in 0 -1 x 1.5 08x; do
+for bad in '' 0 -1 x 1.5 08x 99999999999999999999 1000; do
     runner badjobs TEST_JOBS="$bad" bash run.sh 01
     { [ "$CODE" != 0 ] && has badjobs "TEST_JOBS must be" && ! has badjobs "Running"; } && ok "TEST_JOBS='$bad' rejected before anything ran" || fail "TEST_JOBS='$bad' accepted or ran (exit $CODE)"
 done
@@ -153,26 +158,31 @@ echo "no lock is left behind after runs that passed or failed"
 
 echo "the default lock path does not depend on TMPDIR"
 # The real default lock may be held by a live suite this self-test must never
-# touch or delete, so the default is derived inside $WORK: on Git Bash/Windows
-# from a made-up LOCALAPPDATA (the cygpath derivation is what is under test),
-# elsewhere through TEST_LOCK_TMP, which stands in for /tmp.
-mkdir -p "$WORK/fakelocal/Temp" "$WORK/tmpA"
-if command -v cygpath > /dev/null 2>&1; then
-    LOCK_ENV=(LOCALAPPDATA="$(cygpath -w "$WORK/fakelocal")")
-else
-    LOCK_ENV=(TEST_LOCK_TMP="$WORK/fakelocal/Temp")
-fi
-WANT_LOCK="$WORK/fakelocal/Temp/machine-test-run.lock"
+# touch or delete, so the default is derived inside $WORK. Both branches of the
+# derivation are probed wherever they can run: the Git Bash/Windows one from a
+# made-up LOCALAPPDATA (the cygpath derivation is what is under test), and the
+# other one (Linux, and Windows without LOCALAPPDATA) through TEST_LOCK_TMP,
+# which stands in for /tmp. CI's Linux runner takes only the second.
 SLOWD="$WORK/slow-cases"; mkdir -p "$SLOWD"
 echo "setTimeout(() => {}, 15000);" > "$SLOWD/01-slow.js"
-( exec env -u TEST_LOCK_FILE "${LOCK_ENV[@]}" TMPDIR="$WORK/tmpA" TEST_CASES_DIR="$SLOWD" TEST_OUT_DIR="$WORK/out-default-lock" TEST_JOBS=1 \
-    bash run.sh > "$WORK/default-lock.out" 2>&1 ) &
-DL_PID=$!
-for _ in $(seq 1 50); do [ -s "$WANT_LOCK/info" ] && break; sleep 0.2; done
-{ [ -d "$WANT_LOCK" ] && grep -q "^pid=$DL_PID$" "$WANT_LOCK/info"; } && ok "lock is in the user's temp folder, not in the session's TMPDIR" || fail "lock not at $WANT_LOCK"
-compgen -G "$WORK/tmpA/*machine-test-run*" >/dev/null && fail "lock was created under TMPDIR" || ok "nothing created under TMPDIR"
-kill -TERM "$DL_PID" 2>/dev/null; wait "$DL_PID" 2>/dev/null
-[ ! -e "$WANT_LOCK" ] && ok "default lock released" || fail "default lock left behind"
+# probe_default_lock <label> <lock it must take> [VAR=value ...]
+probe_default_lock() {
+    local label="$1" want="$2" pid; shift 2
+    mkdir -p "$(dirname "$want")" "$WORK/tmp-$label"
+    ( exec env -u TEST_LOCK_FILE "$@" TMPDIR="$WORK/tmp-$label" TEST_CASES_DIR="$SLOWD" TEST_OUT_DIR="$WORK/out-$label" TEST_JOBS=1 \
+        bash run.sh > "$WORK/$label.out" 2>&1 ) &
+    pid=$!
+    for _ in $(seq 1 50); do [ -s "$want/info" ] && break; sleep 0.2; done
+    { [ -d "$want" ] && grep -q "^pid=$pid$" "$want/info"; } && ok "$label: lock is in the user's temp folder, not in the session's TMPDIR" || fail "$label: lock not at $want"
+    compgen -G "$WORK/tmp-$label/*machine-test-run*" >/dev/null && fail "$label: lock was created under TMPDIR" || ok "$label: nothing created under TMPDIR"
+    kill -TERM "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+    [ ! -e "$want" ] && ok "$label: default lock released" || fail "$label: default lock left behind"
+}
+if command -v cygpath > /dev/null 2>&1; then
+    mkdir -p "$WORK/fakelocal/Temp"
+    probe_default_lock lock-localappdata "$WORK/fakelocal/Temp/machine-test-run.lock" LOCALAPPDATA="$(cygpath -w "$WORK/fakelocal")"
+fi
+probe_default_lock lock-tmp "$WORK/faketmp/machine-test-run.lock" -u LOCALAPPDATA TEST_LOCK_TMP="$WORK/faketmp"
 
 echo "a run holds the lock while it runs; SIGTERM stops its cases, publishes what it has and releases the lock"
 SLOW="$WORK/slow-cases2"; mkdir -p "$SLOW"
@@ -231,7 +241,7 @@ echo "a stale lock is taken over"
 sleep 0.1 & DEAD=$!; wait "$DEAD" 2>/dev/null
 write_lock kanban "$DEAD" "$(( $(date +%s) - 3600 ))"
 runner stale bash run.sh 01
-{ [ "$CODE" = 0 ] && has stale "stale test lock" && ! has stale "Waiting"; } && ok "stale lock taken over without waiting" || fail "stale lock not taken over (exit $CODE)"
+{ [ "$CODE" = 0 ] && has stale "Taking over a stale test lock" && ! has stale "Waiting"; } && ok "stale lock taken over without waiting" || fail "stale lock not taken over (exit $CODE)"
 [ ! -e "$LOCK" ] && ok "no lock left after the takeover run" || fail "lock left after the takeover run"
 mkdir -p "$LOCK"; printf 'garbage\n' > "$LOCK/info"
 runner garbage bash run.sh 01
@@ -246,10 +256,17 @@ fs.appendFileSync(process.env.SERIAL_LOG, 'start\n');
 setTimeout(() => { fs.appendFileSync(process.env.SERIAL_LOG, 'end\n'); }, 600);
 EOF
 RACE_OK=1
-for round in 1 2 3; do
+# Rounds 4 and 5 start with a claim left 5 minutes ago by a waiter that died,
+# so the racers also race for the claim's next generation.
+for round in 1 2 3 4 5; do
     SLOG="$WORK/serial-log-$round"; : > "$SLOG"
     sleep 0.1 & DEAD=$!; wait "$DEAD" 2>/dev/null
-    write_lock kanban "$DEAD" "$(( $(date +%s) - 3600 ))"
+    RACE_START=$(( $(date +%s) - 3600 ))
+    write_lock kanban "$DEAD" "$RACE_START"
+    if [ "$round" -ge 4 ]; then
+        mkdir -p "$LOCK/takeover-$DEAD-$RACE_START"; : > "$LOCK/takeover-$DEAD-$RACE_START/.made"
+        touch -d '5 minutes ago' "$LOCK/takeover-$DEAD-$RACE_START"
+    fi
     PIDS=()
     for k in 1 2 3 4; do
         runner_bg "race-$round-$k" TEST_CASES_DIR="$SERIAL" SERIAL_LOG="$SLOG" TEST_JOBS=1 bash run.sh
@@ -258,11 +275,11 @@ for round in 1 2 3; do
     for p in "${PIDS[@]}"; do wait "$p" 2>/dev/null; done
     [ "$(cat "$SLOG" | tr '\n' ' ')" = "start end start end start end start end " ] || RACE_OK=0
 done
-[ "$RACE_OK" = 1 ] && ok "four runs per round, three rounds: each case ended before the next began" || fail "runs overlapped or one did not run: $(tr '\n' ' ' < "$SLOG")"
+[ "$RACE_OK" = 1 ] && ok "four runs per round, five rounds (two with an old claim): each case ended before the next began" || fail "runs overlapped or one did not run: $(tr '\n' ' ' < "$SLOG")"
 LEFT=$(ls -d "$LOCK" "$LOCK".* 2>/dev/null)
 [ -z "$LEFT" ] && ok "no lock or retired copy left behind" || fail "left behind: $LEFT"
-for round in 1 2 3; do
-    [ "$(cat "$WORK"/race-$round-*.out | grep -c 'stale test lock')" = 1 ] || RACE_ONE=0
+for round in 1 2 3 4 5; do
+    [ "$(cat "$WORK"/race-$round-*.out | grep -c 'Taking over a stale test lock')" = 1 ] || RACE_ONE=0
 done
 [ "${RACE_ONE:-1}" = 1 ] && ok "exactly one run took over each stale lock" || fail "several runs took over the same stale lock"
 
@@ -275,13 +292,27 @@ write_lock kanban "$DEAD" "$CLAIM_START"
 mkdir -p "$LOCK/takeover-$DEAD-$CLAIM_START"; : > "$LOCK/takeover-$DEAD-$CLAIM_START/.made"
 touch -d '5 minutes ago' "$LOCK/takeover-$DEAD-$CLAIM_START"
 runner oldclaim bash run.sh 01
-{ [ "$CODE" = 0 ] && has oldclaim "stale test lock" && [ ! -e "$LOCK" ]; } && ok "a claim 5 minutes old is taken over" || fail "old claim wedged the lock (exit $CODE)"
+{ [ "$CODE" = 0 ] && has oldclaim "Taking over a stale test lock" && [ ! -e "$LOCK" ]; } && ok "a claim 5 minutes old is taken over" || fail "old claim wedged the lock (exit $CODE)"
 write_lock kanban "$DEAD" "$CLAIM_START"
 mkdir -p "$LOCK/takeover-$DEAD-$CLAIM_START"; : > "$LOCK/takeover-$DEAD-$CLAIM_START/.made"
 runner_bg freshclaim bash run.sh 01
 FRESH_PID=$BG_PID
-sleep 3
-{ kill -0 "$FRESH_PID" 2>/dev/null && [ ! -e "$WORK/out-freshclaim" ] && ! has freshclaim "stale test lock"; } && ok "a fresh claim is respected: the run keeps waiting" || fail "a fresh claim was taken over"
+# The message is printed when the run has found the claim and judged it fresh,
+# so the checks after it look at a run that really reached the claim.
+wait_for freshclaim "Another run is taking over the stale test lock" && ok "the run reached the fresh claim and said it waits for it" || fail "the run never reported the fresh claim"
+sleep 2
+{ kill -0 "$FRESH_PID" 2>/dev/null && [ ! -e "$WORK/out-freshclaim" ] && ! has freshclaim "Taking over a stale test lock"; } && ok "a fresh claim is respected: the run keeps waiting" || fail "a fresh claim was taken over"
+[ "$(grep -c "Another run is taking over" "$WORK/freshclaim.out")" = 1 ] && ok "the fresh claim was reported once" || fail "the fresh claim was reported more than once"
+[ -e "$LOCK/takeover-$DEAD-$CLAIM_START/.made" ] && ok "the fresh claim is still in place" || fail "the fresh claim was moved or removed"
+kill -TERM "$FRESH_PID" 2>/dev/null; wait "$FRESH_PID" 2>/dev/null
+# An old claim followed by a fresh next generation: the fresh one is respected.
+touch -d '5 minutes ago' "$LOCK/takeover-$DEAD-$CLAIM_START"
+mkdir -p "$LOCK/takeover-$DEAD-$CLAIM_START.1"; : > "$LOCK/takeover-$DEAD-$CLAIM_START.1/.made"
+runner_bg freshgen bash run.sh 01
+FRESH_PID=$BG_PID
+wait_for freshgen "Another run is taking over the stale test lock" || fail "the run never reached the fresh next-generation claim"
+sleep 1
+{ has freshgen "Another run is taking over" && kill -0 "$FRESH_PID" 2>/dev/null && [ ! -e "$WORK/out-freshgen" ] && ! has freshgen "Taking over a stale test lock"; } && ok "an old claim's fresh next generation is respected" || fail "a fresh next-generation claim was taken over"
 kill -TERM "$FRESH_PID" 2>/dev/null; wait "$FRESH_PID" 2>/dev/null
 rm -rf "$LOCK"
 
