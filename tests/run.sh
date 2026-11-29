@@ -50,11 +50,14 @@ ONLY="${TEST_CASES:-}"
 # That is the case the guard below refuses: a broken filter (an alias or a
 # pipeline that produced nothing) must never quietly become a full run.
 ONLY_SET="${TEST_CASES+x}"
-JOBS="${TEST_JOBS:-8}"   # also the number of slot Chromes
-# Whole decimal number, no leading zero or sign: refuse anything else before
-# anything runs (a typo must not start a broken run).
-if ! [[ "$JOBS" =~ ^[1-9][0-9]*$ ]]; then
-    echo "TEST_JOBS must be a whole number of 1 or more, got: $JOBS"
+# TEST_JOBS and TEST_SHARD are checked strictly before anything runs (a typo
+# must not start a broken run). Unset means the default; set but empty is
+# refused like any other bad value. Numbers are whole decimals of one to three
+# digits with no leading zero or sign: bash arithmetic reads 08 as a bad octal
+# number, and a long number overflows it.
+JOBS="${TEST_JOBS-8}"   # also the number of slot Chromes
+if ! [[ "$JOBS" =~ ^[1-9][0-9]{0,2}$ ]]; then
+    echo "TEST_JOBS must be a whole number from 1 to 999, got: '$JOBS'"
     exit 1
 fi
 CASE_TIMEOUT="${TEST_CASE_TIMEOUT:-120}"
@@ -63,13 +66,13 @@ CASE_TIMEOUT="${TEST_CASE_TIMEOUT:-120}"
 # machines can split the suite between them -- CI's matrix does this. Taken
 # round-robin rather than in contiguous blocks because the cases are
 # numbered by age, and a block of neighbours is a block of similar cost.
-SHARD="${TEST_SHARD:-}"
-if [ -n "$SHARD" ]; then
+SHARD="${TEST_SHARD-}"
+if [ -n "${TEST_SHARD+x}" ]; then
     SHARD_I="${SHARD%/*}"; SHARD_N="${SHARD#*/}"
-    # Whole decimal numbers without leading zeros: bash arithmetic reads 08 as
-    # a bad octal number. Also rejects a bare `1`, `0/4` and `5/4`.
-    if ! [[ "$SHARD" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || [ "$SHARD_I" -gt "$SHARD_N" ]; then
-        echo "TEST_SHARD must look like 2/4 (shard 2 of 4), got: $SHARD"
+    # Also rejects a bare `1`, `0/4` and `5/4`. The comparison is the last
+    # step and must succeed: if it errors rather than answering, it rejects.
+    if ! [[ "$SHARD" =~ ^[1-9][0-9]{0,2}/[1-9][0-9]{0,2}$ ]] || ! [ "$SHARD_I" -le "$SHARD_N" ]; then
+        echo "TEST_SHARD must look like 2/4 (shard 2 of 4, each number 1 to 999), got: '$SHARD'"
         exit 1
     fi
 fi
@@ -197,8 +200,8 @@ echo
 #   Where:    a DIRECTORY named machine-test-run.lock in the user's temp
 #             folder, found the same way in every session, whatever TMPDIR the
 #             session sets: on Git Bash/Windows $LOCALAPPDATA/Temp (through
-#             cygpath), otherwise /tmp. TEST_LOCK_FILE overrides the path; only
-#             check-runner.sh does.
+#             cygpath), otherwise /tmp. TEST_LOCK_FILE overrides the path, and
+#             TEST_LOCK_TMP stands in for /tmp; only check-runner.sh sets them.
 #   Contents: one file, <lock>/info, three lines, key=value:
 #               repo=<name of the repo's folder, e.g. gym-tracker>
 #               pid=<the runner's own $$ as Git Bash / Linux sees it>
@@ -229,14 +232,27 @@ echo
 #   Release:  the EXIT trap retires the directory if its info still names this
 #             pid. EXIT runs on a normal end, on a failure and on Ctrl+C / kill
 #             (the INT and TERM traps turn into `exit`).
+#   Old claim: a run killed between claiming a stale lock and retiring it (a
+#             few milliseconds) leaves its claim folder behind in that lock. A
+#             claim folder older than 60 seconds (its mtime) is stale, and the
+#             next generation of the claim is open: a waiter that finds
+#             takeover-P-S older than 60 s tries `claim_dir takeover-P-S.1`,
+#             then .2 if that one is old too, and so on. The first generation
+#             it fails to make that is younger than 60 s is a live takeover:
+#             it prints that once and waits. No claim is ever moved or deleted
+#             (they go when their lock is retired), so a fresh claim is always
+#             respected, and of the waiters that find a claim old only one makes
+#             the next one. A claim left in a lock whose holder then dies before
+#             writing its info is dealt with the same way.
+# Residual window: a claim counts as dead by its age alone, and no check can
+# tell a stalled run from a dead one. A run that stalls for more than 60 s
+# (stopped with SIGSTOP, or the machine slept) in the few milliseconds between
+# re-reading the info and the rename in retire_lock can be superseded: a waiter
+# makes the next claim, retires the stale lock and takes the lock; the stalled
+# run then resumes and renames that new, live lock away, so the next waiter can
+# start a second suite alongside it.
 # A pid can be reused by an unrelated process after a crash; the run then waits
-# for it until it ends. A run killed between claiming a stale lock and retiring
-# it (a few milliseconds) leaves a claim folder behind in that lock. A claim
-# folder older than 60 seconds (its mtime) is stale: a waiter that fails to make
-# its own claim moves an old one aside in one rename and deletes it, then tries
-# again, so a dead waiter can't wedge the lock. A claim left in a lock whose
-# holder then dies before writing its info is dealt with the same way once it is
-# 60 s old. If a lock still wedges, delete the directory by hand.
+# for it until it ends.
 
 # claim_dir <dir>: makes <dir> and succeeds only for the one call that made it.
 # A bare `mkdir` can't promise that: the uutils coreutils that Ubuntu 26.04
@@ -251,7 +267,7 @@ claim_dir() { mkdir "$1" 2>/dev/null && ( set -C; : > "$1/.made" ) 2>/dev/null; 
 if [ -n "${LOCALAPPDATA:-}" ] && command -v cygpath > /dev/null 2>&1; then
     LOCK_TMP="$(cygpath -u "$LOCALAPPDATA")/Temp"
 else
-    LOCK_TMP=/tmp
+    LOCK_TMP="${TEST_LOCK_TMP:-/tmp}"     # TEST_LOCK_TMP: check-runner.sh only
 fi
 LOCK_DIR="${TEST_LOCK_FILE:-$LOCK_TMP/machine-test-run.lock}"
 LOCK_INFO="$LOCK_DIR/info"
@@ -296,21 +312,26 @@ release_lock() {
 # lock with no pid in its info, the caller has watched it for 5 s through its
 # own watch-<pid> folder inside it; the folder still being there proves it is
 # still the same lock and not a new one that is about to write its info.
+CLAIM_SEEN=
 takeover_stale() {
-    local claim="$LOCK_DIR/takeover-$1-$2" mtime aside
-    if ! claim_dir "$claim"; then
-        # Someone else holds the claim. A real claim lives for milliseconds, so
-        # one older than 60 s belongs to a waiter that died: move it aside (one
-        # atomic rename, so only one waiter wins) and let the loop try again.
-        mtime=$(stat -c %Y "$claim" 2>/dev/null) || return 0
-        if [ $(( $(date +%s) - mtime )) -gt 60 ]; then
-            aside="$claim.stale.$$.$RANDOM"
-            if mv -T "$claim" "$aside" 2>/dev/null; then
-                rm -rf "$aside" 2>/dev/null
+    local base="$LOCK_DIR/takeover-$1-$2" claim mtime n=0
+    claim=$base
+    # Claims come in generations: takeover-P-S, then takeover-P-S.1, .2 and so
+    # on. A real claim lives for milliseconds, so one older than 60 s belongs
+    # to a waiter that died; the next generation is then open to claim (again
+    # by claim_dir, so only one waiter wins it). No claim is ever moved or
+    # removed, so a claim younger than 60 s is never superseded.
+    while ! claim_dir "$claim"; do
+        mtime=$(stat -c %Y "$claim" 2>/dev/null) || return 0   # the lock went meanwhile
+        if [ $(( $(date +%s) - mtime )) -le 60 ]; then          # someone is taking over
+            if [ "$CLAIM_SEEN" != "$1-$2" ]; then
+                echo "Another run is taking over the stale test lock (pid ${1:-?}); waiting for it."
+                CLAIM_SEEN="$1-$2"
             fi
+            return 0
         fi
-        return 0
-    fi
+        n=$((n + 1)); claim="$base.$n"
+    done
     if [ -z "$1" ] && [ ! -d "$LOCK_DIR/watch-$$" ]; then           # not the lock it watched
         return 0                                    # leave the claim: see Stale above
     fi

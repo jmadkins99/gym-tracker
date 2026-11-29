@@ -76,8 +76,10 @@ missing there.
 
 **Settings are checked first.** `TEST_SHARD` must be `i/n` in decimal with
 1 <= i <= n (`2/4`, not `1`, `0/4`, `5/4` or `1/08`), and `TEST_JOBS` a whole
-number of 1 or more. Anything else is rejected with a message before anything
-runs. A failed `npm install` stops the run with a non-zero exit.
+number of 1 or more. Each number has one to three digits, so a value too long
+for bash arithmetic is refused rather than misread. Left unset, each takes its
+default; set but empty, it is refused. Anything else is rejected with a
+message before anything runs. A failed `npm install` stops the run with a non-zero exit.
 An interrupted run (Ctrl+C, kill) still publishes a log for every case that
 had started and a `summary.txt` marked `INTERRUPTED`.
 
@@ -120,7 +122,8 @@ copies this convention exactly, so change both together:
 - **Where:** a directory `machine-test-run.lock` in the user's temp folder,
   found the same way in every session whatever `TMPDIR` a session sets: in Git
   Bash on Windows `$LOCALAPPDATA/Temp` (through `cygpath`), otherwise `/tmp`.
-  `TEST_LOCK_FILE` overrides the path; only `check-runner.sh` uses that.
+  `TEST_LOCK_FILE` overrides the path and `TEST_LOCK_TMP` stands in for
+  `/tmp`; only `check-runner.sh` sets them.
 - **Contents:** one file, `<lock>/info`, three `key=value` lines:
   `repo=<repo folder name>`, `pid=<the runner's own $$>`,
   `started=<epoch seconds>`.
@@ -151,6 +154,16 @@ copies this convention exactly, so change both together:
   claim ever retires a lock, and nothing removes a lock by path after a
   separate check, so a lock another run has just taken is never removed. The
   next run to take the lock deletes any `.gone.*` copy left behind.
+- **Old claims:** a run killed in the few milliseconds between claiming a
+  stale lock and retiring it leaves its claim folder behind. A claim older
+  than 60 seconds (its mtime) is stale, and the claim's next generation is
+  open: a run that finds `takeover-P-S` that old tries
+  `claim_dir <lock>/takeover-P-S.1`, then `.2` if that is old too, and so on.
+  The first generation it can't make that is younger than 60 seconds is a
+  takeover in progress: the run says so once and waits. No claim is ever moved
+  or deleted (they go with their lock when it is retired), so a fresh claim is
+  always respected, and only one of the runs that find a claim old makes the
+  next one.
 - **Release:** the `EXIT` trap retires the directory if `info` still names this
   pid, on a normal end, a failure, Ctrl+C or kill. It also stops cases still in
   flight, and an interrupted run first publishes the logs it has and a summary
@@ -159,14 +172,22 @@ copies this convention exactly, so change both together:
 The pid is bash's own `$$`, which in Git Bash is the MSYS pid, not the Windows
 one. Every runner is a Git Bash process, so they all see the same pids and
 `kill -0` works across them. A crash can leave a pid that an unrelated process
-later reuses. A run killed in the few milliseconds between claiming a stale
-lock and retiring it leaves its claim folder behind, but a claim older than 60
-seconds counts as stale: a waiter moves it aside and tries again, so the lock
-can't wedge. Delete the directory by hand only if a run waits on a holder that
-is not a test run. `check-runner.sh` covers the default path (inside its own
-temp folder, never the real lock, which it proves it left alone), waiting,
-reporting the holder, stale takeover (including several runs racing for one
-stale lock, an old claim and a fresh claim) and release on SIGTERM.
+later reuses. Delete the directory by hand only if a run waits on a holder
+that is not a test run.
+
+One window is left open, because a claim counts as dead by its age alone and
+nothing can tell a stalled run from a dead one. If a run stalls for more than
+60 seconds (stopped with `SIGSTOP`, or the machine slept) in the few
+milliseconds between re-reading `info` and the rename that retires the lock, a
+waiter can make the next claim, retire the stale lock and take the lock. The
+stalled run then resumes and renames that new, live lock away, and the next
+waiter can start a second suite alongside it.
+
+`check-runner.sh` covers the default path (both branches where they can run,
+inside its own temp folder, never the real lock, which it proves it left
+alone), waiting, reporting the holder, stale takeover (including several runs
+racing for one stale lock, with and without an old claim, an old claim and a
+fresh claim) and release on SIGTERM.
 
 ### Requirements
 
