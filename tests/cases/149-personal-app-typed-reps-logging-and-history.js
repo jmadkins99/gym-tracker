@@ -27,7 +27,7 @@ const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType, waitFor, openSettings, setNow, tap } = require('../lib/browser');
 const { ACTIVE, goToCardById, revealCard, logCard, waitForDeckToSettle } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
-const { HISTORY_EDIT, historyGoTo, dateKey, readHistoryCard } = require('../lib/history');
+const { HISTORY_EDIT, historyGoTo, exercisePrs } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
 const { daysAgo, localDate } = require('../lib/clock');
 
@@ -92,20 +92,6 @@ async function pressLog(page, { expectLogged }) {
 // The callers wait for what they need from the destination view.
 async function bottomTo(page, label) {
     await tap(page, '.bottom-nav-btn', { text: new RegExp(label) });
-}
-
-// The Chest Flies row's PR badge (its streak, 'PR' for a lone one, null for
-// none) on every stored session's History card, newest first.
-async function chestFliesPrs(page) {
-    await bottomTo(page, 'History');
-    await readHistoryCard(page);
-    const dates = [...new Set((await readStore(page)).map(w => dateKey(w.date)))].sort().reverse();
-    const prs = [];
-    for (const date of dates) {
-        const card = await readHistoryCard(page, date);
-        prs.push(...card.rows.filter((r) => r.name === 'Chest Flies').map((r) => r.pr));
-    }
-    return prs;
 }
 
 // Opens the edit modal on today's History card (the session these cases edit)
@@ -213,7 +199,7 @@ async function changeIncrement(page, step) {
         await pressLog(page, { expectLogged: true });
         eq(await page.evaluate((sel) => document.querySelector(sel + ' [data-logged-pr-badge]')
             .getAttribute('data-streak'), ACTIVE), '2', 'the card shows a streak of 2');
-        eq(await chestFliesPrs(page), ['2', 'PR', null], 'History shows the same streak, then the first PR, then the baseline');
+        eq(await exercisePrs(page, 'Chest Flies'), ['2', 'PR', null], 'History shows the same streak, then the first PR, then the baseline');
 
         // --- History edit: placeholder, stamp, invalid input ---------------------
         await setup(page, VERSION, [flies(7, '200', '2', { noRange: true }),
@@ -238,7 +224,7 @@ async function changeIncrement(page, step) {
         set = await todaysSet(page);
         eq([set.weight, set.reps, set.noRange, set.repMin], ['200', '3', true, undefined],
             'a placeholder filled in History is stamped noRange');
-        eq((await chestFliesPrs(page))[0], '2', '200 x 3 is a PR in History, the second in a row after 190 x 5 and 200 x 2');
+        eq((await exercisePrs(page, 'Chest Flies'))[0], '2', '200 x 3 is a PR in History, the second in a row after 190 x 5 and 200 x 2');
 
         for (const bad of ['3.5', '-5', '1e2', '0', '']) {
             await openEdit(page);

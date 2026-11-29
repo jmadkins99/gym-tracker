@@ -23,17 +23,21 @@ const path = require('path');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, setNow } = require('../lib/browser');
 const { eq } = require('../lib/assert');
-const { localDate } = require('../lib/clock');
+const { localDate, daysAgo } = require('../lib/clock');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
 const NOW = '2026-11-25T20:00:00-07:00';   // 2026-11-26 03:00 UTC
 
-// Local times on Phoenix calendar days (no daylight saving).
-const MON_18 = '2026-11-23T18:00:00-07:00';   // UTC: the 24th, 01:00
-const TUE_09 = '2026-11-24T09:00:00-07:00';   // UTC: the 24th, 16:00
-const TUE_15 = '2026-11-24T15:00:00-07:00';
-const MON_10 = '2026-11-23T10:00:00-07:00';
+// Local times on Phoenix calendar days (no daylight saving), derived from NOW.
+const at = (n, hhmm) => localDate(daysAgo(NOW, n)) + 'T' + hhmm + ':00-07:00';
+const MON_18 = at(2, '18:00');   // UTC: the next day, 01:00
+const TUE_09 = at(1, '09:00');   // UTC: the same day, 16:00
+const TUE_15 = at(1, '15:00');
+const MON_10 = at(2, '10:00');
+const DAY_MON = localDate(MON_18);
+const DAY_TUE = localDate(TUE_09);
+const DAY_OLD = localDate(daysAgo(NOW, 4));
 
 const IMPORT_PROBE = async (scenario) => {
     const written = [];
@@ -109,24 +113,24 @@ const row = (date, extra = {}) => ({
         // 1. Both days upload.
         const r1 = await page.evaluate(IMPORT_PROBE,
             { cloud: [], local: [row(MON_18), row(TUE_09)] });
-        eq(r1.map(w => localDate(w.date)).sort(), ['2026-11-23', '2026-11-24'],
+        eq(r1.map(w => localDate(w.date)).sort(), [DAY_MON, DAY_TUE],
             'Monday 18:00 and Tuesday 09:00 both upload');
 
         // 2. A cloud workout blocks only the same calendar day.
         const r2 = await page.evaluate(IMPORT_PROBE,
             { cloud: [row(MON_10)], local: [row(MON_18), row(TUE_09)] });
-        eq(r2.map(w => localDate(w.date)), ['2026-11-24'],
+        eq(r2.map(w => localDate(w.date)), [DAY_TUE],
             'a cloud Monday blocks the local Monday and nothing else');
 
         // 3. Duplicates on one day: the submitted one wins; old rows import.
-        const old = { date: iso('2026-11-21T12:00:00-07:00'),
+        const old = { date: daysAgo(NOW, 4),
             exercises: [{ id: 'pecs-shoulder-flexion', name: 'Low to High Flies', weight: '100', reps: '5' }] };
         const r3 = await page.evaluate(IMPORT_PROBE, { cloud: [], local: [
             row(TUE_09, { submitted: false, week: 7 }), row(TUE_15, { week: 9 }), old] });
         eq(r3.length, 2, 'two calendar days upload');
-        eq(r3.find(w => localDate(w.date) === '2026-11-24').week, 9,
+        eq(r3.find(w => localDate(w.date) === DAY_TUE).week, 9,
             'the submitted workout wins the duplicate day');
-        const oldUp = r3.find(w => localDate(w.date) === '2026-11-21');
+        const oldUp = r3.find(w => localDate(w.date) === DAY_OLD);
         eq(oldUp.exercises[0].weight, '100', 'an old row without newer fields still imports');
         eq(typeof oldUp.entryId, 'string', 'and gets an entryId');
 

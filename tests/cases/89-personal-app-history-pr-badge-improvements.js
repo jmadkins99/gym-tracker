@@ -31,18 +31,22 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, selectDayType, setNow } = require('../lib/browser');
 const { ACTIVE, bottomNav, goToCardById, logCard, revealCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
+const { daysAgo } = require('../lib/clock');
 const { dateKey, historyGoTo, readHistoryCard, flameCardDates } = require('../lib/history');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const BADGE_BG = 'rgba(0, 0, 0, 0)';
 const BADGE_BORDER = 'rgb(212, 175, 55)';
 
+// The page clock is pinned to 20:00 Phoenix, after midnight UTC, so a day
+// taken from the UTC date would be wrong (README, Calendar days).
+const NOW = '2026-11-25T20:00:00-07:00';
 const dayOffset = (days, hour) => {
-    const d = new Date();
+    const d = new Date(daysAgo(NOW, 0));
     d.setDate(d.getDate() + days);
     d.setHours(hour, 0, 0, 0);
     return d.toISOString();
@@ -122,6 +126,7 @@ async function readCardBadge(page, exerciseId) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: [LATEST, BASELINE] });
         await page.evaluate(() => localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));

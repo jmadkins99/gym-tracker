@@ -34,21 +34,24 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, tap, waitFor, setNow } = require('../lib/browser');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 const { HISTORY_EDIT, dateKey, historyGoTo, readHistoryCard } = require('../lib/history');
 const { waitForDeckToSettle } = require('../lib/deck');
+const { daysAgo } = require('../lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
 // A past date at a given hour: the timed workout two days ago, the untimed one
 // three days ago. Each gets its own History card (one session per date), and
 // neither can be a future date whenever the suite runs.
-function daysAgoAt(daysAgo, hour, min = 0) {
-    const d = new Date();
+// The page clock is pinned to 20:00 Phoenix, after midnight UTC, so a day
+// taken from the UTC date would be wrong (README, Calendar days).
+const NOW = '2026-11-25T20:00:00-07:00';
+function daysAgoAt(n, hour, min = 0) {
+    const d = new Date(daysAgo(NOW, n));
     d.setHours(hour, min, 0, 0);
-    d.setDate(d.getDate() - daysAgo);
     return d;
 }
 const base = daysAgoAt(2, 9);
@@ -96,6 +99,7 @@ const timesOf = (card) => Object.fromEntries(card.rows
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
 
         await seedPersonalApp(page, {

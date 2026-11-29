@@ -31,23 +31,27 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, readDayToggle, openSettings, closeSettings, waitFor, waitForPageTime, tap } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, readDayToggle, openSettings, closeSettings, waitFor, waitForPageTime, tap, setNow } = require('../lib/browser');
 const { activeName, revealCard, logCard, submitDay } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
+const { daysAgo, localDate } = require('../lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
 
-const daysAgo = (n) => {
-    const d = new Date();
-    d.setDate(d.getDate() - n);
+// The page clock is pinned to 20:00 Phoenix, after midnight UTC, so a day
+// taken from the UTC date would be wrong (README, Calendar days).
+const NOW = '2026-11-25T20:00:00-07:00';
+
+const daysAgoAt17 = (n) => {
+    const d = new Date(daysAgo(NOW, n));
     d.setHours(17, 0, 0, 0);
     return d.toISOString();
 };
 // Invented sessions: one movement each, enough to carry a `day`.
 const session = (n, day) => workoutEntry({
-    date: daysAgo(n), day,
+    date: daysAgoAt17(n), day,
     exercises: [{ id: 'quads-knee-extension', name: 'Leg Extensions', weight: '100', reps: '6' }],
 });
 
@@ -67,6 +71,7 @@ async function loadWith(page, history) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
 
         // === 1. No history ================================================
@@ -134,11 +139,11 @@ async function loadWith(page, history) {
 
         await revealCard(page);
         ok(await logCard(page), 'logged an Anterior card after submitting');
-        const today = new Date().toDateString();
-        const todays = await page.evaluate((ns, today) =>
-            JSON.parse(localStorage.getItem(ns + 'gymWorkoutHistory') || '[]')
-                .filter(w => new Date(w.date).toDateString() === today)
-                .map(w => [w.day, !!w.submitted]), NS, today);
+        const saved = await page.evaluate((ns) =>
+            JSON.parse(localStorage.getItem(ns + 'gymWorkoutHistory') || '[]'), NS);
+        const todays = saved
+            .filter(w => localDate(w.date) === localDate(NOW))
+            .map(w => [w.day, !!w.submitted]);
         eq(todays.sort(), [['anterior-2', false], ['posterior-2', true]],
             'that is a second session today, on Anterior, beside the submitted Posterior one');
         toggle = await readDayToggle(page);

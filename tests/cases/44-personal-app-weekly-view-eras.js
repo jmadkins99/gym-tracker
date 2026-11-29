@@ -38,11 +38,23 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, tap, waitFor, setNow } = require('../lib/browser');
+const { daysAgo } = require('../lib/clock');
 const { bottomNav, waitForDeckToSettle } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { HISTORY_EDIT, dateKey, historyGoTo, readHistoryCard } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
+
+// Pinned after midnight UTC (20:00 Phoenix), so a day taken from the UTC date
+// would be wrong here (README, Calendar days).
+const NOW = '2026-11-25T20:00:00-07:00';
+
+// `hour` o'clock local, n calendar days before NOW.
+const at = (n, hour) => {
+    const d = new Date(daysAgo(NOW, n));
+    d.setHours(hour, 0, 0, 0);
+    return d.toISOString();
+};
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
@@ -175,38 +187,32 @@ async function historyItems(page, dates) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
 
-        const history = await page.evaluate((fbEra, anterior, legacyUpper, mixed, cardioRows) => {
+        const history = await page.evaluate((at, fbEra, anterior, legacyUpper, mixed, cardioRows) => {
             // Five workouts on five past dates, newest first: a History card
             // holds one session, so each gets its own date, and none can be a
             // future date whenever the suite runs.
-            const at = (daysAgo, hour) => {
-                const d = new Date();
-                d.setHours(hour, 0, 0, 0);
-                d.setDate(d.getDate() - daysAgo);
-                return d.toISOString();
-            };
-
             const std = (id, name) => ({
                 id, name, category: 'Full Body', type: 'standard', weight: '100', reps: '5',
             });
 
             return [
                 {
-                    date: at(1, 21), day: 'anterior', week: 1, submitted: true, plateauBusters: [],
+                    date: at[0], day: 'anterior', week: 1, submitted: true, plateauBusters: [],
                     exercises: mixed.map(([id, name]) => std(id, name)),
                 },
                 {
-                    date: at(2, 19), day: 'anterior', week: 1, submitted: true, plateauBusters: [],
+                    date: at[1], day: 'anterior', week: 1, submitted: true, plateauBusters: [],
                     exercises: anterior.map(([id, name]) => std(id, name)),
                 },
                 {
-                    date: at(3, 17), day: 'upper', week: 1, submitted: true, plateauBusters: [],
+                    date: at[2], day: 'upper', week: 1, submitted: true, plateauBusters: [],
                     exercises: legacyUpper.map(([id, name]) => std(id, name)),
                 },
                 {
-                    date: at(4, 17), day: 'cardio', week: 1, submitted: true, plateauBusters: [],
+                    date: at[3], day: 'cardio', week: 1, submitted: true, plateauBusters: [],
                     exercises: [
                         { id: 'body-weight-squats', name: cardioRows[0], category: 'Cardio', type: 'bodyweight', weight: 'Body Weight', reps: '60' },
                         { id: 'burpee-jump-tucks', name: cardioRows[1], category: 'Cardio', type: 'bodyweight', weight: 'Body Weight', reps: '12' },
@@ -215,11 +221,11 @@ async function historyItems(page, dates) {
                     ],
                 },
                 {
-                    date: at(5, 17), day: 'fullbody', week: 1, submitted: true, plateauBusters: [],
+                    date: at[4], day: 'fullbody', week: 1, submitted: true, plateauBusters: [],
                     exercises: fbEra.map(([id, name]) => std(id, name)),
                 },
             ];
-        }, FULL_BODY_ERA, ANTERIOR_IDS, LEGACY_UPPER_IDS, MIXED_DAY_IDS, EXPECTED_CARDIO_ROWS);
+        }, [at(1, 21), at(2, 19), at(3, 17), at(4, 17), at(5, 17)], FULL_BODY_ERA, ANTERIOR_IDS, LEGACY_UPPER_IDS, MIXED_DAY_IDS, EXPECTED_CARDIO_ROWS);
 
         await seedPersonalApp(page, { workoutHistory: history });
         await page.evaluate((ns) => {
