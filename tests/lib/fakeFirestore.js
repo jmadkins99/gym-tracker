@@ -38,7 +38,8 @@
 //              call takes it off `fake.held`, so release them in any order
 //              to make replies arrive late or out of order, or never release
 //              one to fake an offline write that is never acknowledged.
-//              Failing a held write puts back what its paths held before it.
+//              Failing a held write puts back what its paths held before it,
+//              except a path a later write has changed since.
 
 function FAKE_FIRESTORE_JS() {
     window.makeFakeFirestore = () => {
@@ -48,15 +49,24 @@ function FAKE_FIRESTORE_JS() {
         const modes = { get: 'resolve', list: 'resolve', set: 'resolve', delete: 'resolve', commit: 'resolve' };
         const copy = (data) => (data === undefined ? undefined : JSON.parse(JSON.stringify(data)));
 
-        // Applies `writes` and returns a function that undoes them.
+        // Applies `writes` and returns a function that undoes them. Each write
+        // stamps its path with a new version, so an undo puts back only the
+        // paths no later write has changed since: that later write stands.
+        let version = 0;
+        const versions = new Map();
         const apply = (writes) => {
-            const before = writes.map((w) => [w.path, stored.has(w.path), stored.get(w.path)]);
+            const before = new Map();
             writes.forEach((w) => {
+                if (!before.has(w.path)) before.set(w.path, [stored.has(w.path), stored.get(w.path)]);
                 if (w.op === 'set') stored.set(w.path, copy(w.data));
                 else stored.delete(w.path);
+                versions.set(w.path, ++version);
             });
-            return () => before.reverse().forEach(([path, had, data]) => {
+            const after = new Map(Array.from(before.keys(), (path) => [path, versions.get(path)]));
+            return () => before.forEach(([had, data], path) => {
+                if (versions.get(path) !== after.get(path)) return;
                 if (had) stored.set(path, data); else stored.delete(path);
+                versions.set(path, ++version);
             });
         };
 
