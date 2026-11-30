@@ -478,13 +478,24 @@ tests/
 ├── check-utc-days.sh  (fails on a UTC slice used as a calendar day)
 ├── check-shellcheck.sh (shellcheck at warning severity on every script here; skips if not installed)
 ├── check-guardrails.sh (shared guardrail self-test: plants violations)
+├── check-cache-bust.sh (a changed asset needs a new ?v= in each HTML file that loads it)
+├── check-no-sync-waits.sh (ratchet on added case lines: no synthetic .click(), fixed sleep, raw History selector or setViewport)
 ├── lib/
 │   ├── assert.js      (eq / ok / contains)
 │   ├── browser.js     (puppeteer launch + page helpers)
+│   ├── cdn.js         (serves React, ReactDOM and Babel from node_modules, not unpkg)
+│   ├── clock.js       (setNow and calendar-day helpers: pins the page's clock)
+│   ├── deck.js        (driving the Workout swipe deck)
+│   ├── history.js     (driving the History deck)
+│   ├── paths.js       (where the app lives on disk)
+│   ├── pill.js        (reads a PR pill's visible and exposed text)
 │   ├── server.js      (tiny static HTTP server)
+│   ├── slot-chrome.js (a run.sh slot's long-lived Chrome)
 │   └── state.js       (localStorage seed helpers)
 ├── cases/             (each file is one test; runs independently)
-└── fixtures/          (reserved for JSON blobs — empty for now)
+├── selftest-cases/    (fake cases for check-runner.sh: pass, fail, flaky)
+├── selftest-chrome-cases/ (real-Chrome cases for check-runner.sh: storage isolation, a crashed Chrome)
+└── fixtures/          (JSON blobs: a real backup export, josh-backup-2026-06-30.json)
 ```
 
 Each case file is a standalone Node script. `run.sh` calls them in
