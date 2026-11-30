@@ -486,6 +486,7 @@ tests/
 │   ├── cdn.js         (serves React, ReactDOM and Babel from node_modules, not unpkg)
 │   ├── clock.js       (setNow and calendar-day helpers: pins the page's clock)
 │   ├── deck.js        (driving the Workout swipe deck)
+│   ├── fakeFirestore.js (a shared fake `firebase`: in-memory cloud, call record, per-op resolve/reject/hold)
 │   ├── history.js     (driving the History deck)
 │   ├── paths.js       (where the app lives on disk)
 │   ├── pill.js        (reads a PR pill's visible and exposed text)
