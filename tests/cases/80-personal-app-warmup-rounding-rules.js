@@ -1,6 +1,7 @@
 // What this test covers
 // ----------------------
-// The two warmup rounding rules, exhaustively. No browser — this reads
+// The plate-loaded warmup rounding rule, and the fact that pin cards have no
+// warmups at all, exhaustively. No browser — this reads
 // plateauLogic.js and drives the functions directly, so it runs in under a
 // second and can afford to check several hundred weights instead of a handful.
 //
@@ -59,8 +60,9 @@ const src = fs.readFileSync(PLATEAU_SRC, 'utf8');
 // The pin breakdown reads no config of its own since the Gympin became a
 // Settings answer (Sep 2026): the ceiling arrives as its second argument,
 // resolved by the caller, and null means an uncapped stack. Every probe here
-// is uncapped — the rounding rules are what is under test, not the overflow,
-// which 08, 26 and 105 render through the real resolver.
+// is uncapped — only the top set's exactness and the absence of warmup keys
+// are under test here, not the overflow, which 08, 26 and 105 render through
+// the real resolver.
 const NO_CEILING = null;
 
 const calculatePlateBreakdown = extract(src, 'calculatePlateBreakdown');

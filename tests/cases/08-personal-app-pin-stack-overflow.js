@@ -20,10 +20,9 @@
 // plate arithmetic below worth asserting. If it is ever retired or uncapped,
 // this coverage needs a new home rather than deletion.
 //
-// Calf Raises seeded at 500 lbs (cap 405):
-//   - Warmup 1 = 70% of 500 = 350 → fits on pin → just "350 lbs"
-//   - Warmup 2 = 90% of 500 = 450 → overflow → 405 pin + 45 = 450 lbs
-//   - Top set  = 500 → overflow → 405 pin + 45 + 45 + 5 = 500 lbs
+// Calf Raises seeded at 500 lbs (cap 405): pin cards show no warmup rows, so
+// the breakdown is the top set alone, 500 → overflow → 405 pin + 45 + 45 + 5
+// = 500 lbs.
 //
 // Top set is shown only in overflow mode (otherwise redundant with the
 // Weight (lbs) input field) — which is what the uncapped half of this test
@@ -79,9 +78,8 @@ async function readCard(page, exerciseName) {
         const errors = attachConsole(page);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
 
-        // Seed Calf Raises at 500 lbs — over the 405 pin cap, so all three set
-        // entries appear and warmup 2 + top set overflow. Frontal Pulldowns is
-        // seeded at 115 as the uncapped control: an uncapped stack must render
+        // Seed Calf Raises at 500 lbs — over the 405 pin cap, so the top set
+        // overflows. Frontal Pulldowns is seeded at 115 as the uncapped control: an uncapped stack must render
         // plain pin positions at any weight, so the contrast is what proves the
         // overflow rows above come from the CAP rather than from the weight.
         const workoutHistory = [
@@ -107,6 +105,8 @@ async function readCard(page, exerciseName) {
 
         const calfRaises = await readCard(page, 'Calf Raises');
 
+        ok(/top set/i.test(calfRaises), 'the overflowing card renders a Top Set row (innerText uppercases it)');
+
         // Pin cards drop their warmup rows: no Warmup label, no 350 or 450.
         ok(!/warmup/i.test(calfRaises), 'a pin-loaded card shows no Warmup rows');
 
@@ -124,7 +124,7 @@ async function readCard(page, exerciseName) {
         // any pattern for the 5 either collides with the 45 line's count or
         // depends on that concatenation. It is already covered exactly — the
         // rendered total is computed as pin + plate total, so a dropped 5 would
-        // print "Top Set: 495 lbs" and fail the assertion above.
+        // print "495 lbs" and fail the 500 assertion above.
 
         // A stack has no per-side split, so the excess is one pile — the
         // plate-loaded branch must stay unreachable for a pin-stack id.
@@ -147,7 +147,8 @@ async function readCard(page, exerciseName) {
 
         ok(!/pin \d/.test(cable),
             'Frontal Pulldowns (uncapped) renders no pin-at-max overflow row at 115');
-        ok(!/Top Set/.test(cable),
+        // innerText uppercases the label (CSS text-transform), so match case-insensitively.
+        ok(!/top set/i.test(cable),
             'Frontal Pulldowns shows no Top Set row (top set is overflow-only)');
 
         ok(!/warmup/i.test(cable), 'Frontal Pulldowns shows no Warmup rows either');

@@ -32,7 +32,7 @@ const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType, tap, waitFor } = require('../lib/browser');
-const { setWeightAndOpen } = require('../lib/deck');
+const { setWeightAndOpen, breakdownRendered } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
 
@@ -173,6 +173,8 @@ async function readSavedLoadTypes(page) {
         // loadType at all, and the breakdown must still render its seeded shape
         // rather than a blank panel.
         text = await readBreakdownText(page, 'Chest Flies', '200');
+        ok(await breakdownRendered(page),
+            'a pre-v15 import still renders the breakdown panel, not a blank card');
         eq(text, '',
             'a pre-v15 import falls back to the seeded pin shape (no warmup rows), ' +
             'not a stale two-sided render with per-side plates');

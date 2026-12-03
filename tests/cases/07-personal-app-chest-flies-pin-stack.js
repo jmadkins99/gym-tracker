@@ -45,6 +45,7 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
         const rows = card.breakdown;
         // A pin card shows no warmup rows; a plate-loaded card would show
         // "Warmup 1" / "Warmup 2" with per-side figures and plate lists.
+        ok(card.hasWeightBreakdown, 'Chest Flies renders its breakdown panel (an absent one is not an empty one)');
         eq(rows, [], 'Chest Flies (pin-loaded, fits the stack) renders no breakdown rows at all');
 
         eq(errors, [], 'no console errors during load');

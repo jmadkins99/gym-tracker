@@ -30,7 +30,7 @@ const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
-const { setWeightAndOpen } = require('../lib/deck');
+const { setWeightAndOpen, breakdownRendered } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
 
@@ -87,6 +87,7 @@ function extractLiteral(source, name, open, close) {
         // navigates to Shoulder Press, opens it, and types the weight in.
         const text = await setWeightAndOpen(page, 'Lu Raises', 200);
 
+        ok(await breakdownRendered(page), 'Lu Raises renders its breakdown panel (a missing one would pass every absence below)');
         ok(!/warmup/i.test(text), 'a pin card shows no Warmup rows');
 
         // A per-side figure and a plate list are the plate-loaded signature.
