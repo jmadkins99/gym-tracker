@@ -82,6 +82,32 @@
             return null;
         }
 
+        // The Rep target (GLOSSARY.md): the reps Josh is chasing this session.
+        // The one place the rule lives; the card's reps control starts on it.
+        // `previous` is last session's entry (the one the "Last:" line shows),
+        // `simplePR` is getSimplePR's answer for the same session.
+        //   - no rep range (PR increment 0): last reps + 1, '' with no history;
+        //   - weight going up (simplePR): the range's start (its min);
+        //   - ranged, no history: the start;
+        //   - top reached but nothing heavier (Dutch stack at its top): the max;
+        //   - otherwise last reps + 1, clamped into the range the dropdown offers.
+        // `plusOne` is true only when the target is exactly last reps + 1 at last
+        // session's weight, which is what the "+1 rep" chip says.
+        function getRepTarget(exerciseConfig, previous, simplePR) {
+            const id = exerciseConfig.id;
+            const last = parseInt(previous?.reps, 10);
+            const hasLast = !isNaN(last);
+            if (usesTypedReps(id)) {
+                return hasLast ? { reps: String(last + 1), plusOne: true } : { reps: '', plusOne: false };
+            }
+            const start = getStandardRepStart(id);
+            if (simplePR || !hasLast) return { reps: start, plusOne: false };
+            const range = getStandardRepRange(id);
+            if (last >= range.max) return { reps: String(range.max), plusOne: false };
+            const reps = clampStandardReps(id, last + 1);
+            return { reps, plusOne: reps === String(last + 1) };
+        }
+
         // Did `newer` move this lift forward on `older`? The single definition of
         // "an improvement" in this app, and deliberately the only one: it backs
         // both the PR streak badge and the "PRs Smashed" count in the Day

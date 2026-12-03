@@ -1,7 +1,7 @@
 // What this test covers
 // ----------------------
 // Standard reps are a dropdown (not a free-type number). Defaulting:
-//   - Hit 4 or 5 last session  -> dropdown carries that over (NOT +1).
+//   - Hit 4 or 5 last session  -> dropdown starts on the Rep target: last + 1.
 //   - Hit 6 last session       -> weight auto-bumps (simplePR) and reps reset
 //                                 to 4 for the new heavier weight.
 // The id-keyed override that let the wrist pair run a 5/6/7/8 dropdown was
@@ -9,7 +9,7 @@
 // the 5-8 range with them. A range is now a per-exercise setting (case 134), and
 // an exercise nobody has edited uses the 3-6 range this case asserts.
 //   - No history               -> defaults to the exercise's start reps.
-// And one-tap LOG (no interaction) persists the pre-selected reps + pre-filled
+// And one-tap LOG (no interaction) persists the Rep target reps + pre-filled
 // weight.
 
 const path = require('path');
@@ -72,7 +72,7 @@ async function readStandardCard(page, name) {
         const sp = await readStandardCard(page, 'Lu Raises');
         ok(sp && sp.repsIsSelect, 'Lu Raises reps is a <select>');
         eq(sp.repsOptions, ['3', '4', '5', '6'], 'reps dropdown offers exactly 3/4/5/6');
-        eq(sp.repsValue, '5', 'reps carries over last session (5), not +1');
+        eq(sp.repsValue, '6', 'reps start on the Rep target: last session (5) plus one');
         eq(sp.weightValue, '100', 'weight carries over (no bump after 5 reps)');
 
         // A never-logged exercise defaults to 4.
@@ -93,7 +93,7 @@ async function readStandardCard(page, name) {
         eq(ks.repsOptions, ['3', '4', '5', '6'],
             'the Posterior day offers the same 3/4/5/6 range — no override survives');
 
-        // One-tap LOG on Shoulder Press (no interaction) persists 5 reps @ 100.
+        // One-tap LOG on Shoulder Press (no interaction) persists 6 reps @ 100.
         // On the deck that means navigating to it and opening it — LOG exists
         // only on the revealed face, which is the point of the screen.
         await selectDayType(page, 'anterior-2');
@@ -102,7 +102,7 @@ async function readStandardCard(page, name) {
             JSON.parse(localStorage.getItem(ns + 'gymWorkoutHistory') || '[]'), NS);
         const todays = saved.find(w => !w.submitted);
         const loggedSP = todays.exercises.find(e => e.id === 'delts-shoulder-abduction-above-90-degrees');
-        eq(loggedSP.reps, '5', 'one-tap LOG persists the carried-over 5 reps');
+        eq(loggedSP.reps, '6', 'one-tap LOG persists the Rep target, 6 reps');
         eq(loggedSP.weight, '100', 'one-tap LOG persists the pre-filled weight');
 
         eq(errors, [], 'no console errors');

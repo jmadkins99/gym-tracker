@@ -8,7 +8,7 @@
 //     the values that were saved, when another step is picked; Cancel undoes a
 //     switch to 0.
 //   - The workout card shows a whole-number box (>= 1, numeric keypad) in place
-//     of the Reps dropdown, pre-filled with last session's reps even when that
+//     of the Reps dropdown, pre-filled with the Rep target (last reps plus one) even when that
 //     is outside the old range; other exercises keep the dropdown.
 //   - History's edit session uses the same box for that exercise (and the
 //     dropdown for the others), because both read one shared rule.
@@ -226,12 +226,12 @@ const readStore = (page) => page.evaluate((ns) =>
         await selectDayType(page, 'anterior-2');
         const flies = await readDeckCard(page, 'Chest Flies');
         eq(flies.weightValue, '200', 'weight carries forward at 0');
-        eq(flies.repsValue, '2', "the reps box is pre-filled with last session's reps (2, below any range)");
+        eq(flies.repsValue, '3', "the reps box starts on the Rep target: last session's 2 (below any range) plus one");
         eq(await readReps(page, ACTIVE),
-            { tag: 'INPUT', type: 'number', mode: 'numeric', min: '1', step: '1', value: '2' },
+            { tag: 'INPUT', type: 'number', mode: 'numeric', min: '1', step: '1', value: '3' },
             'a whole-number box with the numeric keypad replaces the dropdown');
-        eq(await page.evaluate((sel) => !!document.querySelector(sel + ' .hero-tag.up'), ACTIVE), false,
-            'no green bump tag');
+        eq(await page.evaluate((sel) => Array.from(document.querySelectorAll(sel + ' .hero-tag')).some(t => /lbs/.test(t.textContent)), ACTIVE), false,
+            'no +N lbs weight tag');
 
         // Invalid input is shown as typed, never rewritten into another number.
         for (const bad of ['3.5', '-5', '1e2', '0']) {

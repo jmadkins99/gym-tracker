@@ -216,10 +216,10 @@ async function reload(page) {
         await selectDayType(page, 'anterior-2');
         flies = await readDeckCard(page, 'Chest Flies');
         eq(flies.weightValue, '200', 'a max-reps session no longer bumps the weight');
-        eq(flies.repsValue, '6', "and last session's 6 reps carry over, no reset to the range bottom");
+        eq(flies.repsValue, '7', "and last session's 6 reps become the Rep target 7: one more rep, no reset to the range bottom");
         eq(flies.heroWeight, '200', 'the hero number is last session\'s weight');
-        eq(await cardExtras(page), { heroTag: null, streak: 'PR' },
-            'the green hero tag is gone, but the PR streak still counts the session');
+        eq(await cardExtras(page), { heroTag: '+1 rep', streak: 'PR' },
+            'the +N lbs tag is gone (the +1 rep chip shows instead), and the PR streak still counts the session');
 
         // The control proves 0 is per-exercise, not a global switch.
         await selectDayType(page, 'posterior-2');
