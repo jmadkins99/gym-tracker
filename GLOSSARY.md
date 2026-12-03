@@ -1,0 +1,77 @@
+# Gym Tracker
+
+Josh's personal workout tracker for one fixed program, logged one session at a time.
+
+## Language
+
+### The two apps
+
+**Personal app**:
+This app: Josh's own tracker, hardcoded to his program.
+_Avoid_: Private app, main app
+
+**Public app**:
+public-gym-app: the tracker Josh's clients use, each on their own program.
+_Avoid_: Client app
+
+**Port**:
+Bringing a change from the personal app into the public app as the same feature, not necessarily the same code.
+_Avoid_: Sync (that is Firebase sync), copy
+
+### Program
+
+**Program**:
+The set of days and the movements on each that the app currently trains. Earlier programs (Upper/Lower, the Aug 2026 Anterior/Posterior, Full Body) live on only in History.
+_Avoid_: Routine (fine in conversation, but not as a name for the thing in the app)
+
+**Split**:
+How the program divides its movements across days, e.g. Full Body (one day) or Anterior/Posterior (two).
+
+**Day**:
+One named group of movements in the program; each session trains exactly one day.
+_Avoid_: Day type, workout type
+
+**Anterior day / Posterior day**:
+The two days of the Nov 2026 program, done alternately. The names are labels only, not an anatomical rule: which movements belong on each is whatever the program lists (curls, Wrist Curls and Ab Crunches are Posterior).
+_Avoid_: Front/back day, push/pull day
+
+**Week**:
+A training week, Monday to Sunday, counted from the week of the first session ever logged: "Week 14" is the fourteenth such week, whether or not every week in between had a session. A jump of seven calendar days, as in History, is "7 days", not a Week.
+_Avoid_: Calendar week (for the header's count)
+
+**Calendar day**:
+A date on Josh's own clock. A workout logged at 18:00 on Monday belongs to Monday, even though its saved timestamp already reads Tuesday in UTC.
+_Avoid_: UTC date, day key, and "day" on its own (a Day is a program day)
+
+**Active day**:
+The day whose cards the main screen shows right now: by default the opposite of the most recent Anterior/Posterior session, or a day picked by hand in Settings. It is fixed for the rest of the date once anything has been logged.
+_Avoid_: Next day, selected day
+
+### History
+
+**History card**:
+One calendar date in History, showing that date's session, or "No workout" on a rest day. History runs one card per date, from the date of the first session ever logged through today. A date has at most one session.
+_Avoid_: Day card (a Day is a program day, not a date)
+
+**Rest day**:
+A date with no session.
+_Avoid_: Off day, empty day
+
+### Progression
+
+**PR increment**:
+How much weight an exercise's suggestion goes up by once the top of its rep range is reached. On a two-sided plate machine a step that can't be split onto real plates is doubled. At 0 the suggestion never goes up: the exercise has no rep range, and its reps are typed in.
+_Avoid_: Step, bump size
+
+**Rep range**:
+The reps an exercise is trained between, from its min to its max. Reaching the max earns the PR increment next time.
+
+**Rep target**:
+The reps to aim for this session: last session's reps plus one, at the same weight. After the top of the rep range is reached, the weight goes up by the PR increment and the target drops to the range's min; with no history, it is the range's min. An exercise with no rep range has no top to reach, so its target is always last session's reps plus one.
+_Avoid_: Goal reps, rep goal
+
+**Failed set**:
+A set logged one rep below its rep range's min: where the set died, not a target. It can never be a PR. An exercise with no rep range has no failed sets.
+
+**PR**:
+A session that beats the one before it on the same exercise: more weight, or the same weight for more reps.
