@@ -18,7 +18,8 @@
 //     no chip;
 //   - a range changed in Settings since last session gives a target inside
 //     the new range's start..max (never the dropdown's failed-set option),
-//     with no chip;
+//     with no chip, also when last + 1 equals the failed-set option (5 under
+//     7-10 opens at 7);
 //   - the large reps line follows the reps control when it is changed.
 //
 // To verify this test is real: in plateauLogic.js make getRepTarget return
@@ -43,6 +44,7 @@ const TRICEP = 'triceps-elbow-extension';                    // Tricep Extension
 const LATERAL = 'delts-shoulder-abduction-stop-at-90-degrees'; // Lateral Raises
 const OVERHEAD = 'triceps-elbow-extension-with-shoulder-flexion'; // Overhead Tricep Extensions
 const LU = 'delts-shoulder-abduction-above-90-degrees';      // Lu Raises
+const JM = 'triceps-elbow-extension-during-shoulder-flexion'; // JM Press
 
 const card = (page) => page.evaluate((sel) => {
     const slot = document.querySelector(sel);
@@ -80,6 +82,7 @@ const setReps = async (page, value) => {
                 ex(TRICEP, 'Tricep Extensions', '30', '7'),
                 ex(OVERHEAD, 'Overhead Tricep Extensions', '84.5', '6'),
                 ex(LU, 'Lu Raises', '100', '5'),
+                ex(JM, 'JM Press', '60', '5'),
             ],
         })] });
         await seedExerciseConfig(page, { overrides: {
@@ -87,6 +90,7 @@ const setReps = async (page, value) => {
             [LATERAL]: { increment: 0 },
             [OVERHEAD]: { increment: 2.5, cableStack: true },
             [LU]: { repMin: 8, repMax: 10 },
+            [JM]: { repMin: 7, repMax: 10 },
         } });
         await page.reload({ waitUntil: 'networkidle0' });
         await waitForApp(page);
@@ -146,6 +150,11 @@ const setReps = async (page, value) => {
         ok(options.includes(c.repsValue), 'the target ' + c.repsValue + ' is inside the new range ' + options);
         eq(c.repsValue, '8', 'last 5 under a new 8-10 range opens at 8, not the failed-set option 7');
         eq((await card(page)).chips, [], 'a clamped target gets no chip');
+
+        // Boundary: last + 1 equals the failed-set option (7).
+        c = await readDeckCard(page, 'JM Press');
+        eq([c.weightValue, c.repsValue], ['60', '7'], 'last 5 under a new 7-10 range opens at 7, not 6');
+        eq((await card(page)).chips, [], 'a clamped target gets no +1 rep chip');
 
         eq(errors, [], 'no console errors');
         console.log('PASS: the card shows the Rep target, its chip, and starts the reps control on it');
