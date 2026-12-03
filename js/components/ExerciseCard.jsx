@@ -8,9 +8,10 @@
         // "Revealed" is derived from expandedWeightBreakdown rather than held
         // locally, so the one-way-open rule and the anchor reset come for free.
 
-        // Colours that carry meaning. These stay fixed while --accent rotates
-        // daily, because a hue that moves cannot encode anything.
-        const HINT_GREEN = '#4CAF50';
+        // The progression hints (the chips and the highlighted boxes) wear the
+        // day's accent rather than a fixed green: they only ever say "this is
+        // the suggestion", which a word and a marker (data-suggested) already
+        // carry, so the colour is decoration and may rotate with --accent.
 
         // Everything both faces need, derived once. The weight fallback chain
         // here is the single source for the hero number, the breakdown, and the
@@ -41,10 +42,10 @@
             // A never-logged exercise has no weight until its first session:
             // the box is blank and the breakdown empty (starting weights went
             // in v25).
-            const targetWeight = data.weight !== undefined ? data.weight
-                : (simplePR?.weight || prWeightRecovery?.weight || failedPlateauBusterRetry?.weight
-                    || prAutoRegulation?.weight || plateauBusterDecrement?.weight
-                    || previous?.weight || '');
+            const suggestedWeight = simplePR?.weight || prWeightRecovery?.weight || failedPlateauBusterRetry?.weight
+                || prAutoRegulation?.weight || plateauBusterDecrement?.weight
+                || previous?.weight || '';
+            const targetWeight = data.weight !== undefined ? data.weight : suggestedWeight;
 
             const repRange = getStandardRepRange(exercise.id);
             const repOptions = getStandardRepOptions(exercise.id);
@@ -60,7 +61,7 @@
                         : plateauBusterDecrement ? String(repRange.max)
                         : repTarget.reps));
 
-            return { loadType, simplePR, prStreak, targetWeight, repsDefault, repOptions, typedReps, repTarget };
+            return { loadType, simplePR, prStreak, targetWeight, suggestedWeight, repsDefault, repOptions, typedReps, repTarget };
         }
 
         // The warmup table. Same arithmetic as before — calculatePinStackBreakdown
@@ -145,7 +146,7 @@
         // number/decimal pair on the weight input are load-bearing: logExercise
         // scrapes them straight out of the DOM, which is what lets an untouched
         // default still log.
-        function CardInputs({ exercise, data, model, previous, isLogged, handleInputChange, workoutHistory }) {
+        function CardInputs({ exercise, data, model, previous, isLogged, handleInputChange, workoutHistory, hints }) {
             const change = (field, value) => handleInputChange(exercise.id, field, value);
             const { simplePR, repsDefault, repOptions, targetWeight, typedReps } = model;
 
@@ -239,7 +240,8 @@
                             onChange={(e) => change('weight', e.target.value)}
                             placeholder={previous?.weight || ''}
                             disabled={isLogged}
-                            style={simplePR ? { borderColor: HINT_GREEN } : {}}
+                            data-field="weight"
+                            data-suggested={hints.weightUp ? 'true' : undefined}
                         />
                     </div>
                     <div className="input-group">
@@ -256,6 +258,7 @@
                                 onChange={(e) => change('reps', e.target.value)}
                                 placeholder="Reps"
                                 disabled={isLogged}
+                                data-suggested={hints.repUp ? 'true' : undefined}
                             />
                         ) : (
                             <select
@@ -264,6 +267,7 @@
                                 value={shownReps(model, data, isLogged)}
                                 onChange={(e) => change('reps', e.target.value)}
                                 disabled={isLogged}
+                                data-suggested={hints.repUp ? 'true' : undefined}
                             >
                                 {repOptions.map(r => <option key={r} value={r}>{r}</option>)}
                             </select>
@@ -353,6 +357,17 @@
             const loggedExercise = loggedWorkout?.exercises.find(e => e.id === exercise.id);
             const loggedPR = isLogged && isExercisePRInWorkout(loggedExercise, loggedWorkout, workoutHistory);
 
+            // The hints describe the suggested weight, so they show only while
+            // the weight box holds it: the draft while open, the saved weight
+            // once logged.
+            const shownWeight = isLogged ? loggedExercise?.weight : targetWeight;
+            const hintsApply = exercise.type === 'standard'
+                && parseFloat(shownWeight) === parseFloat(model.suggestedWeight);
+            const hints = {
+                weightUp: hintsApply && !!simplePR,
+                repUp: hintsApply && !simplePR && model.repTarget.plusOne,
+            };
+
             // How long the run is *including* the set just logged. The header's
             // own prStreak cannot answer this: getPRStreak deliberately holds
             // back today's unsubmitted record, because that pill is about the
@@ -400,8 +415,8 @@
                                 <div className="hero-reps">
                                     × {shownReps(model, data, isLogged) || '—'} reps
                                 </div>
-                                {simplePR ? <div className="hero-tag up">+{simplePR.increment} lbs</div>
-                                    : model.repTarget.plusOne ? <div className="hero-tag up">+1 rep</div> : null}
+                                {hints.weightUp ? <div className="hero-tag up">+{simplePR.increment} lbs</div>
+                                    : hints.repUp ? <div className="hero-tag up">+1 rep</div> : null}
                             </div>
                         ) : null}
 
@@ -419,6 +434,7 @@
                             isLogged={isLogged}
                             handleInputChange={handleInputChange}
                             workoutHistory={workoutHistory}
+                            hints={hints}
                         />
                       </div>
                     </div>
