@@ -9,11 +9,12 @@
 // What is asserted:
 //   - last 45 x 4: reps box marked, weight box not, "+1 rep" chip;
 //   - last at the range max: weight box marked, reps box not, "+N lbs" chip;
-//   - the markers and chip stay after the reps control changes and after LOG;
+//   - the markers and chip stay after the reps control changes and after LOG
+//     (both the +1 rep card and the weight-up card);
 //   - editing the weight box away from the suggested weight hides the chip
 //     and both markers; editing it back restores them (both cases above);
 //   - a card logged at an edited weight shows none of them, also after a
-//     reload, while one logged at the suggested weight keeps them.
+//     reload, while ones logged at the suggested weight keep them, weight-up included.
 //
 // To verify this test is real: in ExerciseCard.jsx make the "hints match the
 // weight" check always true and the edited-weight assertions fail.
@@ -101,6 +102,8 @@ const setField = async (page, field, value) => {
         eq(await marks(page), none, 'a different weight hides the chip and the marker');
         await setField(page, 'weight', c.weightValue);
         eq(await marks(page), lbs, 'the suggested weight brings them back');
+        ok(await logCard(page, { waitForAutoAdvance: false }), 'LOG saved the weight-up card');
+        eq(await marks(page), lbs, 'still marked after LOG at the suggested weight');
 
         // Logged at an edited weight: nothing, also after a reload.
         await readDeckCard(page, 'High to Low Flies');
@@ -115,6 +118,8 @@ const setField = async (page, field, value) => {
         eq(await marks(page), none, 'and shows nothing after a reload');
         await readDeckCard(page, 'Chest Flies');
         eq(await marks(page), repsUp, 'while the card logged at the suggested weight keeps them');
+        await readDeckCard(page, 'Low to High Flies');
+        eq(await marks(page), lbs, 'and the weight-up card keeps its chip and weight marker after a reload');
 
         eq(errors, [], 'no console errors');
         console.log('PASS: suggestion highlights follow the suggestion and hide on an edited weight');
