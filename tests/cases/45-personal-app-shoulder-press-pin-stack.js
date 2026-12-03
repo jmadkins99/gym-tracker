@@ -12,16 +12,13 @@
 // needs its own pin, the same way test 26 pins Back Extensions and test 46
 // pins Leg Press.
 //
-// A plain (non-overflow) pin stack renders one "<label>: N lbs" row per warmup
-// and NO "Per side" line anywhere. Two absences carry the weight here: no
+// A plain (non-overflow) pin stack renders no rows at all (pin cards show no
+// warmups) and NO "Per side" line anywhere. Two absences carry the weight here: no
 // "Per side" proves the plate-splitting branch is unreachable for this id, and
 // no "Pin:" proves it took the plain branch rather than the overflow one —
 // WorkoutView only emits a literal "Pin:" row when a set overflows a capped
 // stack, the way cable wrist curls do above 97.5. There is likewise no top-set
 // row, which the component renders only when overflow is in play.
-//
-// At 200 lbs: warmup 70% = 140, warmup 90% = 180 — both already land on the
-// 5 lb stack, so no micro-plate is involved.
 //
 // Also guards the matching PR increment. 2.5 was chosen back when this was
 // two-sided (= 1.25/side, the smallest real plate); it survives the move back
@@ -90,8 +87,7 @@ function extractLiteral(source, name, open, close) {
         // navigates to Shoulder Press, opens it, and types the weight in.
         const text = await setWeightAndOpen(page, 'Lu Raises', 200);
 
-        contains(text, '140 lbs', 'warmup #1 = 70% of 200 = 140, already on the stack');
-        contains(text, '180 lbs', 'warmup #2 = 90% of 200 = 180, already on the stack');
+        ok(!/warmup/i.test(text), 'a pin card shows no Warmup rows');
 
         // A per-side figure and a plate list are the plate-loaded signature.
         // Their absence is what proves the reclassification took effect rather

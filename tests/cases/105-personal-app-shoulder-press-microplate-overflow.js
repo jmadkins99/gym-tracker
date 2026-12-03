@@ -79,14 +79,11 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
         contains(today, '255 lbs', 'top set total shown as 255 lbs');
         contains(today, 'pin 250', 'the pin is pegged at the 250 cap');
-        contains(today, '180 lbs', 'warmup #1 = 178.5 -> nearest-10 = 180, under the cap');
-        contains(today, '230 lbs', 'warmup #2 = 229.5 -> nearest-10 = 230, under the cap');
+        ok(!/warmup/i.test(today), 'a pin card shows no Warmup rows');
 
-        const [todayWarmups, todayTop] = today.split('TOP SET');
+        const [, todayTop] = today.split('TOP SET');
         ok(todayTop && todayTop.indexOf('pin 250') !== -1,
             'the overflow row belongs to the top set');
-        ok(todayWarmups.indexOf('pin ') === -1,
-            'neither warmup overflows — both round to a position under the cap');
         ok(todayTop.indexOf('2.5') === -1,
             'a 5 lb excess is one 5, never a 2.5 pair');
 
@@ -96,8 +93,6 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
         contains(next, '257.5 lbs', 'top set total shown as 257.5 lbs (unrounded)');
         contains(next, 'pin 250', 'the pin is still pegged at the cap');
         contains(next, '2.5', 'the 7.5 excess reaches the micro-plate tail of the plate list');
-        contains(next, '180 lbs', 'warmups are unchanged at 180');
-        contains(next, '230 lbs', 'and 230');
 
         const [, nextTop] = next.split('TOP SET');
         ok(nextTop && nextTop.indexOf('2.5') !== -1,
@@ -127,8 +122,6 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
             'a working weight exactly at the cap sits on the pin, no overflow row');
         ok(atCap.indexOf('TOP SET') === -1,
             'and no top set row at all — that row exists only to describe an overflow');
-        contains(atCap, '180 lbs', 'the warmups still render at the boundary');
-        contains(atCap, '230 lbs', 'both of them');
 
         eq(errors, [], 'no console errors during load');
         console.log('PASS');

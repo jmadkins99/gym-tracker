@@ -239,7 +239,6 @@ async function readSaved(page) {
         const backCard = await setWeightAndOpen(page, 'Stiff Legged Deadlift', 270);
         ok(backCard.indexOf('pin 260') === -1, 'Stiff Legged Deadlift no longer pegs at 260');
         ok(backCard.indexOf('TOP SET') === -1, 'and has no Top set row at all — a stack with no ceiling');
-        contains(backCard, '190 lbs', 'its warmups are untouched');
 
         // === 8. Plate-loaded hides everything; pin restores it =============
         await openManageExercises(page);
