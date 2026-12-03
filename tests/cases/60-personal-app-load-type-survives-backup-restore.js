@@ -173,10 +173,9 @@ async function readSavedLoadTypes(page) {
         // loadType at all, and the breakdown must still render its seeded shape
         // rather than a blank panel.
         text = await readBreakdownText(page, 'Chest Flies', '200');
-        contains(text, '140 lbs',
-            'a pre-v15 import falls back to the seeded pin shape, not an empty panel');
-        ok(text.indexOf('/side') === -1,
-            'and it is genuinely the pin branch, not a stale two-sided render');
+        eq(text, '',
+            'a pre-v15 import falls back to the seeded pin shape (no warmup rows), ' +
+            'not a stale two-sided render with per-side plates');
 
         // Until v25 a seeded two-sided machine (Leg Press) and a seeded cap
         // (Calf Raises) were checked here too. Every seed is 'pin' with no cap

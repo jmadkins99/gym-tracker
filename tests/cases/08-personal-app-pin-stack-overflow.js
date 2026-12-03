@@ -55,15 +55,17 @@ async function clickBreakdown(page, exerciseName) {
     return isRevealed(page);
 }
 
-// The card's breakdown, as one string per row: "WARMUP 1 70% | 450 lbs | pin 405 · 45".
+// The card's breakdown, as one string per row: "TOP SET | 500 lbs | pin 405 · 45 × 2, 5".
 // Read straight off the open card rather than through readDeckCard, which
 // walks the deck from card 1 and reopens the card, so a wait here would guard
 // a render other than the one read.
 async function readCard(page, exerciseName) {
     await goToCard(page, exerciseName);
     await revealCard(page);
-    await waitFor(page, `the ${exerciseName} breakdown rows`,
-        (sel) => document.querySelectorAll(sel + ' .breakdown-row').length > 0, ACTIVE);
+    // Wait for the breakdown container, not its rows: an uncapped pin card
+    // renders the container with no rows at all.
+    await waitFor(page, `the ${exerciseName} breakdown`,
+        (sel) => !!document.querySelector(sel + ' .breakdown'), ACTIVE);
     return page.evaluate((sel) => Array.from(document.querySelectorAll(sel + ' .breakdown-row'))
         .map((r) => r.innerText.split('\n').join(' | ')).join(' ~ '), ACTIVE);
 }
@@ -105,29 +107,17 @@ async function readCard(page, exerciseName) {
 
         const calfRaises = await readCard(page, 'Calf Raises');
 
-        // Warmup 1 = 350 → under the cap, no overflow.
-        contains(calfRaises, '350 lbs',
-            'warmup 1 (350) stays on pin (no overflow)');
-
-        // Warmup 2 = 450 → overflow. Excess 45 = one 45. Total = 405 + 45.
-        contains(calfRaises, '450 lbs',
-            'warmup 2 (450) overflows to pin 405 + 45 lbs of plates');
+        // Pin cards drop their warmup rows: no Warmup label, no 350 or 450.
+        ok(!/warmup/i.test(calfRaises), 'a pin-loaded card shows no Warmup rows');
 
         // Top set 500 → overflow. Excess 95 = 45 + 45 + 5.
         contains(calfRaises, '500 lbs',
             'top set shown at 500 (overflow mode triggers top-set display)');
 
-        // Both overflow rows name the pin at its cap. The label lost its
-        // "Pin:"/"lbs" scaffolding when the breakdown became a row of its own —
-        // it now reads "pin 405 · 45" — but the number is the point.
+        // The top-set row names the pin at its cap: "pin 405 · 45 × 2, 5".
         const pinCount = (calfRaises.match(/pin 405/g) || []).length;
-        ok(pinCount >= 2, `expected >=2 "pin 405" rows (warmup 2 + top set), got ${pinCount}`);
+        eq(pinCount, 1, 'exactly one "pin 405" row: the top set');
 
-        // Plate lines across the two overflow sets: a single 45 on warmup 2,
-        // two 45s plus a 5 on the top set.
-        ok(/pin 405 · 45(?!\s*×)/.test(calfRaises),
-                'warmup 2 is the pin at max plus a single 45 — plates are listed as ' +
-                '"45" now, with a count only when there is more than one');
         ok(/45 × 2/.test(calfRaises), 'the top set needs two 45s, so it says so explicitly');
         // The top set's 5 lb plate gets no regex of its own: each plate line is
         // its own div, so textContent runs them together as "45s - 25s - 1" and
@@ -160,15 +150,7 @@ async function readCard(page, exerciseName) {
         ok(!/Top Set/.test(cable),
             'Frontal Pulldowns shows no Top Set row (top set is overflow-only)');
 
-        // It should still render plain pin warmups. Under the Aug 2026 rule
-        // these round to the nearest 10 rather than to the nearest achievable
-        // pin-plus-micro-plate, so 70% of 115 = 80.5 -> 80 and 90% = 103.5 ->
-        // 100. The old rule gave 103.75 here: a 3.75 micro-plate balanced on
-        // the pin for a warmup.
-        contains(cable, '80 lbs', 'warmup 1 (~80.5) rounds to an 80 lb pin position');
-        contains(cable, '100 lbs', 'warmup 2 (~103.5) rounds to 100, not 103.75');
-        ok(!/\.\d/.test(cable.replace(/115/g, '')),
-            'and neither warmup asks for a fractional plate');
+        ok(!/warmup/i.test(cable), 'Frontal Pulldowns shows no Warmup rows either');
 
         eq(errors, [], 'no console errors during load');
         console.log('PASS: Calf Raises renders pin+plate overflow at 500 over a 405 cap; an uncapped stack never overflows.');
