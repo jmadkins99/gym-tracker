@@ -22,8 +22,8 @@ const path = require('path');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType, waitFor, setNow } = require('../lib/browser');
 const { ACTIVE, readDeckCard, logCard } = require('../lib/deck');
-const { seedPersonalApp, workoutEntry } = require('../lib/state');
-const { eq } = require('../lib/assert');
+const { seedPersonalApp, workoutEntry, ex } = require('../lib/state');
+const { eq, ok } = require('../lib/assert');
 const { daysAgo } = require('../lib/clock');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -32,8 +32,6 @@ const NOW = '2026-11-25T20:00:00-07:00';
 const FLIES = 'pecs-transverse-shoulder-adduction';          // Chest Flies
 const LOW_HIGH = 'pecs-shoulder-flexion';                    // Low to High Flies
 const HIGH_LOW = 'pecs-shoulder-adduction';                  // High to Low Flies
-
-const ex = (id, name, weight, reps) => ({ id, name, weight, reps });
 
 const marks = (page) => page.evaluate((sel) => {
     const slot = document.querySelector(sel);
@@ -90,7 +88,7 @@ const setField = async (page, field, value) => {
         eq(await marks(page), none, 'a different weight hides the chip and the marker');
         await setField(page, 'weight', '45');
         eq(await marks(page), repsUp, 'the suggested weight brings them back');
-        await logCard(page, { waitForAutoAdvance: false });
+        ok(await logCard(page, { waitForAutoAdvance: false }), 'LOG saved the card');
         eq(await marks(page), repsUp, 'still marked after LOG at the suggested weight');
 
         // Weight up: the weight box.
@@ -108,7 +106,7 @@ const setField = async (page, field, value) => {
         await readDeckCard(page, 'High to Low Flies');
         eq(await marks(page), repsUp, 'a failed set opens with the +1 rep marker');
         await setField(page, 'weight', '50');
-        await logCard(page, { waitForAutoAdvance: false });
+        ok(await logCard(page, { waitForAutoAdvance: false }), 'LOG saved the card');
         eq(await marks(page), none, 'logged at an edited weight shows nothing');
         await page.reload({ waitUntil: 'networkidle0' });
         await waitForApp(page);

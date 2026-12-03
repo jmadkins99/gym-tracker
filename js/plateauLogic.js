@@ -90,7 +90,8 @@
         //   - weight going up (simplePR): the range's start (its min);
         //   - ranged, no history: the start;
         //   - top reached but nothing heavier (Dutch stack at its top): the max;
-        //   - otherwise last reps + 1, clamped into the range the dropdown offers.
+        //   - otherwise last reps + 1, clamped into the range's start..max (the
+        //     dropdown's failed-set option is never a target).
         // `plusOne` is true only when the target is exactly last reps + 1 at last
         // session's weight, which is what the "+1 rep" chip says.
         function getRepTarget(exerciseConfig, previous, simplePR) {
@@ -104,8 +105,10 @@
             if (simplePR || !hasLast) return { reps: start, plusOne: false };
             const range = getStandardRepRange(id);
             if (last >= range.max) return { reps: String(range.max), plusOne: false };
-            const reps = clampStandardReps(id, last + 1);
-            return { reps, plusOne: reps === String(last + 1) };
+            // The dropdown's bottom option is the failed set, never a target, so
+            // the floor is the range's start, not the dropdown's first option.
+            const reps = Math.min(range.max, Math.max(parseInt(start, 10), last + 1));
+            return { reps: String(reps), plusOne: reps === last + 1 };
         }
 
         // Did `newer` move this lift forward on `older`? The single definition of
