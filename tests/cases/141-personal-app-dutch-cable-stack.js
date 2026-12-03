@@ -76,8 +76,10 @@ const readConfig = (page) =>
 
 const heroTags = (page) => page.evaluate((sel) => {
     const up = document.querySelector(sel + ' .hero-tag.up');
-    const flat = document.querySelector(sel + ' .hero-tag.flat');
-    return { up: up ? up.textContent.trim() : null, flat: flat ? flat.textContent.trim() : null };
+    // The plateau banner is matched by its wording on the whole card, not by
+    // one class name, so a restored banner under another class still fails.
+    const flat = /Plateau detected/i.exec(document.querySelector(sel).textContent);
+    return { up: up ? up.textContent.trim() : null, flat: flat ? flat[0] : null };
 }, ACTIVE);
 
 async function reload(page) {

@@ -31,7 +31,7 @@
 const path = require('path');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType, tap, waitFor } = require('../lib/browser');
-const { setWeightAndOpen } = require('../lib/deck');
+const { setWeightAndOpen, breakdownRendered } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
 
@@ -76,7 +76,9 @@ async function setLoadType(page, exerciseId, loadType) {
 // why it stayed one-way.
 async function readBreakdown(page, name, weight, { expectRows = true } = {}) {
     const text = await setWeightAndOpen(page, name, weight);
-    // A pin card shows no warmup rows, so its breakdown is legitimately empty.
+    // A pin card shows no warmup rows, so its breakdown has no rows, but the
+    // panel itself must still be there: a missing panel is not an empty one.
+    ok(await breakdownRendered(page), `${name}'s breakdown panel is rendered`);
     if (expectRows) ok(text.length > 0, `set ${name} to ${weight} and opened its breakdown`);
     return text;
 }

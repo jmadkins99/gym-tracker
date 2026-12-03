@@ -20,7 +20,7 @@
 // To verify this test is real: in config.js drop the 0 from
 // PR_INCREMENT_OPTIONS. resolveIncrement then rejects the saved 0 and falls
 // back to 2.5, so the card reads 202.5 where this expects 200 and the reps
-// reset to 4 where this expects 6.
+// reset to 4 where this expects 7 (last session's 6, plus one).
 
 const path = require('path');
 const { start } = require('../lib/server');
@@ -122,8 +122,10 @@ const cardExtras = (page) => page.evaluate((sel) => {
 }, ACTIVE);
 
 const plateauTag = (page) => page.evaluate((sel) => {
-    const tag = document.querySelector(sel + ' .hero-tag.flat');
-    return tag ? tag.textContent.trim() : null;
+    // Match the banner's wording on the whole card, not one class name, so a
+    // restored banner under a different class still fails the case.
+    const m = /Plateau detected/i.exec(document.querySelector(sel).textContent);
+    return m ? m[0] : null;
 }, ACTIVE);
 
 // Six sessions at one weight and one rep count, written STRAIGHT to localStorage rather than through

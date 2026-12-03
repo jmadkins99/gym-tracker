@@ -458,6 +458,14 @@ async function setWeightAndOpen(page, name, weight) {
             .join('  ~  '), ACTIVE);
 }
 
+// Whether the active card renders its Weight Breakdown panel at all. A pin
+// card inside its stack renders the panel with no rows, so "no rows" cannot
+// tell an empty breakdown from a missing one; cases that assert an empty
+// breakdown check this too.
+function breakdownRendered(page) {
+    return page.evaluate((sel) => !!document.querySelector(sel + ' .breakdown'), ACTIVE);
+}
+
 // The same as goToCard, but keyed on the exercise id rather than the display
 // name. Cases that log a whole day work in ids, because a display name can be
 // renamed by the user and an id never is.
@@ -544,7 +552,7 @@ const workoutDeckMounted = (page) =>
     page.evaluate(() => !!document.querySelector('.deck:not(.history-deck)'));
 
 module.exports = {
-    ACTIVE, DEFAULT_NS, workoutDeckMounted,
+    ACTIVE, DEFAULT_NS, workoutDeckMounted, breakdownRendered,
     swipe, swipeFrom, revealCard, isRevealed, logCard,
     recordGestures, gestures, resetGestures, RAIL_MS, activeExerciseId,
     activeName, deckPosition, deckIndex, onFinishCard,

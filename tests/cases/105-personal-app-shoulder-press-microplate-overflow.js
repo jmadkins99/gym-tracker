@@ -31,14 +31,13 @@
 // nothing renders it. That gap is the whole reason the tail went unproven: the
 // program reached the micro-plates well before the tests noticed.
 //
-// Two working weights, both real:
-//   255   — today. 70% = 178.5 -> 180, 90% = 229.5 -> 230, both on the pin.
-//           Top set 255 -> overflow -> pin 250 + a 5.
-//   257.5 — next session at the 2.5 lb step. Warmups round to the same
-//           180/230; top set -> overflow -> pin 250 + a 5 + a 2.5.
-// Only the top set overflows in either, so one card renders both branches —
-// the same shape 26 proves, on a machine where the excess needs two plates of
-// different sizes.
+// Two working weights, both real (pin cards show no warmup rows, so the
+// breakdown is the top set alone):
+//   255   — today. Top set 255 -> overflow -> pin 250 + a 5.
+//   257.5 — next session at the 2.5 lb step. Top set -> overflow -> pin 250 +
+//           a 5 + a 2.5.
+// One card renders both, the same shape 26 proves, on a machine where the
+// excess needs two plates of different sizes.
 //
 // This is also the first overflow case on ANTERIOR; both existing ones sit on
 // Posterior, so the day toggle has never been part of this rendering path.
@@ -52,7 +51,7 @@
 const path = require('path');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
-const { setWeightAndOpen } = require('../lib/deck');
+const { setWeightAndOpen, breakdownRendered } = require('../lib/deck');
 const { seedExerciseConfig } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
 
@@ -96,7 +95,7 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
         const [, nextTop] = next.split('TOP SET');
         ok(nextTop && nextTop.indexOf('2.5') !== -1,
-            'the micro-plate belongs to the top set, not to a warmup');
+            'the micro-plate belongs to the top set row');
         ok(nextTop.indexOf('1.25') === -1,
             'and the remainder is a single 2.5, never split into 1.25s');
 
@@ -118,6 +117,8 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
         // redundant with the Weight (lbs) input just typed into, so its absence
         // is the same statement the boundary is making.
         const atCap = await setWeightAndOpen(page, 'Lu Raises', 250);
+        ok(await breakdownRendered(page),
+            'the card at the cap still renders its breakdown panel (an absent panel would pass the absences below)');
         ok(atCap.indexOf('pin 250') === -1,
             'a working weight exactly at the cap sits on the pin, no overflow row');
         ok(atCap.indexOf('TOP SET') === -1,
