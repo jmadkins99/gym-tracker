@@ -16,8 +16,7 @@
 //   - the card then suggests 54 after 52.5 and its hero tag says the real
 //     +1.5, not the +1.25 step;
 //   - at 84.5 the card carries weight and reps forward like a 0 increment,
-//     and six sessions there raise no "Plateau detected" banner, while a
-//     control on a normal stack still gets it from the same history;
+//     and six sessions there raise no bump tag;
 //   - the field survives migrateExerciseConfig on a version bump.
 //
 // To verify this test is real: in plateauLogic.js drop the
@@ -175,10 +174,10 @@ async function reload(page) {
         await selectDayType(page, 'anterior-2');
         const top = await readDeckCard(page, 'Chest Flies');
         eq([top.weightValue, top.repsValue], ['84.5', '6'], 'at 84.5 weight and reps carry forward');
-        eq(await heroTags(page), { up: null, flat: null }, 'with no bump tag and no plateau banner');
+        eq(await heroTags(page), { up: null, flat: null }, 'with no bump tag and no plateau tag');
         await selectDayType(page, 'posterior-2');
         await readDeckCard(page, 'Calf Raises');
-        eq((await heroTags(page)).flat, 'Plateau detected', 'while the control still gets the banner');
+        eq((await heroTags(page)).flat, null, 'and the control gets no plateau tag from the same history');
 
         // --- Survives a version bump ----------------------------------------
         await seedExerciseConfig(page, { version: VERSION - 1, overrides: { [TARGET]: { cableStack: true } } });

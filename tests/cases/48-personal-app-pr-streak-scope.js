@@ -12,9 +12,8 @@
 //                        than read as a change, so the run spans it
 //   Chest Flies          a non-numeric weight ('Body Weight') ends the run
 //                        instead of falling through to a reps-only comparison
-//   Lateral Raises       six identical sessions is a plateau, which by
-//                        construction is a streak of 0 — the gold banner and
-//                        the green pill can never share a card
+//   Lateral Raises       six identical sessions is a streak of 0, so no
+//                        green pill
 //
 // The Chest Flies case is the one with a wrong answer worth naming: without
 // the isNaN guard, parseFloat('Body Weight') is NaN, both weight comparisons
@@ -126,18 +125,11 @@ async function readBadge(page, exerciseId) {
         eq(await readBadge(page, 'pecs-transverse-shoulder-adduction'), '×2',
             'a non-numeric weight ends the run rather than falling through to a reps comparison');
 
-        // Six identical sessions: the plateau banner, and necessarily no streak.
+        // Six identical sessions: necessarily no streak.
         eq(await readBadge(page, 'delts-shoulder-abduction-stop-at-90-degrees'), null,
             'six identical sessions is a streak of 0, so no badge');
-
-        // readBadge above already navigated to Lateral Raises and opened it,
-        // which is where the plateau tag lives — the card face carries nothing
-        // but the name.
-        const plateau = await page.evaluate((sel) => {
-            const card = document.querySelector(sel);
-            return /Plateau detected/i.test(card.textContent);
-        }, ACTIVE);
-        ok(plateau, 'the gold Plateau Detected banner still fires on that card');
+        const plateau = await page.evaluate((sel) => /Plateau detected/i.test(document.querySelector(sel).textContent), ACTIVE);
+        ok(!plateau, 'and no Plateau detected tag on that card');
 
         // The badge is a SIBLING of the name node, never a child — on a card
         // that has one (Incline, Flies) and on a card that does not (Chest
@@ -157,7 +149,7 @@ async function readBadge(page, exerciseId) {
             'the name node carries the bare name, badge or no badge');
 
         eq(errors, [], 'no console errors');
-        console.log('PASS: the streak reads every past session with valid, numeric data, and never shares a card with the plateau banner.');
+        console.log('PASS: the streak reads every past session with valid, numeric data.');
     } finally {
         await browser.close();
         await server.stop();

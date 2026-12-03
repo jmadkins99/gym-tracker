@@ -11,7 +11,6 @@
         // Colours that carry meaning. These stay fixed while --accent rotates
         // daily, because a hue that moves cannot encode anything.
         const HINT_GREEN = '#4CAF50';
-        const HINT_ORANGE = '#ff9500';
 
         // Everything both faces need, derived once. The weight fallback chain
         // here is the single source for the hero number, the breakdown, and the
@@ -36,21 +35,6 @@
             const prAutoRegulation = ADVANCED_PR_TRACKING && !prWeightRecovery && !failedPlateauBusterRetry ? getPRAutoRegulation(exercise, workoutHistory, loadType) : null;
             const plateauBusterDecrement = ADVANCED_PR_TRACKING && showPlateauBuster && !prWeightRecovery ? getPlateauBusterDecrement(exercise, workoutHistory, loadType) : null;
             const simplePR = SIMPLE_PR_TRACKING ? getSimplePR(exercise, workoutHistory, loadType) : null;
-            // The stagnation banner is suppressed for an exercise whose PR
-            // increment is 0: six sessions at the same weight and reps is the
-            // setting doing its job there, not a plateau to warn about. The
-            // guard has to be here rather than in getStagnationWarning, which
-            // is handed an id and cannot resolve a step. Note it is NOT
-            // redundant with `!simplePR`: a 0 increment is exactly what makes
-            // getSimplePR return null, so the banner would otherwise move into
-            // the gap the bump left behind and sit on that card forever.
-            const stalled = SIMPLE_PR_TRACKING && !simplePR && getWeightIncrement(exercise, loadType)
-                ? getStagnationWarning(exercise.id, workoutHistory) : null;
-            // Same reasoning for a Dutch cable stack at its top: getSimplePR
-            // has nothing heavier to offer there, so sitting at it is the
-            // ceiling, not a plateau.
-            const stagnation = stalled && !(resolveCableStack(exercise) && parseFloat(stalled.weight) >= CABLE_STACK_TOP)
-                ? stalled : null;
             const prStreak = PR_STREAK_TRACKING && exercise.type === 'standard'
                 ? getPRStreak(exercise.id, workoutHistory) : null;
 
@@ -79,7 +63,7 @@
                         : plateauBusterDecrement ? String(repRange.max)
                         : (clampStandardReps(exercise.id, previous?.reps) || repStart)));
 
-            return { loadType, simplePR, stagnation, prStreak, targetWeight, repsDefault, repOptions, typedReps };
+            return { loadType, simplePR, prStreak, targetWeight, repsDefault, repOptions, typedReps };
         }
 
         // The warmup table. Same arithmetic as before — calculatePinStackBreakdown
@@ -168,7 +152,7 @@
         // default still log.
         function CardInputs({ exercise, data, model, previous, isLogged, handleInputChange, workoutHistory }) {
             const change = (field, value) => handleInputChange(exercise.id, field, value);
-            const { simplePR, stagnation, repsDefault, repOptions, targetWeight, typedReps } = model;
+            const { simplePR, repsDefault, repOptions, targetWeight, typedReps } = model;
 
             if (exercise.type === 'assault-bike') {
                 const last = getAssaultBikeLast(workoutHistory);
@@ -285,7 +269,6 @@
                                 value={shownReps(model, data, isLogged)}
                                 onChange={(e) => change('reps', e.target.value)}
                                 disabled={isLogged}
-                                style={stagnation ? { borderColor: HINT_ORANGE } : {}}
                             >
                                 {repOptions.map(r => <option key={r} value={r}>{r}</option>)}
                             </select>
@@ -363,7 +346,7 @@
 
             // ---- Revealed: the numbers, and the only place LOG exists. -----
             const model = computeCardModel(exercise, { previous, workoutHistory, currentWeek, data });
-            const { loadType, simplePR, stagnation, prStreak, targetWeight, repsDefault } = model;
+            const { loadType, simplePR, prStreak, targetWeight, repsDefault } = model;
             const today = new Date();
             today.setHours(0, 0, 0, 0);
             const loggedWorkout = isLogged ? workoutHistory.find(w => {
@@ -423,7 +406,6 @@
                                     × {shownReps(model, data, isLogged)}
                                 </div>
                                 {simplePR ? <div className="hero-tag up">+{simplePR.increment} lbs</div> : null}
-                                {stagnation ? <div className="hero-tag flat">Plateau detected</div> : null}
                             </div>
                         ) : null}
 

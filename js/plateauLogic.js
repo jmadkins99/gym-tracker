@@ -82,46 +82,6 @@
             return null;
         }
 
-        // Simple stagnation detection: same weight + same reps for 6 consecutive
-        // sessions. Surfaces as the gold "Plateau Detected" banner.
-        //
-        // Nothing keys off a 3-rep session on its own any more: the old
-        // rest-pause / Trial of Strength escalation that did is gone, so a run
-        // of 3-rep sessions now reaches this check like any other weight/rep
-        // pair rather than being intercepted before it.
-        function getStagnationWarning(exerciseId, workoutHistory) {
-            if (!workoutHistory || workoutHistory.length === 0) return null;
-
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-
-            const recentWorkouts = workoutHistory
-                .filter(w => {
-                    const workoutDate = new Date(w.date);
-                    workoutDate.setHours(0, 0, 0, 0);
-                    if (workoutDate > today) return false;
-                    if (workoutDate.getTime() === today.getTime() && !w.submitted) return false;
-                    const exercise = w.exercises.find(e => e.id === exerciseId);
-                    return isValidExercise(exercise);
-                })
-                .sort((a, b) => new Date(b.date) - new Date(a.date))
-                .slice(0, 6);
-
-            if (recentWorkouts.length < 6) return null;
-
-            const exercises = recentWorkouts.map(w => w.exercises.find(e => e.id === exerciseId));
-            const firstWeight = exercises[0].weight;
-            const firstReps = exercises[0].reps;
-
-            const allSame = exercises.every(e => e.weight === firstWeight && e.reps === firstReps);
-
-            if (allSame) {
-                return { weight: firstWeight, reps: firstReps };
-            }
-
-            return null;
-        }
-
         // Did `newer` move this lift forward on `older`? The single definition of
         // "an improvement" in this app, and deliberately the only one: it backs
         // both the PR streak badge and the "PRs Smashed" count in the Day
@@ -251,7 +211,7 @@
             return !!previous && isImprovement(exercise, previous);
         }
 
-        // The mirror image of getStagnationWarning: how many consecutive times
+        // How many consecutive times
         // this lift has moved *forward*. Same history walk, no slice — a streak
         // has no ceiling. Surfaces as the gold-outline PR pill in the exercise header.
         //

@@ -1222,7 +1222,6 @@
         /* Fixed hues: these encode meaning, so they must not rotate with
            the daily accent. */
         .hero-tag.up   { color: #4CAF50; background: rgba(76, 175, 80, 0.12); }
-        .hero-tag.flat { color: #ff9500; background: rgba(255, 149, 0, 0.12); }
 
         .card-last {
             text-align: center;
