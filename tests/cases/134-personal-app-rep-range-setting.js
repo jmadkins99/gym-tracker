@@ -178,7 +178,7 @@ async function reload(page) {
         flies = await readDeckCard(page, 'Chest Flies');
         eq(await cardRepOptions(page), nums(5, 8), '6-8 gives a 5..8 dropdown: one under Min, up to Max');
         eq(flies.weightValue, '200', '6 reps is no longer the top, so no bump');
-        eq(flies.repsValue, '6', 'and last session\'s 6 carries over');
+        eq(flies.repsValue, '7', 'and the Rep target is the last 6 plus one');
         await selectDayType(page, 'posterior-2');
         await readDeckCard(page, 'Calf Raises');
         eq(await cardRepOptions(page), nums(3, 6), 'the untouched control keeps 3..6');

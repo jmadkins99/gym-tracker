@@ -50,20 +50,17 @@
             const repOptions = getStandardRepOptions(exercise.id);
             const repStart = getStandardRepStart(exercise.id);
 
-            // After a weight bump reset to the exercise's start reps, otherwise
-            // carry last session reps clamped into that exercise's range.
-            // A typed-reps exercise has no range to clamp into or reset to: the
-            // box just carries last session's reps, or starts empty.
+            // The reps control starts on the Rep target (getRepTarget, plateauLogic).
             const typedReps = usesTypedReps(exercise.id);
-            const repsDefault = typedReps ? (previous?.reps || '')
-                : simplePR ? repStart
+            const repTarget = getRepTarget(exercise, previous, simplePR);
+            const repsDefault = typedReps || simplePR ? repTarget.reps
                 : (prWeightRecovery?.reps
                     || failedPlateauBusterRetry?.targetReps
                     || (prAutoRegulation ? repStart
                         : plateauBusterDecrement ? String(repRange.max)
-                        : (clampStandardReps(exercise.id, previous?.reps) || repStart)));
+                        : repTarget.reps));
 
-            return { loadType, simplePR, prStreak, targetWeight, repsDefault, repOptions, typedReps };
+            return { loadType, simplePR, prStreak, targetWeight, repsDefault, repOptions, typedReps, repTarget };
         }
 
         // The warmup table. Same arithmetic as before — calculatePinStackBreakdown
@@ -401,9 +398,10 @@
                                     {targetWeight || '—'}<span className="hero-unit">lbs</span>
                                 </div>
                                 <div className="hero-reps">
-                                    × {shownReps(model, data, isLogged)}
+                                    × {shownReps(model, data, isLogged) || '—'} reps
                                 </div>
-                                {simplePR ? <div className="hero-tag up">+{simplePR.increment} lbs</div> : null}
+                                {simplePR ? <div className="hero-tag up">+{simplePR.increment} lbs</div>
+                                    : model.repTarget.plusOne ? <div className="hero-tag up">+1 rep</div> : null}
                             </div>
                         ) : null}
 

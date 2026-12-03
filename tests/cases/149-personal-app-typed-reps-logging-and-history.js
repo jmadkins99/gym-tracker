@@ -162,10 +162,10 @@ async function changeIncrement(page, step) {
 
         // --- Untouched repeat -----------------------------------------------
         await setup(page, VERSION, [flies(7, '200', '8')]);
-        eq([await value(page, WEIGHT), await value(page, REPS)], ['200', '8'], 'the card shows last session');
+        eq([await value(page, WEIGHT), await value(page, REPS)], ['200', '9'], 'the card shows the Rep target, last reps plus one');
         await pressLog(page, { expectLogged: true });
         set = await todaysSet(page);
-        eq([set.weight, set.reps, set.noRange], ['200', '8', true], 'one-tap LOG saves the pre-filled reps');
+        eq([set.weight, set.reps, set.noRange], ['200', '9', true], 'one-tap LOG saves the pre-filled Rep target');
 
         // --- Invalid and blank ----------------------------------------------
         await setup(page, VERSION, [flies(7, '200', '8')]);
@@ -292,7 +292,7 @@ async function changeIncrement(page, step) {
         ok(dropdown.options.includes(dropdown.value) && dropdown.value !== '15',
             'the dropdown shows an offered value, not the typed 15: ' + JSON.stringify(dropdown));
         eq(await page.evaluate((sel) => document.querySelector(sel + ' .hero-reps').textContent.trim(), ACTIVE),
-            '× ' + dropdown.value, 'the big rep count shows the same value as the dropdown, not the stale 15');
+            '× ' + dropdown.value + ' reps', 'the big rep count shows the same value as the dropdown, not the stale 15');
         await pressLog(page, { expectLogged: true });
         set = await todaysSet(page);
         eq([set.reps, set.noRange, set.repMin !== undefined], [dropdown.value, undefined, true],
