@@ -9,7 +9,7 @@
             --accent-hi: #4a3a6a;    /* active-pill border */
             --accent-soft: #5a4a7a;  /* unused here; public app's gradient hover */
             --accent-muted: #6a5a8a; /* section titles, week line, gear, history names */
-            --accent-pale: #8a7aaa;  /* unused here; public app's italic hint text */
+            --accent-pale: #8a7aaa;  /* suggestion chips and highlighted boxes; public app's italic hint text */
             --accent-deep: #2a1a3a;  /* Submit Day */
             --accent-rgb: 58, 42, 90;
         }
@@ -1220,9 +1220,11 @@
             letter-spacing: 0.04em;
         }
 
-        /* Fixed hues: these encode meaning, so they must not rotate with
-           the daily accent. */
-        .hero-tag.up   { color: #4CAF50; background: rgba(76, 175, 80, 0.12); }
+        /* The hints follow the day's accent: the chip's words and the
+           data-suggested marker already say "suggestion", so the colour need
+           not encode anything and rotates with the palette. */
+        .hero-tag.up   { color: var(--accent-pale); background: color-mix(in srgb, var(--accent-pale) 16%, transparent); }
+        .input-field[data-suggested="true"] { border-color: var(--accent-pale); }
 
         .card-last {
             text-align: center;
