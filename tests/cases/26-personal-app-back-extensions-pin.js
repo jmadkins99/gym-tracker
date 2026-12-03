@@ -22,12 +22,8 @@
 // for overflow rendering that 08's header asks for. Two-sided coverage did not
 // go with it: Leg Press is two-sided again and case 46 renders it in full.
 //
-// At a working weight of 270 against a 260 cap:
-//   - Warmup 1 = 70% of 270 = 189 → nearest-10 = 190 → fits on the pin
-//   - Warmup 2 = 90% of 270 = 243 → nearest-10 = 240 → fits on the pin
-//   - Top set  = 270 → overflow → pin 260 + a 10 = 270
-// Only the top set overflows, which is the case worth having: it proves the
-// two branches coexist on ONE card rather than a card rendering all-or-nothing.
+// At a working weight of 270 against a 260 cap the top set overflows: pin 260
+// + a 10 = 270. Pin cards show no warmup rows, so that is the only row.
 //
 // It also exercises a real restored backup: josh-backup-2026-06-30.json is an
 // actual auto-backup whose in-progress top workout had three blank movements
@@ -89,8 +85,7 @@ const FIXTURE = path.resolve(__dirname, '..', 'fixtures', 'josh-backup-2026-06-3
         contains(text, '270 lbs', 'top set total shown as 270 lbs (unrounded)');
         contains(text, 'pin 260', 'top set overflows: the pin is pegged at the 260 cap');
         contains(text, '10', 'the 10 lb excess is rendered as a loose plate');
-        contains(text, '190 lbs', 'warmup #1 = 189 -> nearest-10 = 190, under the cap');
-        contains(text, '240 lbs', 'warmup #2 = 243 -> nearest-10 = 240, under the cap');
+        ok(!/warmup/i.test(text), 'a pin card shows no Warmup rows');
 
         // A stack has no per-side split, so the plate-loaded shape must be
         // absent entirely. Its presence would mean the two-sided branch is
@@ -99,15 +94,8 @@ const FIXTURE = path.resolve(__dirname, '..', 'fixtures', 'josh-backup-2026-06-3
         ok(text.indexOf('/side') === -1,
             'no per-side figures — Back Extensions is a stack, not a two-sided sled');
 
-        // The warmups sit below the cap while the top set sits above it, so one
-        // card is rendering both branches. This is what the case is for, and
-        // reading the two halves separately is what proves it: a card that put
-        // the pin row on a warmup would satisfy every `contains` above.
-        const [warmupHalf, topSetHalf] = text.split('TOP SET');
-        ok(topSetHalf && topSetHalf.indexOf('pin 260') !== -1,
-            'the overflow row belongs to the top set');
-        ok(warmupHalf.indexOf('pin ') === -1,
-            'neither warmup overflows — both round to a position under the cap');
+        // Only the top set row is left, and it carries the overflow.
+        contains(text, 'TOP SET', 'the top-set row is still there');
 
         eq(errors, [], 'no console errors during load');
         console.log('PASS: Back Extensions renders pin-stack overflow; josh backup restores cleanly.');

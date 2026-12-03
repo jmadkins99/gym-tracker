@@ -35,7 +35,7 @@ const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap } = require('../lib/browser');
-const { setWeightAndOpen } = require('../lib/deck');
+const { setWeightAndOpen, breakdownRendered } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
 
@@ -237,9 +237,10 @@ async function readSaved(page) {
 
         await selectDayType(page, 'posterior-2');
         const backCard = await setWeightAndOpen(page, 'Stiff Legged Deadlift', 270);
+        ok(await breakdownRendered(page),
+            'Stiff Legged Deadlift still renders its breakdown panel (an absent panel would pass the absences below)');
         ok(backCard.indexOf('pin 260') === -1, 'Stiff Legged Deadlift no longer pegs at 260');
         ok(backCard.indexOf('TOP SET') === -1, 'and has no Top set row at all — a stack with no ceiling');
-        contains(backCard, '190 lbs', 'its warmups are untouched');
 
         // === 8. Plate-loaded hides everything; pin restores it =============
         await openManageExercises(page);
@@ -255,6 +256,7 @@ async function readSaved(page) {
         await closeSettings(page);
         await selectDayType(page, 'anterior-2');
         const plateCard = await setWeightAndOpen(page, 'Chest Flies', 165);
+        ok(/warmup/i.test(plateCard), 'the plate-loaded card renders its warmup rows');
         ok(plateCard.indexOf('pin 150') === -1, 'the card renders no pin row on a plate machine');
         contains(plateCard, '/side', 'it renders the two-sided shape instead');
 

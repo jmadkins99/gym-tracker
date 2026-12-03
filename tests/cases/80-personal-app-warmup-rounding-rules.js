@@ -1,6 +1,7 @@
 // What this test covers
 // ----------------------
-// The two warmup rounding rules, exhaustively. No browser — this reads
+// The plate-loaded warmup rounding rule, and the fact that pin cards have no
+// warmups at all, exhaustively. No browser — this reads
 // plateauLogic.js and drives the functions directly, so it runs in under a
 // second and can afford to check several hundred weights instead of a handful.
 //
@@ -13,7 +14,7 @@
 // 66.7% and the "90%" was 91.7% — and below about 60 lb the ramp collapsed
 // entirely: at 60 lb two-sided the 90% warmup WAS the top set.
 //
-// Both load types now follow one idea: a warmup rounds to something you can set
+// Plate-loaded warmups follow one idea: a warmup rounds to something you can set
 // without thinking, and only the top set is exact.
 //
 //   PLATE-LOADED. Any number of 45s plus at most ONE each of 25, 10 and 5.
@@ -24,11 +25,10 @@
 //   TOLERANCE rather than ===, because the target is a percentage of a decimal
 //   weight and a real tie arrives as 109.99999999999999.
 //
-//   PIN-STACK. The stack moves in 5 lb steps, so every multiple of 10 is a real
-//   pin position needing no plate at all. Rounding to the exact percentage
-//   instead produced warmups like 141.25 lb: a micro-plate balanced on the pin.
+//   PIN-STACK. No warmups: pin cards show no warmup rows, and the pin
+//   breakdown returns only the top set.
 //
-// Micro-plates stay off warmups entirely under both rules. They exist to hit an
+// Micro-plates stay off plate-loaded warmups entirely. They exist to hit an
 // exact working weight, which is the top set's job.
 //
 // The invariant worth more than any single number: A RAMP MUST ASCEND. Rounding
@@ -60,8 +60,9 @@ const src = fs.readFileSync(PLATEAU_SRC, 'utf8');
 // The pin breakdown reads no config of its own since the Gympin became a
 // Settings answer (Sep 2026): the ceiling arrives as its second argument,
 // resolved by the caller, and null means an uncapped stack. Every probe here
-// is uncapped — the rounding rules are what is under test, not the overflow,
-// which 08, 26 and 105 render through the real resolver.
+// is uncapped — only the top set's exactness and the absence of warmup keys
+// are under test here, not the overflow, which 08, 26 and 105 render through
+// the real resolver.
 const NO_CEILING = null;
 
 const calculatePlateBreakdown = extract(src, 'calculatePlateBreakdown');
@@ -110,23 +111,11 @@ const SMALLS = [25, 10, 5];
     eq(perSideFor(85), 85, '85/side IS loadable (45+25+10+5) and is left alone');
     eq(perSideFor(90), 90, 'and so is 90 (45+45)');
 
-    // === 3. PIN-STACK: every warmup is a round pin position ============
-    for (let total = 10; total <= 500; total += 1.25) {
-        const b = calculatePinStackBreakdown(total, NO_CEILING);
-        for (const key of ['warmup1', 'warmup2']) {
-            const set = b[key];
-            if (set.totalWeight <= 0) continue;
-            eq(set.totalWeight % 10, 0,
-                `${total} ${key} = ${set.totalWeight}, which is not a multiple of 10 — the ` +
-                'stack moves in 5 lb steps, so a warmup should never need a micro-plate');
-        }
-    }
-
-    // The case that motivated it.
-    eq(calculatePinStackBreakdown(201.25, NO_CEILING).warmup1.totalWeight, 140,
-        '201.25 warms up at 140, not the old 141.25 with a micro-plate on the pin');
-    eq(calculatePinStackBreakdown(201.25, NO_CEILING).warmup2.totalWeight, 180,
-        'and at 180, not 181.25');
+    // === 3. PIN-STACK: no warmups at all ===============================
+    // Pin cards show no warmup rows, so the pin breakdown returns only the
+    // top set.
+    eq(Object.keys(calculatePinStackBreakdown(201.25, NO_CEILING)), ['topSet'],
+        'the pin breakdown computes the top set and nothing else');
 
     // === 4. The top set is NEVER rounded away ==========================
     eq(calculatePlateBreakdown(287.5, 'plate-two-sided').topSet.totalWeight, 287.5,
@@ -139,7 +128,6 @@ const SMALLS = [25, 10, 5];
         const cases = [
             ['plate-two-sided', calculatePlateBreakdown(total, 'plate-two-sided')],
             ['plate-one-sided', calculatePlateBreakdown(total, 'plate-one-sided')],
-            ['pin', calculatePinStackBreakdown(total, NO_CEILING)],
         ];
         for (const [label, b] of cases) {
             const w1 = b.warmup1.totalWeight;
@@ -165,12 +153,8 @@ const SMALLS = [25, 10, 5];
         [240, 'plate-two-sided'],
         [400, 'plate-two-sided'],
         [165, 'plate-one-sided'],
-        [200, 'pin'],
-        [287.5, 'pin'],
     ]) {
-        const b = loadType === 'pin'
-            ? calculatePinStackBreakdown(total, NO_CEILING)
-            : calculatePlateBreakdown(total, loadType);
+        const b = calculatePlateBreakdown(total, loadType);
         const p1 = (b.warmup1.totalWeight / total) * 100;
         const p2 = (b.warmup2.totalWeight / total) * 100;
         eq(p1 > 63 && p1 < 77, true,

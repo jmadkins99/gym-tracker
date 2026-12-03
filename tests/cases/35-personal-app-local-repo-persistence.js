@@ -80,7 +80,8 @@ const NS = 'gym-local:';
         ok(!today.submitted, 'today entry still unsubmitted after reload');
         const fp = today.exercises.find(e => e.id === 'lats-frontal-shoulder-adduction');
         eq(fp.weight, '160', 'logged weight persisted through reload');
-        eq(fp.reps, '4', 'logged reps persisted through reload');
+        // The card pre-fills the Rep target, last session's 4 plus one.
+        eq(fp.reps, '5', 'logged reps persisted through reload');
 
         eq(errors, [], 'no console errors during log/reload');
         console.log('PASS: mid-workout logged state persists to storage and restores after reload.');

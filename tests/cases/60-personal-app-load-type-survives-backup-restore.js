@@ -32,7 +32,7 @@ const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType, tap, waitFor } = require('../lib/browser');
-const { setWeightAndOpen } = require('../lib/deck');
+const { setWeightAndOpen, breakdownRendered } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
 
@@ -173,10 +173,11 @@ async function readSavedLoadTypes(page) {
         // loadType at all, and the breakdown must still render its seeded shape
         // rather than a blank panel.
         text = await readBreakdownText(page, 'Chest Flies', '200');
-        contains(text, '140 lbs',
-            'a pre-v15 import falls back to the seeded pin shape, not an empty panel');
-        ok(text.indexOf('/side') === -1,
-            'and it is genuinely the pin branch, not a stale two-sided render');
+        ok(await breakdownRendered(page),
+            'a pre-v15 import still renders the breakdown panel, not a blank card');
+        eq(text, '',
+            'a pre-v15 import falls back to the seeded pin shape (no warmup rows), ' +
+            'not a stale two-sided render with per-side plates');
 
         // Until v25 a seeded two-sided machine (Leg Press) and a seeded cap
         // (Calf Raises) were checked here too. Every seed is 'pin' with no cap

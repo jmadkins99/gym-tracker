@@ -5,7 +5,7 @@
         const SIMPLE_PR_TRACKING = true;
         const ADVANCED_PR_TRACKING = false;
 
-        // Streaks: the positive counterpart to the "Plateau Detected" hint. Counts
+        // Streaks: Counts
         // consecutive improvements — sessions that moved a lift forward, not
         // counting the baseline you improved from — and shows a gold-outline PR pill
         // in the exercise header. Independent of the tracking mode above, since

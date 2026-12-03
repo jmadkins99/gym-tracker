@@ -82,44 +82,33 @@
             return null;
         }
 
-        // Simple stagnation detection: same weight + same reps for 6 consecutive
-        // sessions. Surfaces as the gold "Plateau Detected" banner.
-        //
-        // Nothing keys off a 3-rep session on its own any more: the old
-        // rest-pause / Trial of Strength escalation that did is gone, so a run
-        // of 3-rep sessions now reaches this check like any other weight/rep
-        // pair rather than being intercepted before it.
-        function getStagnationWarning(exerciseId, workoutHistory) {
-            if (!workoutHistory || workoutHistory.length === 0) return null;
-
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-
-            const recentWorkouts = workoutHistory
-                .filter(w => {
-                    const workoutDate = new Date(w.date);
-                    workoutDate.setHours(0, 0, 0, 0);
-                    if (workoutDate > today) return false;
-                    if (workoutDate.getTime() === today.getTime() && !w.submitted) return false;
-                    const exercise = w.exercises.find(e => e.id === exerciseId);
-                    return isValidExercise(exercise);
-                })
-                .sort((a, b) => new Date(b.date) - new Date(a.date))
-                .slice(0, 6);
-
-            if (recentWorkouts.length < 6) return null;
-
-            const exercises = recentWorkouts.map(w => w.exercises.find(e => e.id === exerciseId));
-            const firstWeight = exercises[0].weight;
-            const firstReps = exercises[0].reps;
-
-            const allSame = exercises.every(e => e.weight === firstWeight && e.reps === firstReps);
-
-            if (allSame) {
-                return { weight: firstWeight, reps: firstReps };
+        // The Rep target (GLOSSARY.md): the reps Josh is chasing this session.
+        // The one place the rule lives; the card's reps control starts on it.
+        // `previous` is last session's entry (the one the "Last:" line shows),
+        // `simplePR` is getSimplePR's answer for the same session.
+        //   - no rep range (PR increment 0): last reps + 1, '' with no history;
+        //   - weight going up (simplePR): the range's start (its min);
+        //   - ranged, no history: the start;
+        //   - top reached but nothing heavier (Dutch stack at its top): the max;
+        //   - otherwise last reps + 1, clamped into the range's start..max (the
+        //     dropdown's failed-set option is never a target).
+        // `plusOne` is true only when the target is exactly last reps + 1 at last
+        // session's weight, which is what the "+1 rep" chip says.
+        function getRepTarget(exerciseConfig, previous, simplePR) {
+            const id = exerciseConfig.id;
+            const last = parseInt(previous?.reps, 10);
+            const hasLast = !isNaN(last);
+            if (usesTypedReps(id)) {
+                return hasLast ? { reps: String(last + 1), plusOne: true } : { reps: '', plusOne: false };
             }
-
-            return null;
+            const start = getStandardRepStart(id);
+            if (simplePR || !hasLast) return { reps: start, plusOne: false };
+            const range = getStandardRepRange(id);
+            if (last >= range.max) return { reps: String(range.max), plusOne: false };
+            // The dropdown's bottom option is the failed set, never a target, so
+            // the floor is the range's start, not the dropdown's first option.
+            const reps = Math.min(range.max, Math.max(parseInt(start, 10), last + 1));
+            return { reps: String(reps), plusOne: reps === last + 1 };
         }
 
         // Did `newer` move this lift forward on `older`? The single definition of
@@ -251,7 +240,7 @@
             return !!previous && isImprovement(exercise, previous);
         }
 
-        // The mirror image of getStagnationWarning: how many consecutive times
+        // How many consecutive times
         // this lift has moved *forward*. Same history walk, no slice — a streak
         // has no ceiling. Surfaces as the gold-outline PR pill in the exercise header.
         //
@@ -868,7 +857,8 @@
             };
         }
 
-        // Calculate the warmup + top-set breakdown for a pin-stack exercise.
+        // Calculate the top-set breakdown for a pin-stack exercise. Pin-loaded cards
+        // show no warmup rows, so there is no warmup computation here.
         //
         // `maxPin` is the stack's top weight, or null for a stack with no
         // ceiling. Callers get it from resolveGympin(exercise).max, which is
@@ -876,7 +866,7 @@
         // PIN_STACK_CAPS — this function never reads config itself, so a
         // Gympin switched off in Settings is simply a null here.
         //
-        // Returns: { warmup1, warmup2, topSet } where each set is one of:
+        // Returns: { topSet }, where the set is one of:
         //   { overflow: false, pinWeight, totalWeight }
         //     - The set fits on the pin stack. Display just the pin weight.
         //   { overflow: true, pinWeight, plates, totalWeight }
@@ -922,21 +912,9 @@
                 return plates;
             };
 
-            // Warmups sit on a ROUND pin position: nearest 10 lb.
-            //
-            // The stack moves in 5 lb steps, so every multiple of 10 is a real
-            // position and no micro-plate is ever needed. Rounding to the exact
-            // percentage instead is what produced warmups like 141.25 lb — a
-            // 1.25 plate balanced on the pin for a set you do not care about.
-            // The top set keeps the precise rounding: that one IS the working
-            // weight, and it has to be reachable exactly.
-            const roundWarmupPin = (weight) => Math.round(weight / 10) * 10;
-
-            // `exact` skips the pin rounding for a value already known to be a
-            // legal position, so a warmup is not rounded twice.
-            const buildSet = (target, exact) => {
+            const buildSet = (target) => {
                 if (maxPin === null || target <= maxPin) {
-                    const w = exact ? target : roundPinToAchievable(target);
+                    const w = roundPinToAchievable(target);
                     return { overflow: false, pinWeight: w, totalWeight: w };
                 }
                 const excess = target - maxPin;
@@ -951,26 +929,7 @@
                 };
             };
 
-            const topSet = buildSet(totalWeight, false);
+            const topSet = buildSet(totalWeight);
 
-            // A ramp has to ascend. Rounding to 10 can push a warmup onto — or
-            // past — the set above it: at a 30 lb working weight the 90% warmup
-            // rounds to exactly 30. Step down to the next position below
-            // instead, and let zero mean there is no honest warmup here, which
-            // the card renders by leaving the row out.
-            const below = (limit) => Math.floor((limit - 0.001) / 10) * 10;
-            let warmup2Weight = roundWarmupPin(totalWeight * 0.9);
-            let warmup1Weight = roundWarmupPin(totalWeight * 0.7);
-            if (warmup2Weight >= topSet.totalWeight) warmup2Weight = below(topSet.totalWeight);
-            if (warmup1Weight >= warmup2Weight) warmup1Weight = below(warmup2Weight);
-            warmup2Weight = Math.max(0, warmup2Weight);
-            warmup1Weight = Math.max(0, warmup1Weight);
-
-            const empty = { overflow: false, pinWeight: 0, totalWeight: 0 };
-
-            return {
-                warmup1: warmup1Weight > 0 ? buildSet(warmup1Weight, true) : empty,
-                warmup2: warmup2Weight > 0 ? buildSet(warmup2Weight, true) : empty,
-                topSet,
-            };
+            return { topSet };
         }

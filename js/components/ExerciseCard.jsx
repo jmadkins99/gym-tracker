@@ -8,10 +8,10 @@
         // "Revealed" is derived from expandedWeightBreakdown rather than held
         // locally, so the one-way-open rule and the anchor reset come for free.
 
-        // Colours that carry meaning. These stay fixed while --accent rotates
-        // daily, because a hue that moves cannot encode anything.
-        const HINT_GREEN = '#4CAF50';
-        const HINT_ORANGE = '#ff9500';
+        // The progression hints (the chips and the highlighted boxes) wear the
+        // day's accent rather than a fixed green: they only ever say "this is
+        // the suggestion", which a word and a marker (data-suggested) already
+        // carry, so the colour is decoration and may rotate with --accent.
 
         // Everything both faces need, derived once. The weight fallback chain
         // here is the single source for the hero number, the breakdown, and the
@@ -36,50 +36,32 @@
             const prAutoRegulation = ADVANCED_PR_TRACKING && !prWeightRecovery && !failedPlateauBusterRetry ? getPRAutoRegulation(exercise, workoutHistory, loadType) : null;
             const plateauBusterDecrement = ADVANCED_PR_TRACKING && showPlateauBuster && !prWeightRecovery ? getPlateauBusterDecrement(exercise, workoutHistory, loadType) : null;
             const simplePR = SIMPLE_PR_TRACKING ? getSimplePR(exercise, workoutHistory, loadType) : null;
-            // The stagnation banner is suppressed for an exercise whose PR
-            // increment is 0: six sessions at the same weight and reps is the
-            // setting doing its job there, not a plateau to warn about. The
-            // guard has to be here rather than in getStagnationWarning, which
-            // is handed an id and cannot resolve a step. Note it is NOT
-            // redundant with `!simplePR`: a 0 increment is exactly what makes
-            // getSimplePR return null, so the banner would otherwise move into
-            // the gap the bump left behind and sit on that card forever.
-            const stalled = SIMPLE_PR_TRACKING && !simplePR && getWeightIncrement(exercise, loadType)
-                ? getStagnationWarning(exercise.id, workoutHistory) : null;
-            // Same reasoning for a Dutch cable stack at its top: getSimplePR
-            // has nothing heavier to offer there, so sitting at it is the
-            // ceiling, not a plateau.
-            const stagnation = stalled && !(resolveCableStack(exercise) && parseFloat(stalled.weight) >= CABLE_STACK_TOP)
-                ? stalled : null;
             const prStreak = PR_STREAK_TRACKING && exercise.type === 'standard'
                 ? getPRStreak(exercise.id, workoutHistory) : null;
 
             // A never-logged exercise has no weight until its first session:
             // the box is blank and the breakdown empty (starting weights went
             // in v25).
-            const targetWeight = data.weight !== undefined ? data.weight
-                : (simplePR?.weight || prWeightRecovery?.weight || failedPlateauBusterRetry?.weight
-                    || prAutoRegulation?.weight || plateauBusterDecrement?.weight
-                    || previous?.weight || '');
+            const suggestedWeight = simplePR?.weight || prWeightRecovery?.weight || failedPlateauBusterRetry?.weight
+                || prAutoRegulation?.weight || plateauBusterDecrement?.weight
+                || previous?.weight || '';
+            const targetWeight = data.weight !== undefined ? data.weight : suggestedWeight;
 
             const repRange = getStandardRepRange(exercise.id);
             const repOptions = getStandardRepOptions(exercise.id);
             const repStart = getStandardRepStart(exercise.id);
 
-            // After a weight bump reset to the exercise's start reps, otherwise
-            // carry last session reps clamped into that exercise's range.
-            // A typed-reps exercise has no range to clamp into or reset to: the
-            // box just carries last session's reps, or starts empty.
+            // The reps control starts on the Rep target (getRepTarget, plateauLogic).
             const typedReps = usesTypedReps(exercise.id);
-            const repsDefault = typedReps ? (previous?.reps || '')
-                : simplePR ? repStart
+            const repTarget = getRepTarget(exercise, previous, simplePR);
+            const repsDefault = typedReps || simplePR ? repTarget.reps
                 : (prWeightRecovery?.reps
                     || failedPlateauBusterRetry?.targetReps
                     || (prAutoRegulation ? repStart
                         : plateauBusterDecrement ? String(repRange.max)
-                        : (clampStandardReps(exercise.id, previous?.reps) || repStart)));
+                        : repTarget.reps));
 
-            return { loadType, simplePR, stagnation, prStreak, targetWeight, repsDefault, repOptions, typedReps };
+            return { loadType, simplePR, prStreak, targetWeight, suggestedWeight, repsDefault, repOptions, typedReps, repTarget };
         }
 
         // The warmup table. Same arithmetic as before — calculatePinStackBreakdown
@@ -117,19 +99,16 @@
 
             if (loadType === 'pin') {
                 const breakdown = calculatePinStackBreakdown(currentWeight, resolveGympin(exercise).max);
-                const pinRow = (label, pct, set) => (!set || set.totalWeight <= 0) ? null : row(
-                    label, pct,
-                    (set.overflow ? set.totalWeight : set.pinWeight) + ' lbs',
-                    set.overflow ? 'pin ' + set.pinWeight + '  ·  ' + plateList(set.plates) : null
-                );
                 return (
                     <div className="breakdown">
-                        {pinRow('Warmup 1', '70%', breakdown.warmup1)}
-                        {pinRow('Warmup 2', '90%', breakdown.warmup2)}
                         {/* The top set only says something once the stack has run
                             out and plates are involved; otherwise it is the number
                             already shown above it. */}
-                        {breakdown.topSet.overflow ? pinRow('Top set', '', breakdown.topSet) : null}
+                        {breakdown.topSet.overflow && breakdown.topSet.totalWeight > 0 ? row(
+                            'Top set', '',
+                            breakdown.topSet.totalWeight + ' lbs',
+                            'pin ' + breakdown.topSet.pinWeight + '  ·  ' + plateList(breakdown.topSet.plates)
+                        ) : null}
                     </div>
                 );
             }
@@ -166,9 +145,9 @@
         // number/decimal pair on the weight input are load-bearing: logExercise
         // scrapes them straight out of the DOM, which is what lets an untouched
         // default still log.
-        function CardInputs({ exercise, data, model, previous, isLogged, handleInputChange, workoutHistory }) {
+        function CardInputs({ exercise, data, model, previous, isLogged, handleInputChange, workoutHistory, hints }) {
             const change = (field, value) => handleInputChange(exercise.id, field, value);
-            const { simplePR, stagnation, repsDefault, repOptions, targetWeight, typedReps } = model;
+            const { simplePR, repsDefault, repOptions, targetWeight, typedReps } = model;
 
             if (exercise.type === 'assault-bike') {
                 const last = getAssaultBikeLast(workoutHistory);
@@ -260,7 +239,8 @@
                             onChange={(e) => change('weight', e.target.value)}
                             placeholder={previous?.weight || ''}
                             disabled={isLogged}
-                            style={simplePR ? { borderColor: HINT_GREEN } : {}}
+                            data-field="weight"
+                            data-suggested={hints.weightUp ? 'true' : undefined}
                         />
                     </div>
                     <div className="input-group">
@@ -277,6 +257,7 @@
                                 onChange={(e) => change('reps', e.target.value)}
                                 placeholder="Reps"
                                 disabled={isLogged}
+                                data-suggested={hints.repUp ? 'true' : undefined}
                             />
                         ) : (
                             <select
@@ -285,7 +266,7 @@
                                 value={shownReps(model, data, isLogged)}
                                 onChange={(e) => change('reps', e.target.value)}
                                 disabled={isLogged}
-                                style={stagnation ? { borderColor: HINT_ORANGE } : {}}
+                                data-suggested={hints.repUp ? 'true' : undefined}
                             >
                                 {repOptions.map(r => <option key={r} value={r}>{r}</option>)}
                             </select>
@@ -363,7 +344,7 @@
 
             // ---- Revealed: the numbers, and the only place LOG exists. -----
             const model = computeCardModel(exercise, { previous, workoutHistory, currentWeek, data });
-            const { loadType, simplePR, stagnation, prStreak, targetWeight, repsDefault } = model;
+            const { loadType, simplePR, prStreak, targetWeight, repsDefault } = model;
             const today = new Date();
             today.setHours(0, 0, 0, 0);
             const loggedWorkout = isLogged ? workoutHistory.find(w => {
@@ -374,6 +355,17 @@
             }) : null;
             const loggedExercise = loggedWorkout?.exercises.find(e => e.id === exercise.id);
             const loggedPR = isLogged && isExercisePRInWorkout(loggedExercise, loggedWorkout, workoutHistory);
+
+            // The hints describe the suggested weight, so they show only while
+            // the weight box holds it: the draft while open, the saved weight
+            // once logged.
+            const shownWeight = isLogged ? loggedExercise?.weight : targetWeight;
+            const hintsApply = exercise.type === 'standard'
+                && parseFloat(shownWeight) === parseFloat(model.suggestedWeight);
+            const hints = {
+                weightUp: hintsApply && !!simplePR,
+                repUp: hintsApply && !simplePR && model.repTarget.plusOne,
+            };
 
             // How long the run is *including* the set just logged. The header's
             // own prStreak cannot answer this: getPRStreak deliberately holds
@@ -420,10 +412,10 @@
                                     {targetWeight || '—'}<span className="hero-unit">lbs</span>
                                 </div>
                                 <div className="hero-reps">
-                                    × {shownReps(model, data, isLogged)}
+                                    × {shownReps(model, data, isLogged) || '—'} reps
                                 </div>
-                                {simplePR ? <div className="hero-tag up">+{simplePR.increment} lbs</div> : null}
-                                {stagnation ? <div className="hero-tag flat">Plateau detected</div> : null}
+                                {hints.weightUp ? <div className="hero-tag up">+{simplePR.increment} lbs</div>
+                                    : hints.repUp ? <div className="hero-tag up">+1 rep</div> : null}
                             </div>
                         ) : null}
 
@@ -441,6 +433,7 @@
                             isLogged={isLogged}
                             handleInputChange={handleInputChange}
                             workoutHistory={workoutHistory}
+                            hints={hints}
                         />
                       </div>
                     </div>

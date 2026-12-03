@@ -31,7 +31,7 @@
 const path = require('path');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType, tap, waitFor } = require('../lib/browser');
-const { setWeightAndOpen } = require('../lib/deck');
+const { setWeightAndOpen, breakdownRendered } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
 
@@ -74,9 +74,12 @@ async function setLoadType(page, exerciseId, loadType) {
 // The breakdown is part of the revealed face now, so there is no button to
 // click — and the reveal is what starts the exercise's clock, which is exactly
 // why it stayed one-way.
-async function readBreakdown(page, name, weight) {
+async function readBreakdown(page, name, weight, { expectRows = true } = {}) {
     const text = await setWeightAndOpen(page, name, weight);
-    ok(text.length > 0, `set ${name} to ${weight} and opened its breakdown`);
+    // A pin card shows no warmup rows, so its breakdown has no rows, but the
+    // panel itself must still be there: a missing panel is not an empty one.
+    ok(await breakdownRendered(page), `${name}'s breakdown panel is rendered`);
+    if (expectRows) ok(text.length > 0, `set ${name} to ${weight} and opened its breakdown`);
     return text;
 }
 
@@ -98,13 +101,8 @@ async function readBreakdown(page, name, weight) {
         await selectDayType(page, 'anterior-2');
 
         // --- 1. The seeded value: a plain pin stack -------------------------
-        let text = await readBreakdown(page, EXERCISE_NAME, '200');
-        contains(text, '140 lbs',
-            'seeded as a pin stack: warmup #1 is 70% of 200, already on the stack');
-        contains(text, '180 lbs',
-            'seeded as a pin stack: warmup #2 is 90% of 200');
-        ok(text.indexOf('/side') === -1, 'a pin stack has no per-side split');
-        ok(text.indexOf('pin ') === -1, '200 is under no cap, so this is the plain pin branch');
+        let text = await readBreakdown(page, EXERCISE_NAME, '200', { expectRows: false });
+        eq(text, '', 'seeded as a pin stack: no warmup rows, and 200 is under no cap so no top set');
 
         // --- 2. Plate-loaded on both sides ----------------------------------
         await setLoadType(page, EXERCISE_ID, 'plate-two-sided');
@@ -134,11 +132,8 @@ async function readBreakdown(page, name, weight) {
         // --- 4. Back to a pin stack -----------------------------------------
         await setLoadType(page, EXERCISE_ID, 'pin');
         await selectDayType(page, 'anterior-2');
-        text = await readBreakdown(page, EXERCISE_NAME, '200');
-        contains(text, '140 lbs',
-            'switching back restores the pin shape — the branch is not latched');
-        ok(text.indexOf('/side') === -1, 'no per-side figure survives the switch back');
-        ok(text.indexOf(', ') === -1, 'and no plate list either — it is a pin stack again');
+        text = await readBreakdown(page, EXERCISE_NAME, '200', { expectRows: false });
+        eq(text, '', 'switching back restores the pin shape (no rows) — the branch is not latched');
 
         eq(errors, [], 'no console errors while changing the load type');
         console.log('PASS: load type changes the rendered Weight Breakdown');
