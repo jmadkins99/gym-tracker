@@ -99,17 +99,16 @@
 
             if (loadType === 'pin') {
                 const breakdown = calculatePinStackBreakdown(currentWeight, resolveGympin(exercise).max);
-                const pinRow = (label, pct, set) => (!set || set.totalWeight <= 0) ? null : row(
-                    label, pct,
-                    (set.overflow ? set.totalWeight : set.pinWeight) + ' lbs',
-                    set.overflow ? 'pin ' + set.pinWeight + '  ·  ' + plateList(set.plates) : null
-                );
                 return (
                     <div className="breakdown">
                         {/* The top set only says something once the stack has run
                             out and plates are involved; otherwise it is the number
                             already shown above it. */}
-                        {breakdown.topSet.overflow ? pinRow('Top set', '', breakdown.topSet) : null}
+                        {breakdown.topSet.overflow && breakdown.topSet.totalWeight > 0 ? row(
+                            'Top set', '',
+                            breakdown.topSet.totalWeight + ' lbs',
+                            'pin ' + breakdown.topSet.pinWeight + '  ·  ' + plateList(breakdown.topSet.plates)
+                        ) : null}
                     </div>
                 );
             }

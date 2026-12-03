@@ -17,7 +17,8 @@
 //   - a Dutch cable stack at its top with the max reached opens at the max with
 //     no chip;
 //   - a range changed in Settings since last session gives a target inside
-//     the new range, with no chip;
+//     the new range's start..max (never the dropdown's failed-set option),
+//     with no chip;
 //   - the large reps line follows the reps control when it is changed.
 //
 // To verify this test is real: in plateauLogic.js make getRepTarget return
@@ -27,7 +28,7 @@ const path = require('path');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, selectDayType, waitFor, setNow } = require('../lib/browser');
 const { ACTIVE, readDeckCard, logCard } = require('../lib/deck');
-const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
+const { seedPersonalApp, seedExerciseConfig, workoutEntry, ex } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 const { daysAgo } = require('../lib/clock');
 
@@ -42,8 +43,6 @@ const TRICEP = 'triceps-elbow-extension';                    // Tricep Extension
 const LATERAL = 'delts-shoulder-abduction-stop-at-90-degrees'; // Lateral Raises
 const OVERHEAD = 'triceps-elbow-extension-with-shoulder-flexion'; // Overhead Tricep Extensions
 const LU = 'delts-shoulder-abduction-above-90-degrees';      // Lu Raises
-
-const ex = (id, name, weight, reps) => ({ id, name, weight, reps });
 
 const card = (page) => page.evaluate((sel) => {
     const slot = document.querySelector(sel);
@@ -97,11 +96,7 @@ const setReps = async (page, value) => {
         let c = await readDeckCard(page, 'Chest Flies');
         eq([c.weightValue, c.repsValue], ['45', '5'], '45 x 4 opens at 45 x 5');
         eq(await card(page), { line: '× 5 reps', chips: ['+1 rep'] }, 'the line says 5 and the chip says +1 rep');
-        await setReps(page, '6');
-        eq((await card(page)).line, '× 6 reps', 'the large line follows the reps control');
-        await setReps(page, '5');
-        eq((await card(page)).line, '× 5 reps', 'and follows it back');
-        await logCard(page, { waitForAutoAdvance: false });
+        ok(await logCard(page, { waitForAutoAdvance: false }), 'LOG saved the untouched card');
         const saved = await page.evaluate((ns) => JSON.parse(localStorage.getItem(ns + 'gymWorkoutHistory')), NS);
         eq(saved.find(w => !w.submitted).exercises.find(e => e.id === FLIES).reps, '5',
             'an untouched LOG records the target');
@@ -118,6 +113,11 @@ const setReps = async (page, value) => {
         c = await readDeckCard(page, 'High to Low Flies');
         eq([c.weightValue, c.repsValue], ['45', '4'], 'a failed 3 opens at the min, same weight');
         eq((await card(page)).chips, ['+1 rep'], 'with a +1 rep chip');
+        // The large line follows the control, and back.
+        await setReps(page, '6');
+        eq((await card(page)).line, '× 6 reps', 'the large line follows the reps control');
+        await setReps(page, '4');
+        eq((await card(page)).line, '× 4 reps', 'and follows it back');
 
         // No history.
         c = await readDeckCard(page, 'Chest Press');
@@ -144,6 +144,7 @@ const setReps = async (page, value) => {
         const options = await page.evaluate((sel) => Array.from(
             document.querySelector(sel + ' select[data-field="reps"]').options).map(o => o.value), ACTIVE);
         ok(options.includes(c.repsValue), 'the target ' + c.repsValue + ' is inside the new range ' + options);
+        eq(c.repsValue, '8', 'last 5 under a new 8-10 range opens at 8, not the failed-set option 7');
         eq((await card(page)).chips, [], 'a clamped target gets no chip');
 
         eq(errors, [], 'no console errors');

@@ -60,7 +60,11 @@ function workoutEntry({ date, day, submitted = true, exercises, plateauBusters =
     };
 }
 
+// One logged exercise for workoutEntry's `exercises`.
+const ex = (id, name, weight, reps) => ({ id, name, weight, reps });
+
 module.exports = {
+    ex,
     DEFAULT_NS,
     seedPersonalApp,
     seedExerciseConfig,

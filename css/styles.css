@@ -1225,6 +1225,12 @@
            not encode anything and rotates with the palette. */
         .hero-tag.up   { color: var(--accent-pale); background: color-mix(in srgb, var(--accent-pale) 16%, transparent); }
         .input-field[data-suggested="true"] { border-color: var(--accent-pale); }
+        /* Keep the focus cue on a highlighted box: the rule above would
+           otherwise win over .input-field:focus's border. */
+        .input-field[data-suggested="true"]:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-pale) 45%, transparent);
+        }
 
         .card-last {
             text-align: center;
