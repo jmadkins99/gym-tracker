@@ -58,7 +58,7 @@ _Avoid_: Next day, selected day
 ### History
 
 **History card**:
-One calendar date in History, showing that date's session, or "No workout" on a rest day. History runs one card per date, from the date of the first session ever logged through today. A date has at most one session.
+One calendar date in History, showing that date's sessions, or "No workout" on a rest day. History runs one card per date, from the date of the first session ever logged through today. A date can hold more than one session (a LOG after Submit Day starts a second), and its card shows them all stacked, oldest first.
 _Avoid_: Day card (a Day is a program day, not a date)
 
 **Rest day**:
