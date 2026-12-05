@@ -46,13 +46,16 @@
 const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, selectDayType, setNow } = require('../lib/browser');
 const { readDeckNames, readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
+// A Monday, 20:00 Phoenix (after midnight UTC): the Schedule opens on Anterior
+// whatever day the suite runs.
+const NOW = '2026-11-23T20:00:00-07:00';
 
 // The v21 layout: 12 Anterior then 11 Posterior, order 0..22. v26's four (Oct
 // 2026) never existed in v21; they are added, two a day, only so the seed
@@ -163,6 +166,7 @@ async function readSavedConfig(page) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: HISTORY });
 
@@ -187,13 +191,13 @@ async function readSavedConfig(page) {
         ok(saved, 'the saved config still exists after load');
         eq(saved.version, currentConfigVersion(), 'stamped with the current version');
         ok(saved.version > 21, 'past 21, so the old layout really was stale');
-        eq(saved.exercises.map(e => e.id), EXPECTED_ORDER, 'ids are in the v28 order');
+        eq(saved.exercises.map(e => e.id), EXPECTED_ORDER, 'ids are in the v29 order');
         eq(saved.exercises.filter(e => RETIRED_V28.includes(e.id)), [], 'the three retired ids are dropped');
-        eq(saved.exercises.map(e => e.day),
+        eq(saved.exercises.map(e => Object.keys(e.days)[0]),
             [...EXPECTED_ANTERIOR.map(() => 'anterior-2'), ...EXPECTED_POSTERIOR.map(() => 'posterior-2')],
-            "each id is on its v28 day, not the old 'anterior' / 'posterior'");
+            "each id is on its Anterior or Posterior day, not the old 'anterior' / 'posterior'");
         eq([...new Set(saved.exercises.map(e => e.category))], ['Anterior', 'Posterior'], 'categories follow the days');
-        eq(saved.exercises.map(e => e.order), Array.from({ length: 22 }, (_, i) => i), 'order is dense 0..21');
+        eq(saved.exercises.filter(e => e.days["upper-2"] !== undefined).length, 18, "the Upper day is on the rebuilt roster");
 
         // 2 + 3. User-owned fields survived, which also proves no wipe ran.
         const byId = Object.fromEntries(saved.exercises.map(e => [e.id, e]));

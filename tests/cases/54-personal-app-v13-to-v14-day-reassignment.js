@@ -145,10 +145,10 @@ async function readSavedConfig(page) {
         const cfg = JSON.parse(raw);
         return {
             version: cfg.version,
-            dayById: Object.fromEntries((cfg.exercises || []).map(e => [e.id, e.day])),
+            dayById: Object.fromEntries((cfg.exercises || []).map(e => [e.id, Object.keys(e.days)[0]])),
             nameById: Object.fromEntries((cfg.exercises || []).map(e => [e.id, e.name])),
             ids: (cfg.exercises || []).map(e => e.id),
-            orders: (cfg.exercises || []).map(e => e.order),
+            orders: (cfg.exercises || []).map(e => e.days['upper-2']).filter(p => p !== undefined).sort((a, b) => a - b),
         };
     }, NS);
 }
@@ -209,8 +209,8 @@ async function readSavedConfig(page) {
             'a user rename survives the reassignment, including across a day change');
 
         // 5. order is re-densified in the new layout.
-        eq(saved.orders, Array.from({ length: 22 }, (_, i) => i),
-            'order is a dense 0..21 run in the new layout');
+        eq(saved.orders, Array.from({ length: 18 }, (_, i) => i),
+            'Upper positions are a dense 0..17 run in the new layout');
 
         // 6. It reaches the screen, not just storage.
         ok(await selectDayType(page, 'posterior-2'), 'Posterior is on screen after the migration');

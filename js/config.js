@@ -476,6 +476,18 @@
         // their sessions. Nothing is migrated, so every other "Last:" and PR
         // streak carries over by id. Jessi's program is not touched.
         //
+        // 29 adds the Upper day ('upper-2'), a third day with every Anterior
+        // and Posterior movement except the four leg ones (Leg Extensions,
+        // Squats, Stiff Legged Deadlift, Calf Raises), in an order of its
+        // own. A movement can now be on more than one day, so `day` and the
+        // flat `order` give way to `days`, a map of day id to the movement's
+        // position on that day; the bump carries it. No movement id is new
+        // and none changes, so "Last:", the Rep target and PR streaks cross
+        // days by id, and every user-owned setting (name, enabled, ...) is
+        // one setting for every day the movement is on. Anterior's and
+        // Posterior's membership and order are exactly v28's. Upper is
+        // personal-only: Jessi's program is not touched.
+        //
         // ----------------------------------------------------------------
         // LANDING A REORDER
         // ----------------------------------------------------------------
@@ -493,10 +505,14 @@
         //      maintained copy, and the one that got missed).
         // The two programs have been identical name for name since the Aug 2026
         // split. Ask before letting them diverge, and say so in both commits.
+        // The Upper day ('upper-2', v29) is the one deliberate divergence: it
+        // is personal-only and is NOT mirrored to JESSI_PROGRAM. A reorder of
+        // Anterior or Posterior still lands in both; a reorder of Upper lands
+        // here alone.
         //
-        // `order` is a dense 0..N run across the WHOLE flat list, not per day.
-        // moveExercise reindexes off it and load time is a plain numeric sort,
-        // so when PROGRAM_DAYS has more than one day keep each day contiguous.
+        // A movement's position on a day is its `days[dayId]`, a dense 0..N run
+        // PER DAY (not across the flat list). getDayMovements sorts by it, and
+        // moveExercise rewrites it for the one day it was called for.
         //
         // What a bump does and does not carry: `order`, `day` and `category`
         // are code-owned and ride in on it. `name`, `loadType`, `increment`,
@@ -505,13 +521,12 @@
         // a fresh install only. Getting a rename
         // onto an existing device is a Settings job here; on Jessi's side it
         // needs a one-time JESSI_REV<N>_* pass. A pure reorder needs neither.
-        const EXERCISE_CONFIG_VERSION = 28;
+        const EXERCISE_CONFIG_VERSION = 29;
 
         // The days of the current program, in toggle order. Everything that
         // used to hard-code the split reads this instead: the day toggle in
         // Settings (rendered only when there is more than one day to choose
-        // between), the Manage Exercises grouping, and getDefaultDayType, which
-        // alternates through it in this order. Every id here must be a
+        // between) and the Manage Exercises grouping. Every id here must be a
         // `day` some DEFAULT_EXERCISES entry carries, and each needs a line in
         // getWorkoutDayLabel so its workouts are labelled in History.
         //
@@ -522,11 +537,26 @@
         // earlier era used (hence 'full-body', not the Jun–Aug 2026 'fullbody',
         // and 'anterior-2' / 'posterior-2', not the Aug–Sep 2026 'anterior' /
         // 'posterior'), so History never mistakes an old session for a current
-        // one, and getDefaultDayType never alternates off a session from a
-        // program that is gone.
+        // one, and getLockedDayType never locks on a session from a program that
+        // is gone.
         const PROGRAM_DAYS = [
             { id: 'anterior-2', label: 'Anterior' },
             { id: 'posterior-2', label: 'Posterior' },
+            { id: 'upper-2', label: 'Upper' },
+        ];
+
+        // The Schedule: the day the app opens on for each weekday, indexed by
+        // Date#getDay (0 is Sunday). Code-owned, never stored, so every synced
+        // device agrees; getDefaultDayType reads it with the LOCAL weekday.
+        // Every id must be in PROGRAM_DAYS.
+        const PROGRAM_SCHEDULE = [
+            'upper-2',     // Sunday
+            'anterior-2',  // Monday
+            'posterior-2', // Tuesday
+            'anterior-2',  // Wednesday
+            'posterior-2', // Thursday
+            'upper-2',     // Friday
+            'upper-2',     // Saturday
         ];
 
         // Display names here are the defaults a fresh install sees. An id names
@@ -536,11 +566,12 @@
         // movement takes a new id, never an old one — not even a retired one,
         // which old backups and History still use.
         //
-        // `day` is which PROGRAM_DAYS entry the exercise belongs to.
-        // getCurrentExercises filters on it, so it is what decides which cards a
-        // session shows. Keep each day's entries contiguous and `order` a dense
-        // 0..N run: moveExercise reindexes off it and the load-time sort is a
-        // plain numeric sort over the flat list.
+        // `days` maps each PROGRAM_DAYS id the movement is on to its position
+        // on that day (a dense 0..N run per day). Until v28 a movement had one
+        // `day` and one flat `order`; v29's Upper day put movements on two
+        // days, so membership and position are per day. Only getMovementDays /
+        // getDayMovements in utils.js read it. It decides which cards a session
+        // shows and in what order, and is code-owned: a version bump rebuilds it.
         //
         // Nov 2026 (v28): alternating Anterior and Posterior days, replacing
         // one Full Body day (Sep 2026), which had replaced the Aug 2026
@@ -549,28 +580,28 @@
         // Posterior because the program says so. See the note above
         // EXERCISE_CONFIG_VERSION for what came and went.
         const DEFAULT_EXERCISES = [
-            { id: 'pecs-transverse-shoulder-adduction', name: 'Chest Flies', category: 'Anterior', day: 'anterior-2', type: 'standard', loadType: 'pin', order: 0 },
-            { id: 'pecs-shoulder-flexion', name: 'Low to High Flies', category: 'Anterior', day: 'anterior-2', type: 'standard', loadType: 'pin', order: 1 },
-            { id: 'pecs-shoulder-adduction', name: 'High to Low Flies', category: 'Anterior', day: 'anterior-2', type: 'standard', loadType: 'pin', order: 2 },
-            { id: 'pecs-transverse-shoulder-adduction-with-elbow-extension', name: 'Chest Press', category: 'Anterior', day: 'anterior-2', type: 'standard', loadType: 'pin', order: 3 },
-            { id: 'triceps-elbow-extension', name: 'Tricep Extensions', category: 'Anterior', day: 'anterior-2', type: 'standard', loadType: 'pin', order: 4 },
-            { id: 'delts-shoulder-abduction-stop-at-90-degrees', name: 'Lateral Raises', category: 'Anterior', day: 'anterior-2', type: 'standard', loadType: 'pin', order: 5 },
-            { id: 'triceps-elbow-extension-with-shoulder-flexion', name: 'Overhead Tricep Extensions', category: 'Anterior', day: 'anterior-2', type: 'standard', loadType: 'pin', order: 6 },
-            { id: 'delts-shoulder-abduction-above-90-degrees', name: 'Lu Raises', category: 'Anterior', day: 'anterior-2', type: 'standard', loadType: 'pin', order: 7 },
-            { id: 'triceps-elbow-extension-during-shoulder-flexion', name: 'JM Press', category: 'Anterior', day: 'anterior-2', type: 'standard', loadType: 'pin', order: 8 },
-            { id: 'quads-knee-extension', name: 'Leg Extensions', category: 'Anterior', day: 'anterior-2', type: 'standard', loadType: 'pin', order: 9 },
-            { id: 'quads-knee-extension-during-hip-flexion', name: 'Squats', category: 'Anterior', day: 'anterior-2', type: 'standard', loadType: 'pin', order: 10 },
-            { id: 'biceps-elbow-flexion-with-shoulder-extension', name: 'Recline Curls', category: 'Posterior', day: 'posterior-2', type: 'standard', loadType: 'pin', order: 11 },
-            { id: 'biceps-elbow-flexion-with-shoulder-flexion', name: 'Preacher Curls', category: 'Posterior', day: 'posterior-2', type: 'standard', loadType: 'pin', order: 12 },
-            { id: 'biceps-wrist-supination', name: 'Supinations', category: 'Posterior', day: 'posterior-2', type: 'standard', loadType: 'pin', order: 13 },
-            { id: 'lats-sagittal-shoulder-extension', name: 'Sagittal Pulldowns', category: 'Posterior', day: 'posterior-2', type: 'standard', loadType: 'pin', order: 14 },
-            { id: 'lats-frontal-shoulder-adduction', name: 'Frontal Pulldowns', category: 'Posterior', day: 'posterior-2', type: 'standard', loadType: 'pin', order: 15 },
-            { id: 'abs-spinal-flexion', name: 'Ab Crunches', category: 'Posterior', day: 'posterior-2', type: 'standard', loadType: 'pin', order: 16 },
-            { id: 'traps-scapular-retraction', name: 'Kelso Shrugs', category: 'Posterior', day: 'posterior-2', type: 'standard', loadType: 'pin', order: 17 },
-            { id: 'brachioradialis-elbow-flexion', name: 'Reverse Wrist Curls', category: 'Posterior', day: 'posterior-2', type: 'standard', loadType: 'pin', order: 18 },
-            { id: 'forearm-wrist-flexion', name: 'Wrist Curls', category: 'Posterior', day: 'posterior-2', type: 'standard', loadType: 'pin', order: 19 },
-            { id: 'calves-ankle-extension', name: 'Calf Raises', category: 'Posterior', day: 'posterior-2', type: 'standard', loadType: 'pin', order: 20 },
-            { id: 'erectors-spinal-extension', name: 'Stiff Legged Deadlift', category: 'Posterior', day: 'posterior-2', type: 'standard', loadType: 'pin', order: 21 }
+            { id: 'pecs-transverse-shoulder-adduction', name: 'Chest Flies', category: 'Anterior', days: { 'anterior-2': 0, 'upper-2': 5 }, type: 'standard', loadType: 'pin' },
+            { id: 'pecs-shoulder-flexion', name: 'Low to High Flies', category: 'Anterior', days: { 'anterior-2': 1, 'upper-2': 6 }, type: 'standard', loadType: 'pin' },
+            { id: 'pecs-shoulder-adduction', name: 'High to Low Flies', category: 'Anterior', days: { 'anterior-2': 2, 'upper-2': 7 }, type: 'standard', loadType: 'pin' },
+            { id: 'pecs-transverse-shoulder-adduction-with-elbow-extension', name: 'Chest Press', category: 'Anterior', days: { 'anterior-2': 3, 'upper-2': 8 }, type: 'standard', loadType: 'pin' },
+            { id: 'triceps-elbow-extension', name: 'Tricep Extensions', category: 'Anterior', days: { 'anterior-2': 4, 'upper-2': 2 }, type: 'standard', loadType: 'pin' },
+            { id: 'delts-shoulder-abduction-stop-at-90-degrees', name: 'Lateral Raises', category: 'Anterior', days: { 'anterior-2': 5, 'upper-2': 3 }, type: 'standard', loadType: 'pin' },
+            { id: 'triceps-elbow-extension-with-shoulder-flexion', name: 'Overhead Tricep Extensions', category: 'Anterior', days: { 'anterior-2': 6, 'upper-2': 4 }, type: 'standard', loadType: 'pin' },
+            { id: 'delts-shoulder-abduction-above-90-degrees', name: 'Lu Raises', category: 'Anterior', days: { 'anterior-2': 7, 'upper-2': 16 }, type: 'standard', loadType: 'pin' },
+            { id: 'triceps-elbow-extension-during-shoulder-flexion', name: 'JM Press', category: 'Anterior', days: { 'anterior-2': 8, 'upper-2': 17 }, type: 'standard', loadType: 'pin' },
+            { id: 'quads-knee-extension', name: 'Leg Extensions', category: 'Anterior', days: { 'anterior-2': 9 }, type: 'standard', loadType: 'pin' },
+            { id: 'quads-knee-extension-during-hip-flexion', name: 'Squats', category: 'Anterior', days: { 'anterior-2': 10 }, type: 'standard', loadType: 'pin' },
+            { id: 'biceps-elbow-flexion-with-shoulder-extension', name: 'Recline Curls', category: 'Posterior', days: { 'posterior-2': 0, 'upper-2': 0 }, type: 'standard', loadType: 'pin' },
+            { id: 'biceps-elbow-flexion-with-shoulder-flexion', name: 'Preacher Curls', category: 'Posterior', days: { 'posterior-2': 1, 'upper-2': 1 }, type: 'standard', loadType: 'pin' },
+            { id: 'biceps-wrist-supination', name: 'Supinations', category: 'Posterior', days: { 'posterior-2': 2, 'upper-2': 9 }, type: 'standard', loadType: 'pin' },
+            { id: 'lats-sagittal-shoulder-extension', name: 'Sagittal Pulldowns', category: 'Posterior', days: { 'posterior-2': 3, 'upper-2': 11 }, type: 'standard', loadType: 'pin' },
+            { id: 'lats-frontal-shoulder-adduction', name: 'Frontal Pulldowns', category: 'Posterior', days: { 'posterior-2': 4, 'upper-2': 12 }, type: 'standard', loadType: 'pin' },
+            { id: 'abs-spinal-flexion', name: 'Ab Crunches', category: 'Posterior', days: { 'posterior-2': 5, 'upper-2': 13 }, type: 'standard', loadType: 'pin' },
+            { id: 'traps-scapular-retraction', name: 'Kelso Shrugs', category: 'Posterior', days: { 'posterior-2': 6, 'upper-2': 14 }, type: 'standard', loadType: 'pin' },
+            { id: 'brachioradialis-elbow-flexion', name: 'Reverse Wrist Curls', category: 'Posterior', days: { 'posterior-2': 7, 'upper-2': 15 }, type: 'standard', loadType: 'pin' },
+            { id: 'forearm-wrist-flexion', name: 'Wrist Curls', category: 'Posterior', days: { 'posterior-2': 8, 'upper-2': 10 }, type: 'standard', loadType: 'pin' },
+            { id: 'calves-ankle-extension', name: 'Calf Raises', category: 'Posterior', days: { 'posterior-2': 9 }, type: 'standard', loadType: 'pin' },
+            { id: 'erectors-spinal-extension', name: 'Stiff Legged Deadlift', category: 'Posterior', days: { 'posterior-2': 10 }, type: 'standard', loadType: 'pin' }
         ];
 
         // Retired from logging: `body-weight-squats`, `burpee-jump-tucks`, and

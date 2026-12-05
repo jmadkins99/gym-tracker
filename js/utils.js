@@ -115,27 +115,16 @@
             return session ? session.day : null;
         }
 
-        // Which day the app opens on: today's, if something is logged and not
-        // yet submitted;
-        // otherwise the day after the most recent session of THIS program, in
-        // PROGRAM_DAYS order (Anterior, Posterior, Anterior, ...); with none
-        // yet, the first day. Derived from history rather than stored, so it
-        // cannot drift and every synced device agrees. Sessions on another
-        // program's days ('full-body', the Aug–Sep 2026 'anterior') are
-        // skipped: alternating off them would hang the new program's first
-        // day on whatever was logged months ago.
+        // Which day the app opens on: today's open session's day if there is
+        // one, otherwise the Schedule's day for today's LOCAL weekday
+        // (PROGRAM_SCHEDULE; never the UTC date). History decides nothing
+        // here beyond the lock, so a skipped day shifts nothing. Derived, not
+        // stored, so every synced device agrees.
         //
-        // A day picked by hand in Settings overrides this until midnight; that
-        // lives in App.jsx, since it is device state rather than history.
+        // A day picked by hand in Settings overrides the Schedule until
+        // midnight; that lives in App.jsx, since it is device state.
         function getDefaultDayType(history = [], date = new Date()) {
-            const locked = getLockedDayType(history, date);
-            if (locked) return locked;
-            const days = PROGRAM_DAYS.map(d => d.id);
-            const latest = history
-                .filter(w => days.includes(w.day))
-                .reduce((best, w) => (!best || new Date(w.date) > new Date(best.date) ? w : best), null);
-            if (!latest) return days[0];
-            return days[(days.indexOf(latest.day) + 1) % days.length];
+            return getLockedDayType(history, date) || PROGRAM_SCHEDULE[date.getDay()];
         }
 
         // Human label for a stored workout's `day`, across every split this app
@@ -150,10 +139,11 @@
         // session came from. The code paths stay distinct; do not "simplify"
         // them together.
         function getWorkoutDayLabel(workout) {
-            // Nov 2026 Anterior/Posterior (PROGRAM_DAYS). Same words as the
-            // Aug–Sep 2026 pair below, on ids of their own.
-            if (workout.day === 'anterior-2') return 'Anterior';
-            if (workout.day === 'posterior-2') return 'Posterior';
+            // The current program (Nov 2026 on) reads its labels from
+            // PROGRAM_DAYS. Same words as the Aug 2026 'anterior', 'posterior'
+            // and 'upper' branches below, on ids of their own.
+            const programDay = PROGRAM_DAYS.find(d => d.id === workout.day);
+            if (programDay) return programDay.label;
             // Sep–Nov 2026 Full Body. Not the Jun–Aug 2026 'fullbody' below, which
             // reaches the same label by falling through; see PROGRAM_DAYS.
             if (workout.day === 'full-body') return 'Full Body';
@@ -197,6 +187,36 @@
             return filled(exercise.weight) || filled(exercise.reps);
         }
 
+        // The one place that reads which day a movement is on. Every "the
+        // movements on day X, in that day's order" question goes through
+        // getDayMovements, and every "which days is this movement on" question
+        // through getMovementDays, so how membership is stored can change here
+        // alone. Since v29 an entry carries `days`, a map of day id to its
+        // position on that day. An entry from before (a v28 backup imported
+        // and not yet rebuilt) has one `day` and a flat `order`, which reads
+        // as the same thing for that one day.
+        // Disabled movements stay in the answer unless `enabledOnly` is set:
+        // the deck leaves them off, Settings and reordering keep them.
+        function getDayPositions(exercise) {
+            if (!exercise) return {};
+            if (exercise.days) return exercise.days;
+            return exercise.day ? { [exercise.day]: exercise.order ?? 0 } : {};
+        }
+
+        function getMovementDays(exercise) {
+            return Object.keys(getDayPositions(exercise));
+        }
+
+        function isOnDay(exercise, day) {
+            return getMovementDays(exercise).includes(day);
+        }
+
+        function getDayMovements(exercises, day, { enabledOnly = false } = {}) {
+            return exercises
+                .filter(e => isOnDay(e, day) && (!enabledOnly || e.enabled !== false))
+                .sort((a, b) => getDayPositions(a)[day] - getDayPositions(b)[day]);
+        }
+
         // Which exercise definitions a stored workout should render against, in
         // the History tab and the Edit modal.
         //
@@ -226,8 +246,8 @@
             const shown = (e) => byId.get(e.id)?.enabled !== false
                 || (rowById.has(e.id) && hasLoggedData(rowById.get(e.id)));
 
-            if (workout.exercises.every(e => byId.get(e.id)?.day === workout.day)) {
-                return exercises.filter(e => e.day === workout.day && shown(e));
+            if (workout.exercises.every(e => isOnDay(byId.get(e.id), workout.day))) {
+                return getDayMovements(exercises, workout.day).filter(shown);
             }
 
             return workout.exercises.filter(shown).map(e =>

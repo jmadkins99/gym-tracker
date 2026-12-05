@@ -28,6 +28,7 @@ const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/bro
 const { logCardById, goToCardById, ACTIVE, revealCard, submitDay } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
+const { BY_DAY } = require('../lib/program');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
@@ -85,13 +86,12 @@ async function logDay(page, { day, label, typed, oneTap }) {
     const w = saved[0];
     eq(w.day, day, `${label}: the workout is stamped with its day`);
     ok(w.submitted, `${label}: workout is submitted`);
-    // Derived: the roster has changed size several times, and a literal here
-    // goes stale. Compared as sets of ids, which is what catches the other
-    // day's rows leaking in.
-    const dayIds = await page.evaluate((d) =>
-        DEFAULT_EXERCISES.filter((e) => e.day === d).map((e) => e.id).sort(), day);
-    eq(w.exercises.map((e) => e.id).sort(), dayIds,
-        `${label}: the workout carries exactly the ${dayIds.length} ${label} movements`);
+    // Hard-coded in lib/program.js, not read from the app's own roster, so a
+    // roster bug can't make this agree with itself. Compared as sorted names,
+    // which is what catches the other day's rows leaking in.
+    const dayNames = [...BY_DAY[day]].sort();
+    eq(w.exercises.map((e) => e.name).sort(), dayNames,
+        `${label}: the workout carries exactly the ${dayNames.length} ${label} movements`);
     eq(w.exercises.filter((e) => RETIRED.includes(e.id)).map((e) => e.id), [],
         `${label}: no retired movement is written`);
 

@@ -3,17 +3,14 @@
 // Restoring a backup, driven through the real file input in Settings, and what
 // happens to loadType on the way through.
 //
-// Import is a sharper path than it looks. App.jsx's importData saves the
-// restored config with NO version key:
+// Import is a sharper path than it looks. App.jsx's importData runs the
+// restored config through migrateExerciseConfig, on the backup's own version,
+// and saves the result stamped with the current one — the exact rebuild that
+// case 59 covers, reached without anyone bumping anything. No other case
+// drives this input at all.
 //
-//     window.repo.saveExerciseConfig({ exercises: sorted });
-//
-// so every import is a guaranteed trip through migrateExerciseConfig on the
-// next load — the exact rebuild that case 59 covers, reached without anyone
-// bumping anything. No other case drives this input at all.
-//
-// It also opens a window that only exists here: between the import landing and
-// the next reload, `exercises` in React state is whatever was in the file. A
+// The pre-reload checks still matter: what `exercises` holds in React state
+// right after the import has to render, whatever the file carried. A
 // backup written before v15 has no loadType on any entry, so for that session
 // every exercise's setting is undefined. resolveLoadType in config.js is what
 // covers it, falling back to the code seed by id; without it the breakdown
@@ -150,20 +147,22 @@ async function readSavedLoadTypes(page) {
         contains(text, '70/side',
             'the imported override renders immediately, before any reload');
 
-        // Import writes without a version, so the next load rebuilds. The
-        // override has to come through that rebuild.
+        // Import migrates the roster and saves it stamped current, so the
+        // override has to come through that migration at once, and a reload
+        // then has nothing left to rebuild.
         const afterImport = await readSavedLoadTypes(page);
-        eq(afterImport.version, undefined,
-            'importData saves the config with no version — this is what forces the rebuild');
+        eq(afterImport.version, VERSION,
+            'importData saves the migrated config stamped with the current version');
+        eq(afterImport.loadTypeById['pecs-transverse-shoulder-adduction'], 'plate-two-sided',
+            'and the restored override is already in it');
 
         await page.reload({ waitUntil: 'networkidle0' });
         await waitForApp(page);
 
         const afterReload = await readSavedLoadTypes(page);
-        eq(afterReload.version, VERSION,
-            'the reload ran the migration and stamped the current version');
+        eq(afterReload.version, VERSION, 'the reload leaves the current version stamped');
         eq(afterReload.loadTypeById['pecs-transverse-shoulder-adduction'], 'plate-two-sided',
-            'the restored override survived the post-import rebuild');
+            'the restored override survived the reload');
 
         // === Half 2: a backup from before the field existed ================
         await importBackup(page, preV15);

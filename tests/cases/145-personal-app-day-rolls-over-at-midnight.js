@@ -7,24 +7,25 @@
 // start day were worked out at load and whenever history changed — neither of
 // which happens overnight — so the morning after an Anterior session the
 // Settings toggle still read "Today is Anterior", locked, and the first LOG
-// started today's session on Anterior again: the alternation broken by
-// nothing more than not closing the tab.
+// started today's session on Anterior again: the Schedule's new weekday
+// ignored for nothing more than not closing the tab.
 //
 //   1. Log a card on Anterior: locked on Anterior.
 //   2. Move the clock a day forward and bring the tab back to the foreground:
-//      unlocked, on Posterior (the opposite of yesterday), no note.
+//      unlocked, on Posterior (the Schedule's Tuesday), no note.
 //   3. Log a card: a NEW session for today, stamped Posterior, and the toggle
 //      locks on Posterior. Yesterday's session is left as it was.
 //
-// The clock is a Date subclass shifted by an offset, as in case 132, and the
-// return to the foreground is a dispatched visibilitychange, as in case 66.
+// The clock is lib/clock.js's setNow, moved on by backgroundFor, which also
+// brings the tab back to the foreground with a visibilitychange.
 //
 // To verify this test is real: remove the visibilitychange listener that
 // refreshes App's `today`. (2) fails on the lock.
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, readDayToggle, waitFor } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, readDayToggle, waitFor, setNow } = require('../lib/browser');
+const { backgroundFor } = require('../lib/clock');
 const { ACTIVE, activeName, revealCard, logCard, todayWorkout } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -32,13 +33,8 @@ const { eq, ok } = require('../lib/assert');
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-async function setVisibility(page, state) {
-    await page.evaluate((s) => {
-        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s });
-        document.dispatchEvent(new Event('visibilitychange'));
-    }, state);
-}
+// A Monday evening, 20:00 Phoenix: Anterior today, Posterior tomorrow.
+const START = '2026-11-23T20:00:00-07:00';
 
 const historyLength = (page) => page.evaluate((ns) =>
     JSON.parse(localStorage.getItem(ns + 'gymWorkoutHistory') || '[]').length, NS);
@@ -49,19 +45,7 @@ const historyLength = (page) => page.evaluate((ns) =>
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.evaluateOnNewDocument(() => {
-            const RealDate = Date;
-            let offset = 0;
-            class ShiftedDate extends RealDate {
-                constructor(...args) {
-                    if (args.length === 0) super(RealDate.now() + offset);
-                    else super(...args);
-                }
-                static now() { return RealDate.now() + offset; }
-            }
-            window.Date = ShiftedDate;
-            window.__advanceClock = (ms) => { offset += ms; };
-        });
+        await setNow(page, START);
 
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: [] });
@@ -71,7 +55,7 @@ const historyLength = (page) => page.evaluate((ns) =>
         await waitForApp(page);
 
         // === 1. Yesterday: a LOG on Anterior ==============================
-        eq((await readDayToggle(page)).active, 'anterior-2', 'with no history the app opens on Anterior');
+        eq((await readDayToggle(page)).active, 'anterior-2', 'on a Monday the app opens on Anterior');
         await revealCard(page);
         ok(await logCard(page), 'logged the first Anterior card');
         await waitFor(page, 'the session to reach history', (ns) =>
@@ -80,9 +64,7 @@ const historyLength = (page) => page.evaluate((ns) =>
         eq([toggle.active, toggle.locked], ['anterior-2', true], 'locked on Anterior');
 
         // === 2. Overnight, without a reload ===============================
-        await setVisibility(page, 'hidden');
-        await page.evaluate((ms) => window.__advanceClock(ms), DAY_MS);
-        await setVisibility(page, 'visible');
+        await backgroundFor(page, DAY_MS);
         // The listener only sets App's `today`; the day switch follows in a
         // render, so wait for the deck to be rebuilt on Posterior's first card.
         await waitFor(page, 'the deck to roll over to Posterior', (sel) => {

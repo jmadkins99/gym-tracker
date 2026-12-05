@@ -94,15 +94,19 @@ async function seedAnchor(page, id, dateString) {
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate((ns) =>
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
+        // The clock can't be pinned here (it would restart at every reload,
+        // and this case times across one), so the weekday Schedule would pick
+        // the day. A day picked by hand today stands in for it: Anterior.
+        await page.evaluate((ns) => localStorage.setItem(ns + 'dayPick',
+            JSON.stringify({ date: new Date().toDateString(), day: 'anterior-2' })), NS);
         await reload(page);
 
-        // With no history a fresh load is on Anterior; the session below is
+        // A fresh load is on the day picked above; the session below is
         // Posterior, card three in.
         const defaultDay = 'anterior-2';
         const otherDay = 'posterior-2';
         const { target, total, otherDayCard } = await page.evaluate((other, def) => {
-            const byOrder = (day) => DEFAULT_EXERCISES.filter(e => e.day === day)
-                .sort((a, b) => a.order - b.order);
+            const byOrder = (day) => getDayMovements(DEFAULT_EXERCISES, day);
             const roster = byOrder(other);
             return { target: roster[2].id, total: roster.length, otherDayCard: byOrder(def)[2].id };
         }, otherDay, defaultDay);
@@ -110,8 +114,7 @@ async function seedAnchor(page, id, dateString) {
 
         // === 1. Open card three on the other day, reload ==================
         await selectDayType(page, otherDay);
-        const first = await page.evaluate((day) => DEFAULT_EXERCISES
-            .filter(e => e.day === day).sort((a, b) => a.order - b.order)[1].id, otherDay);
+        const first = await page.evaluate((day) => getDayMovements(DEFAULT_EXERCISES, day)[1].id, otherDay);
         ok(await logCardById(page, first), `logged ${first} first, as mid-session`);
         await goToCardById(page, target);
         await revealCard(page);
@@ -149,8 +152,7 @@ async function seedAnchor(page, id, dateString) {
         eq(await activeDay(page), otherDay, 'and the day is still the locked one');
 
         // === 3. Leaving an open card drops its anchor =====================
-        const roster = await page.evaluate((day) => DEFAULT_EXERCISES
-            .filter(e => e.day === day).sort((a, b) => a.order - b.order).map(e => e.id), otherDay);
+        const roster = await page.evaluate((day) => getDayMovements(DEFAULT_EXERCISES, day).map(e => e.id), otherDay);
         await goToCardById(page, roster[3]);
         await revealCard(page);
         ok((await startAnchors(page, NS))[roster[3]], `${roster[3]} is anchored while open`);

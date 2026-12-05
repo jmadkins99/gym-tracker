@@ -211,10 +211,10 @@
                         // (new exercises added/removed since it was saved).
                         const migratedConfig = migrateExerciseConfig(savedConfig);
                         if (migratedConfig) {
-                            setExercises(migratedConfig.exercises.sort((a, b) => a.order - b.order));
+                            setExercises(migratedConfig.exercises);
                             repo.saveExerciseConfig(migratedConfig);
                         } else if (savedConfig && savedConfig.exercises) {
-                            setExercises(savedConfig.exercises.sort((a, b) => a.order - b.order));
+                            setExercises(savedConfig.exercises);
                         }
 
                         // Cloud sync available but signed out: offer sign-in once
@@ -224,8 +224,10 @@
                             setShowSyncPrompt(true);
                         }
 
-                        setActiveDayType(pickStartDay(savedHistory || []));
+                        const startDay = pickStartDay(savedHistory || []);
+                        setActiveDayType(startDay);
                         restoreOpenCard(
+                            startDay,
                             migratedConfig ? migratedConfig.exercises
                                 : (savedConfig && savedConfig.exercises) || DEFAULT_EXERCISES,
                             savedHistory || []);
@@ -319,7 +321,7 @@
             // A disabled exercise (Settings, Oct 2026) is left out here and
             // nowhere else, so it keeps its place in `exercises` and its order.
             const getDayExercises = (day) =>
-                exercises.filter(ex => ex.day === day && ex.enabled !== false);
+                getDayMovements(exercises, day, { enabledOnly: true });
             const getCurrentExercises = () => getDayExercises(activeDayType);
 
             // The day today's session is on, once anything is logged; the
@@ -328,7 +330,7 @@
 
             // The day a load opens on, before any open card is restored: a
             // logged session's day first, then a day picked by hand earlier
-            // today on this device, then the alternation from history.
+            // today on this device, then the Schedule's day for today.
             const pickStartDay = (history) => {
                 const locked = getLockedDayType(history);
                 if (locked) return locked;
@@ -342,8 +344,12 @@
             // can be opened over History, when the deck is not mounted to see
             // the change. Closing the open card drops its anchor, which is what
             // stops restoreOpenCard dragging a reload back to the old day.
-            const showDay = (day) => {
-                if (day === activeDayType) return;
+            //
+            // `force` runs the reset even when the day id is unchanged: Friday
+            // to Saturday and Saturday to Sunday are both Upper, but
+            // yesterday's open panel and timing anchor must not live on.
+            const showDay = (day, force = false) => {
+                if (day === activeDayType && !force) return;
                 setActiveDayType(day);
                 setDeckIndex(0);
                 closeWeightBreakdown();
@@ -372,7 +378,7 @@
             useEffect(() => {
                 if (!hydrated || dateDaysWereChosenOn.current === today) return;
                 dateDaysWereChosenOn.current = today;
-                showDay(pickStartDay(workoutHistory));
+                showDay(pickStartDay(workoutHistory), true);
             }, [hydrated, today]);
 
             const getTodayWorkout = () => {
@@ -502,21 +508,24 @@
             // a day boundary would move a card in the settings list without
             // changing which day it belongs to, so the arrow would look like it
             // did nothing. On a one-day program this is the whole list.
-            const moveExercise = (exerciseId, direction) => {
+            const moveExercise = (exerciseId, direction, day) => {
                 const current = exercises.find(ex => ex.id === exerciseId);
                 if (!current) return;
 
-                const sameDay = exercises.filter(ex => ex.day === current.day);
+                const sameDay = getDayMovements(exercises, day);
                 const indexInDay = sameDay.findIndex(ex => ex.id === exerciseId);
                 const targetInDay = direction === 'up' ? indexInDay - 1 : indexInDay + 1;
                 if (targetInDay < 0 || targetInDay >= sameDay.length) return;
 
-                const currentIndex = exercises.findIndex(ex => ex.id === exerciseId);
-                const newIndex = exercises.findIndex(ex => ex.id === sameDay[targetInDay].id);
-                const reordered = [...exercises];
-                [reordered[currentIndex], reordered[newIndex]] = [reordered[newIndex], reordered[currentIndex]];
+                // Only this day's positions change: the movement's place on
+                // its other days is its own.
+                const reorderedDay = [...sameDay];
+                [reorderedDay[indexInDay], reorderedDay[targetInDay]] = [reorderedDay[targetInDay], reorderedDay[indexInDay]];
+                const newPosition = new Map(reorderedDay.map((ex, idx) => [ex.id, idx]));
 
-                const updated = reordered.map((ex, idx) => ({ ...ex, order: idx }));
+                const updated = exercises.map(ex => newPosition.has(ex.id)
+                    ? { ...ex, days: { ...getDayPositions(ex), [day]: newPosition.get(ex.id) } }
+                    : ex);
                 setExercises(updated);
                 saveExerciseConfig(updated);
             };
@@ -634,11 +643,11 @@
             // openWeightBreakdown's no-op on an open card keeps the original
             // stamp rather than replacing it.
             //
-            // Called during hydration, before the deck mounts, so the deck's
-            // day-switch reset never sees the day change. Skipped for an anchor
+            // Called during hydration, before the deck mounts, with the day
+            // already chosen. Skipped for an anchor
             // whose exercise is gone from the roster or already logged today
             // (possible via another synced device): there is nothing to resume.
-            const restoreOpenCard = (roster, history) => {
+            const restoreOpenCard = (day, roster, history) => {
                 const today = new Date().toDateString();
                 const todayWorkout = history.find(w => new Date(w.date).toDateString() === today);
                 // Same rule as the loggedExercises derivation: a row with data,
@@ -650,17 +659,16 @@
                     .map(id => roster.find(ex => ex.id === id))
                     .find(ex => ex && ex.enabled !== false && !loggedToday.has(ex.id));
                 if (!exercise) return;
-                // A logged session fixes the day; an anchor from the other one
-                // (another device logged first) has nothing to resume here.
-                const locked = getLockedDayType(history);
-                if (locked && exercise.day !== locked) return;
+                // Never changes the day: the logged session, a pick or the
+                // Schedule has already chosen it. A card that is not on it (an
+                // anchor from the other day, or a movement opened on a day
+                // that is no longer the active one) has nothing to resume here.
+                if (!isOnDay(exercise, day)) return;
+                const restoreDay = day;
 
                 // The deck's own list, so the index lands on the right card
                 // when a disabled one sits before it.
-                const dayRoster = roster
-                    .filter(ex => ex.day === exercise.day && ex.enabled !== false)
-                    .sort((a, b) => a.order - b.order);
-                setActiveDayType(exercise.day);
+                const dayRoster = getDayMovements(roster, restoreDay, { enabledOnly: true });
                 setDeckIndex(dayRoster.findIndex(ex => ex.id === exercise.id));
                 setExpandedWeightBreakdown(exercise.id);
             };
@@ -1010,10 +1018,13 @@
                 clearStartTimes();
 
                 // The session is closed, so the lock lifts. Move to the day a
-                // load would now open on, the other one, and drop any pick
+                // load would now open on, the Schedule's for today, and drop any pick
                 // made for the session just submitted, so a reload agrees.
                 todayOnlyStorage.remove('dayPick');
                 showDay(getDefaultDayType(updatedHistory));
+                // The Schedule's day may be the one just submitted, which
+                // showDay leaves alone; the deck still starts it from card one.
+                setDeckIndex(0);
 
                 setShowDayBreakdown(true);
             };
@@ -1037,7 +1048,7 @@
             const exportData = () => {
                 const exportObj = {
                     workoutHistory,
-                    exerciseConfig: { exercises },
+                    exerciseConfig: { exercises, version: EXERCISE_CONFIG_VERSION },
                     exportDate: new Date().toISOString()
                 };
                 const dataStr = JSON.stringify(exportObj, null, 2);
@@ -1068,21 +1079,38 @@
                                 window.repo.saveHistory(imported.workoutHistory);
                             }
                             if (imported.exerciseConfig) {
-                                // New Full Body shape: { exercises: [...] }
+                                // Run the load-time migration now, on the backup's
+                                // own version, so the roster in use is already the
+                                // current one (a v28 backup gains Upper at once) and
+                                // is saved stamped current, so a later edit or reload
+                                // cannot mistake it for older or newer than it is.
+                                // A v29 backup keeps its per-day positions; a backup
+                                // with no version (older exports) is rebuilt from the
+                                // code's defaults, as a version bump always is.
+                                let config = null;
                                 if (imported.exerciseConfig.exercises) {
-                                    const sorted = imported.exerciseConfig.exercises.sort((a, b) => a.order - b.order);
-                                    setExercises(sorted);
-                                    window.repo.saveExerciseConfig({ exercises: sorted });
+                                    // New Full Body shape: { exercises: [...] }
+                                    config = {
+                                        exercises: [...imported.exerciseConfig.exercises]
+                                            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+                                        version: imported.exerciseConfig.version
+                                    };
                                 } else if (imported.exerciseConfig.day1 || imported.exerciseConfig.day2) {
-                                    // Legacy split shape: merge day1+day2 into a single list, then
-                                    // let the next migrateExerciseConfig pass reconcile against DEFAULT_EXERCISES.
+                                    // Legacy split shape: merge day1+day2 into a single list;
+                                    // having no version, the migration reconciles it
+                                    // against DEFAULT_EXERCISES.
                                     const merged = [
                                         ...(imported.exerciseConfig.day1 || []),
                                         ...(imported.exerciseConfig.day2 || [])
                                     ];
-                                    const reindexed = merged.map((ex, idx) => ({ ...ex, order: idx, category: 'Full Body' }));
-                                    setExercises(reindexed);
-                                    window.repo.saveExerciseConfig({ exercises: reindexed });
+                                    config = {
+                                        exercises: merged.map((ex, idx) => ({ ...ex, order: idx, category: 'Full Body' }))
+                                    };
+                                }
+                                if (config) {
+                                    const roster = (migrateExerciseConfig(config) || config).exercises;
+                                    setExercises(roster);
+                                    saveExerciseConfig(roster);
                                 }
                             }
                         }
