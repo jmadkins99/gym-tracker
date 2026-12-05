@@ -16,10 +16,15 @@ says.
 
 If a change has something the E2E tests can't verify (how it looks or feels),
 screenshot the changed screens at phone and desktop sizes and show them to
-Josh as the root AGENTS.md says (Showing Josh screenshots). Wait for his OK
-before the PR is marked ready or merged; a change the tests fully cover needs no check.
+Josh as the root AGENTS.md says (Showing Josh screenshots). Take them with
+`node tests/tools/screens.js <out-dir> <screens-module>`, which serves the
+app itself and seeds the `gym-local:` namespace (usage under "Screenshot
+script" in `tests/README.md`, example module `tests/tools/screens.example.js`).
+Wait for his OK before the PR is marked ready or merged; a change the tests
+fully cover needs no check.
 
-Serve the app with this command, and stop the server once he has replied:
+When Josh asks for localhost, serve the app with this command, and stop the
+server once he has replied:
 
 ```bash
 python -m http.server 8000 --directory /c/Users/josh/Documents/programming/gym-tracker

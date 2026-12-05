@@ -44,6 +44,17 @@ machine; and 14 Chromes at once once failed a case with
 `TEST_JOBS=1` restores strictly sequential behaviour, which is what to reach
 for if a failure looks timing-dependent and you want to rule concurrency out.
 
+**JSX compiled once per run.** The app loads its scripts as `text/babel`, so
+every page load compiled all of them again in the browser (and parsed Babel's
+3 MB). Before the cases start, `run.sh` runs `lib/precompile.js`, which
+compiles them once with the options @babel/standalone itself uses, and
+`lib/server.js` (told by `TEST_COMPILED_DIR`) serves the compiled files and an
+`index.html` that loads them as plain scripts without Babel. Only what the
+tests load changes; the app on disk is untouched. A case that sets `flags` on
+its server, a case run by hand and `TEST_PRECOMPILE=0` all get the page as it
+ships. Measured on the maintainer's PC, full suite: about 295 s before, 212 s
+with the faster report loop alone, 125 to 138 s with the compile too.
+
 **Timeouts and retries.** A case that runs longer than 120 seconds
 (`TEST_CASE_TIMEOUT=n` to change it) is killed along with its Chrome and
 counts as a failure, so one hung case can no longer hang the whole run.
@@ -344,14 +355,27 @@ ignored `getSessionTiming` returning null would offer an empty modal on all ~124
 pre-August-2026 sessions. The row rendering itself is shared with the Day
 Breakdown as `TimingDetails` so the two surfaces cannot drift.
 
-`69` is the only case in the suite that exercises the Firestore repo. Every
-other case runs local-only by design — `gym-local:` never initialises Firebase,
-and cases `36`/`38` pin that — which left the whole cloud path uncovered. It
-works by handing `createFirestoreRepo` a recording stub in place of the global
-`firebase`, so it tests our serialisation rather than Firestore's behaviour, and
-needs no network or emulator. Note its undefined check runs INSIDE the page: an
-`undefined` property does not survive being returned across the puppeteer
-boundary, so asserting it in Node would pass unconditionally.
+The cloud cases are `69`, `81`, `104`, `156` and `169`. Every other case runs
+local-only by design (`gym-local:` never initialises Firebase, and cases
+`36`/`38` pin that), which left the whole Firestore repo uncovered. They hand
+`createFirestoreRepo` and `migrateLocalToFirestore` the shared fake `firebase`
+in `lib/fakeFirestore.js` (`installFakeFirestore(page)` before `page.goto`,
+then `useFreshFakeFirestore()` inside a probe), so they test our serialisation
+and our deletes rather than Firestore's behaviour, with no network or emulator.
+The fake records each write and delete, single or batched, in `fake.calls`, and
+keeps a write's payload as passed, so an `undefined` field stays visible. That
+check runs INSIDE the page: an `undefined` property does not survive being
+returned across the puppeteer boundary, so asserting it in Node would pass
+unconditionally.
+
+- `69`: the timing fields survive the three write paths, from a hand-written
+  workout.
+- `81`: what the real deck produced survives `saveHistory`, `loadAll` and the
+  first-sign-in import, with no delete on any of them.
+- `104`: logged weights reach the cloud (weight log, meta document, queries).
+- `156`: the first-sign-in import groups workouts by calendar day.
+- `169`: workout deletes land at their full document paths, from a backup
+  import and from Reset.
 
 `68` is the cautionary one. The timing feature shipped with first-open-wins,
 on the reasoning that a one-way button cannot be opened twice — false, because
@@ -411,7 +435,12 @@ id has it removed.
 ## How to add a new test
 
 1. Create `cases/06-something-meaningful.js`. Use an existing case as a
-   template — the boilerplate is small (~50 lines).
+   template — the boilerplate is small (~50 lines). Pick a number no file in
+   `cases/` uses: `run.sh` refuses to start, in every mode (filtered,
+   `TEST_SHARD`, `TEST_CASES`), when two files share a number prefix, and
+   lists each file involved. It starts no case and no Chrome and takes no
+   test lock. Parallel branches can pick the same "next free" number, so
+   expect this on a merge, and renumber one of them.
 2. Decide what invariant your test locks down. Write the description at
    the top of the file as a `// What this test covers` comment. The
    description matters as much as the code: when this test fails in
@@ -493,6 +522,7 @@ tests/
 │   ├── server.js      (tiny static HTTP server)
 │   ├── slot-chrome.js (a run.sh slot's long-lived Chrome)
 │   └── state.js       (localStorage seed helpers)
+├── tools/             (not tests: screens.js, the Screenshot check script, and its example module)
 ├── cases/             (each file is one test; runs independently)
 ├── selftest-cases/    (fake cases for check-runner.sh: pass, fail, flaky)
 ├── selftest-chrome-cases/ (real-Chrome cases for check-runner.sh: storage isolation, a crashed Chrome)
@@ -507,6 +537,24 @@ node cases/03-personal-app-default-matches-last.js
 ```
 
 That's useful when iterating on a single test.
+
+## Screenshot script
+
+`tools/screens.js` serves the app on its own free port, seeds the `gym-local:`
+namespace, walks a list of screens and writes a phone (390x844, DPR 2) and a
+desktop (1280x900) PNG of each, printing every path. It stops its server and
+Chrome even when a screen fails, never touches real data, and does not take
+the test lock. It is not a case: `run.sh` only runs `cases/`.
+
+```bash
+node tests/tools/screens.js <out-dir> <screens-module>
+node tests/tools/screens.js /tmp/shots tests/tools/screens.example.js
+```
+
+The screens module (see `tools/screens.example.js` and the header of
+`screens.js`) exports `{ seed: { workoutHistory, exerciseConfig }, screens:
+[{ name, run? }] }`, the same form as public-gym-app's script. Files are
+`NN-<name>-<size>.png`.
 
 ## Why no test framework?
 

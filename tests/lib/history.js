@@ -155,7 +155,10 @@ const scrollHistoryCard = (page, top) => page.evaluate((sel, t) => {
 //                         view (window.pillView), bg, border, afterName }
 //     note,      the footnote text ('* estimated, ...'), or null
 //     text,      the card's whole text, for "this never appears" assertions
-//     edit }     true when the card offers the Edit gear
+//     edit,      true when the card offers the Edit gear
+//     sessions } one { label, data (each row's first line), edit (gear count),
+//                rows (as above, this session's own) } per session on the
+//                card, oldest first
 //
 // Rows come in the card's order. A case that wants one row finds it by name.
 async function readHistoryCard(page, date) {
@@ -169,7 +172,7 @@ async function readHistoryCard(page, date) {
         const labelEl = card.querySelector('.history-day-label');
         const totalEl = card.querySelector('[data-history-total]');
         const note = card.querySelector('.history-time-note');
-        const rows = Array.from(card.querySelectorAll('.history-exercise')).map((row) => {
+        const readRow = (row) => {
             const name = row.querySelector('.history-exercise-name');
             const timeEl = row.querySelector('[data-history-time]');
             const badge = row.querySelector('[data-pr-badge]');
@@ -193,7 +196,8 @@ async function readHistoryCard(page, date) {
                     afterName: name.nextElementSibling === badge,
                 } : null,
             };
-        });
+        };
+        const rows = Array.from(card.querySelectorAll('.history-exercise')).map(readRow);
         return {
             date: card.getAttribute('data-history-date'),
             heading: text(card.querySelector('.history-date-full')),
@@ -207,8 +211,23 @@ async function readHistoryCard(page, date) {
             note: text(note),
             text: card.textContent,
             edit: !!card.querySelector('[aria-label="Edit workout"]'),
+            sessions: Array.from(card.querySelectorAll('.history-item')).map((s) => ({
+                label: s.querySelector('.history-day-label').firstChild.textContent.trim(),
+                data: Array.from(s.querySelectorAll('.history-exercise-data > div:first-child'))
+                    .map((d) => d.textContent.trim()),
+                edit: s.querySelectorAll('[aria-label="Edit workout"]').length,
+                rows: Array.from(s.querySelectorAll('.history-exercise')).map(readRow),
+            })),
         };
     }, HISTORY_CARD);
+}
+
+// Taps the Edit gear of the `index`th session (0-based) on the shown card.
+async function tapHistoryEdit(page, index) {
+    await waitFor(page, 'session ' + index + "'s Edit gear", (sel, i) =>
+        document.querySelectorAll(sel).length > i, HISTORY_EDIT, index);
+    const gears = await page.$$(HISTORY_EDIT);
+    await tap(page, gears[index]);
 }
 
 // Waits until the shown History card's total reads `total` ('1h 1m'), without
@@ -246,4 +265,4 @@ const flameCardDates = (page) => page.evaluate(() => Array.from(new Set(
     Array.from(document.querySelectorAll('.pr-flame'))
         .map((f) => f.closest('[data-history-date]').getAttribute('data-history-date')))));
 
-module.exports = { flameCardDates, waitForCardTotal, exercisePrs, readHistoryCard, waitForShown, waitForFootEnabled, scrollHistoryCard, HISTORY_CARD, HISTORY_SESSION, HISTORY_EDIT, dateKey, shownDate, footDisabled, historyPress, historyGoTo };
+module.exports = { flameCardDates, waitForCardTotal, exercisePrs, readHistoryCard, waitForShown, waitForFootEnabled, scrollHistoryCard, HISTORY_CARD, HISTORY_SESSION, HISTORY_EDIT, dateKey, shownDate, footDisabled, historyPress, historyGoTo, tapHistoryEdit };

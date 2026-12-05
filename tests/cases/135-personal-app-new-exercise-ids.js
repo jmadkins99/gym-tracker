@@ -35,6 +35,7 @@ const { ACTIVE, readDeckNames, readDeckCard, bottomNav } = require('../lib/deck'
 const { readHistoryCard } = require('../lib/history');
 const { eq, ok } = require('../lib/assert');
 const { daysAgo } = require('../lib/clock');
+const { ANTERIOR, POSTERIOR } = require('../lib/program');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
@@ -223,7 +224,7 @@ const content = (history) => history.map(({ week, ...w }) => w);
             await selectDayType(page, day);
             deckNames.push(...await readDeckNames(page));
         }
-        eq(deckNames, CURRENT.roster.map(([, name]) => name),
+        eq(deckNames, [...ANTERIOR, ...POSTERIOR],
             'the two days show every card in order under the new names');
 
         for (const [day, name] of [['anterior-2', 'Squats'], ['posterior-2', 'Recline Curls']]) {

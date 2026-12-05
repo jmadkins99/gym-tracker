@@ -113,14 +113,14 @@ const EXPECTED_POSTERIOR = [
     'biceps-elbow-flexion-with-shoulder-extension',
     'biceps-elbow-flexion-with-shoulder-flexion',
     'biceps-wrist-supination',
+    'forearm-wrist-flexion',
     'lats-sagittal-shoulder-extension',
     'lats-frontal-shoulder-adduction',
     'abs-spinal-flexion',
     'traps-scapular-retraction',
     'brachioradialis-elbow-flexion',
-    'forearm-wrist-flexion',
-    'calves-ankle-extension',
     'erectors-spinal-extension',
+    'calves-ankle-extension',
 ];
 const EXPECTED_ORDER = [...EXPECTED_ANTERIOR, ...EXPECTED_POSTERIOR];
 const RETIRED_V28 = [
@@ -191,7 +191,11 @@ async function readSavedConfig(page) {
         ok(saved, 'the saved config still exists after load');
         eq(saved.version, currentConfigVersion(), 'stamped with the current version');
         ok(saved.version > 21, 'past 21, so the old layout really was stale');
-        eq(saved.exercises.map(e => e.id), EXPECTED_ORDER, 'ids are in the v29 order');
+        // The saved array keeps its old flat order; a movement's place is its
+        // per-day position (`days`), so sort by day then that position.
+        const dayRank = (e) => { const d = Object.keys(e.days)[0]; return [d === 'anterior-2' ? 0 : 1, e.days[d]]; };
+        eq(saved.exercises.slice().sort((x, y) => dayRank(x)[0] - dayRank(y)[0] || dayRank(x)[1] - dayRank(y)[1]).map(e => e.id),
+            EXPECTED_ORDER, 'ids are in the v30 day order');
         eq(saved.exercises.filter(e => RETIRED_V28.includes(e.id)), [], 'the three retired ids are dropped');
         eq(saved.exercises.map(e => Object.keys(e.days)[0]),
             [...EXPECTED_ANTERIOR.map(() => 'anterior-2'), ...EXPECTED_POSTERIOR.map(() => 'posterior-2')],

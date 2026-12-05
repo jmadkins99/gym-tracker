@@ -34,12 +34,13 @@
             return previousWorkout.plateauBusters.includes(exerciseId);
         }
 
-        // Simple PR tracking: if last session hit the top of this exercise's
-        // rep range, suggest weight + increment highlighted green.
-        function getSimplePR(exerciseConfig, workoutHistory, loadType) {
-            const exerciseId = exerciseConfig.id;
+        // The one choice of "last session" for an exercise: the newest-by-date
+        // submitted-or-earlier session whose entry has reps AND weight. The
+        // "Last:" line, the Rep target and the weight suggestion (getSimplePR)
+        // all read it, so no history order (an oldest-first import) can make
+        // them read different sessions.
+        function getPreviousCompleteExercise(exerciseId, workoutHistory) {
             if (!workoutHistory || workoutHistory.length === 0) return null;
-            if (!getWeightIncrement(exerciseConfig, loadType)) return null;
 
             const today = new Date();
             today.setHours(0, 0, 0, 0);
@@ -55,10 +56,18 @@
                 })
                 .sort((a, b) => new Date(b.date) - new Date(a.date))[0];
 
-            if (!previousWorkout) return null;
+            return previousWorkout ? previousWorkout.exercises.find(e => e.id === exerciseId) : null;
+        }
 
-            const previousExercise = previousWorkout.exercises.find(e => e.id === exerciseId);
-            if (!previousExercise || !previousExercise.reps || !previousExercise.weight) return null;
+        // Simple PR tracking: if last session hit the top of this exercise's
+        // rep range, suggest weight + increment highlighted green.
+        function getSimplePR(exerciseConfig, workoutHistory, loadType) {
+            const exerciseId = exerciseConfig.id;
+            if (!workoutHistory || workoutHistory.length === 0) return null;
+            if (!getWeightIncrement(exerciseConfig, loadType)) return null;
+
+            const previousExercise = getPreviousCompleteExercise(exerciseId, workoutHistory);
+            if (!previousExercise) return null;
 
             const range = getStandardRepRange(exerciseId);
             if (parseInt(previousExercise.reps, 10) >= range.max) {

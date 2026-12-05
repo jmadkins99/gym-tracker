@@ -537,9 +537,15 @@
                 today.setHours(0, 0, 0, 0);
 
                 const candidates = [];
-                for (let workout of workoutHistory) {
+                // Newest first by timestamp, as getSimplePR reads it, whatever
+                // order the history array is in.
+                const newestFirst = [...workoutHistory].sort((a, b) => new Date(b.date) - new Date(a.date));
+                for (let workout of newestFirst) {
                     const workoutDate = new Date(workout.date);
                     workoutDate.setHours(0, 0, 0, 0);
+
+                    // A future-dated session is not "previous" (getPreviousCompleteExercise skips it too).
+                    if (workoutDate > today) continue;
 
                     // Skip today's workout only if it's not submitted yet
                     if (workoutDate.getTime() === today.getTime() && !workout.submitted) {
@@ -551,6 +557,14 @@
                         candidates.push(exercise);
                     }
                 }
+
+                // "Last:", the Rep target and the weight suggestion (getSimplePR)
+                // must read one session, so a standard lift's previous is the
+                // newest entry with reps AND weight; a newer reps-only entry
+                // would pair its reps with a bump earned in an older session.
+                // With none complete, the loop below falls back as before.
+                const complete = getPreviousCompleteExercise(exerciseId, workoutHistory);
+                if (complete && (complete.type || 'standard') === 'standard') return complete;
 
                 for (let candidate of candidates) {
                     if (candidate.type === 'assault-bike') {

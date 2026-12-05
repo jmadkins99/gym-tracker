@@ -77,6 +77,23 @@ if [ -n "${TEST_SHARD+x}" ]; then
     fi
 fi
 
+# Duplicate-number guard: refuse when two case files share a number prefix.
+# Parallel branches can each pick "the next free number" and collide only at
+# the merge. It checks the whole cases folder before any selection, so every
+# mode refuses (filtered, TEST_SHARD, TEST_CASES), and it runs before the
+# lock, the output folder and Chrome, so a refusal touches none of them.
+DUPES="$(for f in "$CASES_DIR"/*.js; do
+             b="${f##*/}"; n="${b%%[!0-9]*}"
+             [ -n "$n" ] && echo "$((10#$n)) $b"
+         done | sort -k1,1n -k2 | awk -v dir="$CASES_DIR" '{n=$1; sub(/^[0-9]+ /, ""); c[n]++; f[n]=f[n] "\n  " dir "/" $0}
+             END {for (k in c) if (c[k] > 1) printf "Case number %s is used by %d files:%s\n", k, c[k], f[k]}')"
+if [ -n "$DUPES" ]; then
+    echo "Duplicate case numbers; renumber one file in each group:"
+    printf '%b\n' "$DUPES"
+    echo "Nothing was run."
+    exit 1
+fi
+
 # TEST_CASES guard: refuse before anything runs. Set-but-empty, or naming a
 # case that has no file in the cases folder, is an error, not "run everything".
 if [ -n "$ONLY_SET" ]; then
@@ -137,7 +154,7 @@ fi
 NAMES=()
 FILES=()
 for test in "$CASES_DIR"/*.js; do
-    name=$(basename "$test" .js)
+    name="${test##*/}"; name="${name%.js}"
     if [ -n "$ONLY_SET" ]; then
         case " $(echo $ONLY) " in
             *" $name "*) NAMES+=("$name"); FILES+=("$test") ;;
@@ -447,6 +464,13 @@ kill_tree() {
 # Milliseconds since the epoch (bash 5's $EPOCHREALTIME is microseconds).
 now_ms() { local t="${EPOCHREALTIME/./}"; echo $(( t / 1000 )); }
 
+# Built from shell arithmetic and builtins only: this loop runs once per case,
+# and every forked process (cat, awk) costs about 0.1 s on Windows, which made
+# the report take most of a minute on the full suite.
+secs() { local t=$(( ($1 + 50) / 100 )); SECS="$(( t / 10 )).$(( t % 10 ))s"; }
+# slurp <var> <file> <default>: the file's first line into <var>, no fork.
+slurp() { local line; if [ -r "$2" ] && IFS= read -r line < "$2"; then printf -v "$1" '%s' "$line"; else printf -v "$1" '%s' "$3"; fi; }
+
 # ── Slot Chromes ─────────────────────────────────────────────────────────────
 # Each job slot is a worker (below) with one long-lived Chrome, held by a small
 # node process (lib/slot-chrome.js) that writes the Chrome's DevTools endpoint
@@ -498,7 +522,7 @@ slot_ensure() {
 # (fail or timeout) to the matching .code file and its duration in ms to .ms.
 run_case() {
     local key pid start code t0
-    key=$(printf '%04d' "$1")
+    printf -v key '%04d' "$1"
     t0=$(now_ms)
     : > "$STATE/$key$2.log"
     if ! slot_ensure "$3" "$STATE/$key$2.log"; then
@@ -540,6 +564,18 @@ worker() {
     slot_stop
 }
 
+# Compile the app's JSX once for the whole run (lib/precompile.js) instead of
+# in every page load of every case; lib/server.js serves the result. Skipped for
+# the self-test's made-up cases, and a failed compile just leaves the cases on
+# the in-browser Babel they would have used anyway.
+if [ "$SLOT_CHROME" = 1 ] && [ -z "${TEST_CASES_DIR:-}" ] && [ "${TEST_PRECOMPILE:-1}" = 1 ]; then
+    if node lib/precompile.js "$STATE/compiled" > "$STATE/precompile.log" 2>&1; then
+        export TEST_COMPILED_DIR="$STATE/compiled"
+    else
+        echo "Could not compile the app's JSX once (cases use in-browser Babel):"; cat "$STATE/precompile.log"
+    fi
+fi
+
 for ((w = 1; w <= JOBS; w++)); do
     worker "$w" &
 done
@@ -552,9 +588,9 @@ wait
 # cause. A real bug fails the same way twice, and only a case that fails both
 # times turns the run red. A pass on retry is still reported as one, with the
 # first attempt's output, so a flake gets looked into rather than hidden.
-RETRY=()
+RETRY=(); c=""   # c: filled by slurp
 for i in "${!NAMES[@]}"; do
-    [ "$(cat "$STATE/$(printf '%04d' "$i").code" 2>/dev/null)" = "0" ] || RETRY+=("$i")
+    printf -v k '%04d' "$i"; slurp c "$STATE/$k.code" 1; [ "$c" = 0 ] || RETRY+=("$i")
 done
 if [ "${#RETRY[@]}" -gt 0 ]; then
     echo "Retrying ${#RETRY[@]} failed case(s) one at a time..."
@@ -573,7 +609,6 @@ fi
 # of the same filter are diffable against each other. Each case's file in
 # OUT_DIR holds its result line, its first attempt's output and, if it was
 # retried, the retry's output. Cases that failed then passed are FLAKY.
-secs() { awk -v ms="$1" 'BEGIN { printf "%.1fs", ms / 1000 }'; }
 
 # attempt_logs <key> <indent>: the first attempt's output, then the retry's.
 # <indent> is prefixed to every line of the output (empty for the file in
@@ -588,12 +623,13 @@ attempt_logs() {
 FAIL=0
 PASSED=0
 PASSED_LIST=(); FAILED_LIST=(); FLAKY_LIST=()
+ms1=""; ms2=""; retry_code=""   # filled by slurp
 for i in "${!NAMES[@]}"; do
-    key=$(printf '%04d' "$i")
+    printf -v key '%04d' "$i"
     name="${NAMES[$i]}"
-    code=$(cat "$STATE/$key.code" 2>/dev/null || echo 1)
-    t1=$(secs "$(cat "$STATE/$key.ms" 2>/dev/null || echo 0)")
-    t2=$(secs "$(cat "$STATE/$key.retry.ms" 2>/dev/null || echo 0)")
+    slurp code "$STATE/$key.code" 1
+    slurp ms1 "$STATE/$key.ms" 0; secs "$ms1"; t1=$SECS
+    slurp ms2 "$STATE/$key.retry.ms" 0; secs "$ms2"; t2=$SECS
     out="$OUT_DIR/$name.log"
     printf "▶ %s ... " "$name"
     if [ "$code" = "0" ]; then
@@ -602,7 +638,8 @@ for i in "${!NAMES[@]}"; do
         PASSED_LIST+=("$name  $t1")
         { echo "RESULT: PASS ($t1)"; cat "$STATE/$key.log"; } > "$out"
     else
-        if [ "$(cat "$STATE/$key.retry.code" 2>/dev/null)" = "0" ]; then
+        slurp retry_code "$STATE/$key.retry.code" ""
+        if [ "$retry_code" = "0" ]; then
             echo "FLAKY: failed ($t1), passed on retry ($t2)"
             PASSED=$((PASSED + 1))
             FLAKY_LIST+=("$name  first attempt failed ($t1), retry passed ($t2)")

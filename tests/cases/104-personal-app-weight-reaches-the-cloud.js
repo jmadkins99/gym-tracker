@@ -44,6 +44,7 @@ const { start } = require('../lib/server');
 const { launch, attachConsole, waitFor } = require('../lib/browser');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
 const { eq, ok } = require('../lib/assert');
+const { installFakeFirestore } = require('../lib/fakeFirestore');
 
 const NS = 'gym-local:';
 const UID = 'test-uid';
@@ -58,78 +59,11 @@ const SEED_LOG = [
     { date: '2026-01-07', weight: 184.0, loggedAt: '2026-01-07T14:30:00.000Z' },
 ];
 
-// A recording Firestore stub. Beyond case 81's it needs deletes (the weight log
-// diffs days away) and merge-sets (the meta document is written by two
-// different callers and neither may clobber the other's field).
-const INSTALL_STUB = () => {
-    window.__written = [];
-    window.__deleted = [];
-    window.__stored = new Map();
-    const written = window.__written;
-    const deleted = window.__deleted;
-    const stored = window.__stored;
-
-    const docsIn = (base) => Array.from(stored.entries())
-        .filter(([p]) => p.indexOf(base + '/') === 0 && p.slice(base.length + 1).indexOf('/') === -1)
-        .map(([p, d]) => ({ id: p.split('/').pop(), data: () => d }));
-
-    const query = (base, field, dir) => ({
-        orderBy: (f, d) => query(base, f, d),
-        limit: () => query(base, field, dir),
-        get: () => {
-            let rows = docsIn(base);
-            if (field) {
-                rows = rows.slice().sort((a, b) => {
-                    const av = a.data()[field], bv = b.data()[field];
-                    const cmp = av < bv ? -1 : av > bv ? 1 : 0;
-                    return dir === 'desc' ? -cmp : cmp;
-                });
-            }
-            return Promise.resolve({ docs: rows });
-        },
-    });
-
-    const write = (p, data, opts) => {
-        const next = (opts && opts.merge && stored.has(p))
-            ? Object.assign({}, stored.get(p), data)
-            : data;
-        written.push({ path: p, data: next });
-        stored.set(p, next);
-    };
-    const remove = (p) => { deleted.push(p); stored.delete(p); };
-
-    const makeDoc = (p) => ({
-        _path: p,
-        collection: (sub) => makeCol(p + '/' + sub),
-        set: (data, opts) => { write(p, data, opts); return Promise.resolve(); },
-        delete: () => { remove(p); return Promise.resolve(); },
-        get: () => Promise.resolve({
-            exists: stored.has(p),
-            id: p.split('/').pop(),
-            data: () => stored.get(p),
-        }),
-    });
-    const makeCol = (base) => Object.assign(query(base, null, null), {
-        doc: (id) => makeDoc(base + '/' + id),
-    });
-
-    window.firebase = {
-        firestore: () => ({
-            collection: (name) => makeCol(name),
-            batch: () => {
-                const ops = [];
-                return {
-                    set: (ref, data) => ops.push(['set', ref._path, data]),
-                    delete: (ref) => ops.push(['del', ref._path]),
-                    commit: () => {
-                        ops.forEach(([kind, p, d]) => (kind === 'del' ? remove(p) : write(p, d)));
-                        return Promise.resolve();
-                    },
-                };
-            },
-        }),
-    };
-};
+// The shared fake Firestore (lib/fakeFirestore.js) is the cloud. It needs
+// deletes (the weight log diffs days away), merge-sets (the meta document is
+// written by two different callers and neither may clobber the other's field)
+// and a sorting orderBy with limit, all of which it supports. A probe swaps in
+// a fresh one with useFreshFakeFirestore(), and reads it back as window.__fake.
 
 (async () => {
     const server = await start({ root: PERSONAL_APP_ROOT });
@@ -139,6 +73,7 @@ const INSTALL_STUB = () => {
         await page.setViewport({ width: 390, height: 844 });
         const errors = attachConsole(page);
 
+        await installFakeFirestore(page);
         await page.goto(server.url + '/weight/index.html', { waitUntil: 'networkidle0' });
         await page.evaluate((ns, log) => {
             localStorage.setItem(ns + 'gymWeightLog', JSON.stringify(log));
@@ -164,25 +99,27 @@ const INSTALL_STUB = () => {
         eq(local.sdkLoaded, false, 'the SDK is never even downloaded in local mode');
 
         // === 1. One document per day, keyed by the day ==================
-        const wrote = await page.evaluate((install, log) => {
-            eval('(' + install + ')()');
+        const wrote = await page.evaluate((log) => {
+            useFreshFakeFirestore();
             const repo = createFirestoreRepo({ uid: 'test-uid' });
             repo.saveWeightLog(log);
+            const sets = window.__fake.calls.filter((c) => c.op === 'set');
             return {
-                paths: window.__written.map((w) => w.path),
-                sample: window.__written[0].data,
+                paths: sets.map((c) => c.path),
+                sample: sets[0].data,
+                deletes: window.__fake.calls.filter((c) => c.op === 'delete').length,
             };
-        }, INSTALL_STUB.toString(), SEED_LOG);
+        }, SEED_LOG);
 
         eq(wrote.paths, SEED_LOG.map((e) => LOG_BASE + e.date),
            'each reading lands at users/{uid}/weightLog/{day}, the day as its id');
+        eq(wrote.deletes, 0, 'and saving a log deletes nothing');
         eq(wrote.sample.weight, 180.0, 'with the reading itself');
         eq(wrote.sample.loggedAt, SEED_LOG[0].loggedAt, 'and when the scale was stood on');
 
         // === 2. A correction rewrites its day; a deletion deletes it ====
         const diffed = await page.evaluate(() => {
-            window.__written.length = 0;
-            window.__deleted.length = 0;
+            window.__fake.calls.length = 0;
             const repo = createFirestoreRepo({ uid: 'test-uid' });
             // Same repo instance would already know the log; a fresh one has to
             // read it first, which is also the real second-device sequence.
@@ -192,8 +129,9 @@ const INSTALL_STUB = () => {
                     { date: '2026-01-06', weight: 179.0, loggedAt: '2026-01-06T14:30:00.000Z',
                       editedAt: '2026-02-01T10:00:00.000Z' },
                 ]);
-                return { written: window.__written.map((w) => w.path),
-                         deleted: window.__deleted.slice() };
+                const calls = window.__fake.calls;
+                return { written: calls.filter((c) => c.op === 'set').map((c) => c.path),
+                         deleted: calls.filter((c) => c.op === 'delete').map((c) => c.path) };
             });
         });
 
@@ -257,22 +195,22 @@ const INSTALL_STUB = () => {
         eq(afterReset.mirror, 0, 'the mirror is brought back in line with the cloud');
 
         // === 5. First sign-in carries the log AND the seed flag up ======
-        const imported = await page.evaluate((install, ns, log) => {
-            eval('(' + install + ')()');
+        const imported = await page.evaluate((ns, log) => {
+            useFreshFakeFirestore();
             localStorage.setItem(ns + 'gymWeightLog', JSON.stringify(log));
             localStorage.setItem(ns + 'weightHistorySeeded', 'true');
             return Promise.resolve(migrateLocalWeightToFirestore({ uid: 'test-uid' })).then(() => {
-                const meta = window.__stored.get('users/test-uid/settings/weightMeta') || {};
+                const meta = window.__fake.stored.get('users/test-uid/settings/weightMeta') || {};
                 return {
-                    days: window.__written
-                        .filter((w) => w.path.indexOf('/weightLog/') !== -1)
-                        .map((w) => w.path.split('/').pop()),
+                    days: window.__fake.calls
+                        .filter((c) => c.op === 'set' && c.path.indexOf('/weightLog/') !== -1)
+                        .map((c) => c.path.split('/').pop()),
                     importedFrom: !!meta.importedFromLocalAt,
                     seededAt: !!meta.seededAt,
                     count: meta.importedCount,
                 };
             });
-        }, INSTALL_STUB.toString(), NS, SEED_LOG);
+        }, NS, SEED_LOG);
 
         eq(imported.days, SEED_LOG.map((e) => e.date), 'the import uploads every local day');
         eq(imported.count, 3, 'and records how many it took');
@@ -283,11 +221,49 @@ const INSTALL_STUB = () => {
         // A second run must be a no-op — the marker is what makes the import
         // safe to retry after a failure halfway through.
         const again = await page.evaluate(() => {
-            window.__written.length = 0;
+            window.__fake.calls.length = 0;
             return Promise.resolve(migrateLocalWeightToFirestore({ uid: 'test-uid' }))
-                .then(() => window.__written.length);
+                .then(() => window.__fake.calls.filter((c) => c.op === 'set').length);
         });
         eq(again, 0, 'a second sign-in imports nothing');
+
+        // The meta document is shared by two callers, so the import's merge-set
+        // must keep a field it does not name, and the log must read back oldest
+        // first whatever order the cloud stored it in.
+        const shared = await page.evaluate((ns) => {
+            useFreshFakeFirestore();
+            const fake = window.__fake;
+            fake.stored.set('users/test-uid/settings/weightMeta', { keepMe: 'x' });
+            ['2026-01-07', '2026-01-05', '2026-01-06'].forEach((d, i) =>
+                fake.stored.set('users/test-uid/weightLog/' + d, { date: d, weight: 180 + i }));
+            localStorage.setItem(ns + 'weightHistorySeeded', 'true');
+            return Promise.resolve(migrateLocalWeightToFirestore({ uid: 'test-uid' })).then(() => {
+                const meta = fake.stored.get('users/test-uid/settings/weightMeta');
+                return createFirestoreRepo({ uid: 'test-uid' }).loadWeight().then((loaded) => ({
+                    keepMe: meta.keepMe,
+                    seededAt: !!meta.seededAt,
+                    days: (loaded.weightLog || []).map((e) => e.date),
+                }));
+            });
+        }, NS);
+        eq(shared.keepMe, 'x', 'a merge-set keeps the meta field it does not name');
+        eq(shared.seededAt, true, 'and still writes the field it does');
+        eq(shared.days, ['2026-01-05', '2026-01-06', '2026-01-07'],
+           'the log reads back oldest first, whatever order the cloud stored it in');
+
+        // The shared fake itself: orderBy sorts both ways and limit cuts.
+        const queried = await page.evaluate(() => {
+            useFreshFakeFirestore();
+            const col = window.firebase.firestore().collection('c');
+            ['b', 'c', 'a'].forEach((id, i) => window.__fake.stored.set('c/' + id, { n: id, i }));
+            const ids = (q) => q.get().then((snap) => snap.docs.map((d) => d.id));
+            return Promise.all([
+                ids(col.orderBy('n')), ids(col.orderBy('n', 'desc')),
+                ids(col.orderBy('n', 'desc').limit(2)), ids(col.limit(1).orderBy('n')),
+            ]);
+        });
+        eq(queried, [['a', 'b', 'c'], ['c', 'b', 'a'], ['c', 'b'], ['a']],
+           'the fake orders ascending and descending, and limit keeps the first n');
 
         // === 6. The page still works on top of all that =================
         await page.reload({ waitUntil: 'networkidle0' });

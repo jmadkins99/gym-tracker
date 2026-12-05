@@ -5,6 +5,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { loadCompiled, compiledHtml } = require('./precompile');
 
 const MIME = {
     '.html': 'text/html',
@@ -31,6 +32,11 @@ function serveFlags(src, flags) {
 function start({ root, port = 0, flags } = {}) {
     if (!root) throw new Error('start({root}) requires a root directory');
 
+    // run.sh compiles the app's JSX once per run (lib/precompile.js) and names
+    // the folder in TEST_COMPILED_DIR. A case that edits config.js as text
+    // (flags) is served the app as it ships instead.
+    const compiled = flags ? null : loadCompiled(process.env.TEST_COMPILED_DIR, root);
+
     const server = http.createServer((req, res) => {
         const urlPath = decodeURIComponent(req.url.split('?')[0]);
         let filePath = path.join(root, urlPath === '/' ? '/index.html' : urlPath);
@@ -40,11 +46,15 @@ function start({ root, port = 0, flags } = {}) {
             res.writeHead(403); res.end('forbidden'); return;
         }
 
+        const relPath = urlPath === '/' ? 'index.html' : urlPath.replace(/^\//, '');
+        if (compiled && compiled.scripts.has(relPath)) filePath = path.join(compiled.dir, relPath);
+
         fs.readFile(filePath, (err, data) => {
             if (err) {
                 res.writeHead(404); res.end('not found'); return;
             }
             const ext = path.extname(filePath).toLowerCase();
+            if (compiled && relPath === 'index.html') data = compiledHtml(data.toString('utf8'));
             if (flags && urlPath === '/js/config.js') data = serveFlags(data.toString('utf8'), flags);
             res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
             res.end(data);
