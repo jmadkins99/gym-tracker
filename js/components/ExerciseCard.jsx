@@ -268,7 +268,10 @@
                                 disabled={isLogged}
                                 data-suggested={hints.repUp ? 'true' : undefined}
                             >
-                                {repOptions.map(r => <option key={r} value={r}>{r}</option>)}
+                                {/* A logged card offers what was logged, even if the range moved since. */}
+                                {(isLogged && data.reps !== undefined && !repOptions.includes(String(data.reps))
+                                    ? [String(data.reps), ...repOptions] : repOptions
+                                ).map(r => <option key={r} value={r}>{r}</option>)}
                             </select>
                         )}
                     </div>
