@@ -1,10 +1,11 @@
 // What this test covers
 // ----------------------
-// The v28 -> v29 upgrade that adds the Upper day (spec #96, ticket #98):
+// The v28 -> current (v30) upgrade that adds the Upper day (spec #96, ticket #98;
+// v30 is EXERCISE_CONFIG_VERSION after #78 reordered the posterior movements):
 //
 //   - A saved v28 config (one `day` and a flat `order` per movement) with
 //     user-owned settings (a rename, a switched-off movement, a PR increment)
-//     loads, is rewritten as v29 with Upper present, and keeps every one of
+//     loads, is rewritten as the current version with Upper present, and keeps every one of
 //     those settings; the Upper deck then shows its movements, less the one
 //     that is switched off.
 //   - A v28 backup (config with no version) imports cleanly: the app is
@@ -13,7 +14,7 @@
 //     the Upper deck at once, and after a setting is edited and the page
 //     reloaded Upper is still there: the import migrates the roster and saves
 //     it stamped current, so neither the edit nor the reload sees a v28 roster
-//     wearing v29.
+//     wearing the current version.
 //
 // To verify this test is real: drop `enabled` from the result.push in
 // migrateExerciseConfig and the switched-off movement is back on both decks;
@@ -154,7 +155,7 @@ async function expectUpgraded(page, label) {
         ok(upperAfter.includes('My Flies'), 'with the rename kept');
 
         eq(errors, [], 'no console errors');
-        console.log('PASS: a v28 config and a v28 backup both arrive at v29 with Upper and every setting kept.');
+        console.log('PASS: a v28 config and a v28 backup both arrive at the current version (v30) with Upper and every setting kept.');
     } finally {
         await browser.close();
         await server.stop();

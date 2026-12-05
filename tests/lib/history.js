@@ -156,8 +156,9 @@ const scrollHistoryCard = (page, top) => page.evaluate((sel, t) => {
 //     note,      the footnote text ('* estimated, ...'), or null
 //     text,      the card's whole text, for "this never appears" assertions
 //     edit,      true when the card offers the Edit gear
-//     sessions } one { label, data (each row's first line), edit (gear count) }
-//                per session on the card, oldest first
+//     sessions } one { label, data (each row's first line), edit (gear count),
+//                rows (as above, this session's own) } per session on the
+//                card, oldest first
 //
 // Rows come in the card's order. A case that wants one row finds it by name.
 async function readHistoryCard(page, date) {
@@ -171,7 +172,7 @@ async function readHistoryCard(page, date) {
         const labelEl = card.querySelector('.history-day-label');
         const totalEl = card.querySelector('[data-history-total]');
         const note = card.querySelector('.history-time-note');
-        const rows = Array.from(card.querySelectorAll('.history-exercise')).map((row) => {
+        const readRow = (row) => {
             const name = row.querySelector('.history-exercise-name');
             const timeEl = row.querySelector('[data-history-time]');
             const badge = row.querySelector('[data-pr-badge]');
@@ -195,7 +196,8 @@ async function readHistoryCard(page, date) {
                     afterName: name.nextElementSibling === badge,
                 } : null,
             };
-        });
+        };
+        const rows = Array.from(card.querySelectorAll('.history-exercise')).map(readRow);
         return {
             date: card.getAttribute('data-history-date'),
             heading: text(card.querySelector('.history-date-full')),
@@ -214,6 +216,7 @@ async function readHistoryCard(page, date) {
                 data: Array.from(s.querySelectorAll('.history-exercise-data > div:first-child'))
                     .map((d) => d.textContent.trim()),
                 edit: s.querySelectorAll('[aria-label="Edit workout"]').length,
+                rows: Array.from(s.querySelectorAll('.history-exercise')).map(readRow),
             })),
         };
     }, HISTORY_CARD);
