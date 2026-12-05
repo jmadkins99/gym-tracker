@@ -4,20 +4,6 @@
 const { tap, waitFor } = require('./browser');
 const { eq } = require('./assert');
 
-// The roster as a v28 config stored it: one `day` and a flat `order` per
-// movement, Anterior's 11 then Posterior's 11. Run in the page, where
-// DEFAULT_EXERCISES and getDayMovements exist.
-function v28Roster(page, overrides = {}) {
-    return page.evaluate((overrides) => {
-        const flat = [...getDayMovements(DEFAULT_EXERCISES, 'anterior-2'),
-            ...getDayMovements(DEFAULT_EXERCISES, 'posterior-2')];
-        return flat.map((e, order) => {
-            const { days, ...rest } = e;
-            return { ...rest, day: Object.keys(days)[0], order, ...(overrides[e.id] || {}) };
-        });
-    }, overrides);
-}
-
 // Feeds a backup object to the real file input in Settings, the way picking a
 // file does, and waits for the import to land (Settings closes).
 async function importBackup(page, backup) {
@@ -57,4 +43,4 @@ async function exportBackup(page) {
     return JSON.parse(text);
 }
 
-module.exports = { v28Roster, importBackup, exportBackup };
+module.exports = { importBackup, exportBackup };
