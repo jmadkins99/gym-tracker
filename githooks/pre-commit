@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# pre-commit: runs the two diff guardrails from CI's guardrails job, so a
+# changed asset with no new ?v= or a banned test pattern (DOM .click(), fixed
+# sleep, raw History selector, setViewport) blocks the commit instead of a CI
+# run. Wired in by core.hooksPath (githooks). Both checks compare the working
+# tree with the merge-base with origin/main, as in CI.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+fail=0
+bash tests/check-cache-bust.sh || fail=1
+bash tests/check-no-sync-waits.sh || fail=1
+if [ "$fail" -ne 0 ]; then echo "pre-commit: guardrails failed; commit blocked"; exit 1; fi
+echo "pre-commit: check-cache-bust and check-no-sync-waits passed"

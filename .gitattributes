@@ -3,3 +3,4 @@
 # fails on the stray \r ("$'\r': command not found") -- tests/run.sh would
 # die before running a case, or worse, misread its own conditions.
 *.sh        text eol=lf
+githooks/*  text eol=lf

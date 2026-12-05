@@ -487,6 +487,11 @@ ratchet included. Fixtures borrow Babel through `BABEL_STANDALONE` instead of
 copying `node_modules`. To cover a new rule, add a planter function and one
 line to its `ENTRIES` table. CI's `guardrails` job runs both.
 
+**Pre-commit hook.** `githooks/pre-commit` runs `check-cache-bust.sh` and
+`check-no-sync-waits.sh` on every commit, worktrees included, so a missing
+`?v=` bump or a banned case pattern blocks the commit instead of failing CI.
+A fresh clone wires it in once with `git config core.hooksPath githooks`.
+
 The sync-waits ratchet accepts `allow-history-selector` and `allow-set-viewport`
 only on the line the flagged string or call starts on; a marker on a later line
 of a multiline call clears nothing.
