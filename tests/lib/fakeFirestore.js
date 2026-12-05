@@ -15,11 +15,24 @@
 // The fake holds an in-memory cloud, `fake.stored`: a Map from a document's
 // path ('users/u/workouts/w-a') to its data. It supports what the repo
 // uses: `collection(name).doc(id)` (and nested `collection`), a document's
-// `get`, `set` and `delete`, a collection's `get` and `orderBy` (direct
-// children only, unordered), and `batch()` with `set`, `delete` and `commit`.
+// `get`, `set` and `delete`, a collection's `get` (direct children only),
+// and `batch()` with `set`, `delete` and `commit`.
+//
+// Merge sets: `doc.set(data, { merge: true })` (and `batch.set(ref, data,
+// { merge: true })`) keeps the fields of the stored document that `data` does
+// not name, replacing only the ones it does; with no stored document it
+// writes `data` whole. A set without `merge` replaces the document. The
+// recorded call carries `merge: true` and the `data` as passed, not as merged.
+//
+// Queries: `orderBy(field, 'asc' | 'desc')` really sorts a collection's
+// documents by that field (ascending by default; documents lacking the field
+// sort first ascending) and `limit(n)` keeps the first n after sorting. Both
+// chain in either order, each returning a new query with `get`; a collection
+// read through one is recorded as a 'list' like a plain `get`. Without
+// `orderBy` the documents come back in the order they were stored.
 //
 // Every call is recorded in `fake.calls`, oldest first, as
-// `{ op, path, data }`. `op` is 'get' (a document read), 'list' (a collection
+// `{ op, path, data }` (plus `merge: true` on a merge set). `op` is 'get' (a document read), 'list' (a collection
 // read), 'set', 'delete' or 'commit'. A batch's writes are recorded as 'set'
 // and 'delete' with `batch: true` when its commit is called, followed by the
 // 'commit' itself.
@@ -58,7 +71,12 @@ function FAKE_FIRESTORE_JS() {
             const before = new Map();
             writes.forEach((w) => {
                 if (!before.has(w.path)) before.set(w.path, [stored.has(w.path), stored.get(w.path)]);
-                if (w.op === 'set') stored.set(w.path, copy(w.data));
+                if (w.op === 'set') {
+                    const merged = w.merge && stored.has(w.path)
+                        ? Object.assign({}, stored.get(w.path), copy(w.data))
+                        : copy(w.data);
+                    stored.set(w.path, merged);
+                }
                 else stored.delete(w.path);
                 versions.set(w.path, ++version);
             });
@@ -96,9 +114,10 @@ function FAKE_FIRESTORE_JS() {
         const makeDoc = (path) => ({
             path,
             get: () => { calls.push({ op: 'get', path }); return reply('get', path, snapshot(path)); },
-            set: (data) => {
-                calls.push({ op: 'set', path, data });
-                return reply('set', path, undefined, [{ op: 'set', path, data }]);
+            set: (data, opts) => {
+                const merge = !!(opts && opts.merge);
+                calls.push(merge ? { op: 'set', path, data, merge } : { op: 'set', path, data });
+                return reply('set', path, undefined, [{ op: 'set', path, data, merge }]);
             },
             delete: () => {
                 calls.push({ op: 'delete', path });
@@ -106,28 +125,37 @@ function FAKE_FIRESTORE_JS() {
             },
             collection: (name) => makeCol(path + '/' + name),
         });
-        const makeCol = (path) => {
-            const col = {
-                path,
-                doc: (id) => makeDoc(path + '/' + id),
-                get: () => {
-                    calls.push({ op: 'list', path });
-                    const docs = Array.from(stored.keys())
-                        .filter((k) => k.indexOf(path + '/') === 0 && k.slice(path.length + 1).indexOf('/') === -1)
-                        .map(snapshot);
-                    return reply('list', path, { docs, empty: docs.length === 0, size: docs.length });
-                },
-            };
-            col.orderBy = () => col;
-            return col;
-        };
+        // A readable query over a collection: `get` lists it, sorted by
+        // `field` (`dir` 'asc' or 'desc') and cut to the first `n` if set.
+        const makeQuery = (path, field, dir, n) => ({
+            path,
+            orderBy: (f, d) => makeQuery(path, f, d === 'desc' ? 'desc' : 'asc', n),
+            limit: (count) => makeQuery(path, field, dir, count),
+            get: () => {
+                calls.push({ op: 'list', path });
+                let docs = Array.from(stored.keys())
+                    .filter((k) => k.indexOf(path + '/') === 0 && k.slice(path.length + 1).indexOf('/') === -1);
+                if (field) {
+                    const key = (k) => stored.get(k)[field];
+                    const cmp = (a, b) => (a === b ? 0 : a === undefined ? -1 : b === undefined ? 1 : a < b ? -1 : a > b ? 1 : 0);
+                    docs = docs.map((k, i) => [k, i]).sort((a, b) => (dir === 'desc' ? -1 : 1) * cmp(key(a[0]), key(b[0])) || a[1] - b[1]).map((x) => x[0]);
+                }
+                if (n !== undefined) docs = docs.slice(0, n);
+                const snaps = docs.map(snapshot);
+                return reply('list', path, { docs: snaps, empty: snaps.length === 0, size: snaps.length });
+            },
+        });
+        const makeCol = (path) => Object.assign(makeQuery(path), { doc: (id) => makeDoc(path + '/' + id) });
         const batch = () => {
             const ops = [];
             return {
-                set: (ref, data) => { ops.push({ op: 'set', path: ref.path, data: copy(data) }); },
+                set: (ref, data, opts) => { ops.push({ op: 'set', path: ref.path, data: copy(data), merge: !!(opts && opts.merge) }); },
                 delete: (ref) => { ops.push({ op: 'delete', path: ref.path }); },
                 commit: () => {
-                    ops.forEach((o) => { calls.push({ ...o, batch: true }); });
+                    ops.forEach((o) => {
+                        const { merge, ...rest } = o;
+                        calls.push(merge ? { ...rest, merge, batch: true } : { ...rest, batch: true });
+                    });
                     calls.push({ op: 'commit' });
                     return reply('commit', undefined, undefined, ops);
                 },
