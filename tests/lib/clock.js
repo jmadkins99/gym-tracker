@@ -13,7 +13,9 @@
 function CLOCK_JS(startMs) {
     const RealDate = Date;
     const t0 = performance.now();
-    const now = () => startMs + (performance.now() - t0);
+    let jump = 0;
+    const now = () => startMs + jump + (performance.now() - t0);
+    window.__advanceClock = (ms) => { jump += ms; };
     function FakeDate(...args) {
         if (!new.target) return new RealDate(now()).toString();
         return args.length === 0 ? new RealDate(Math.floor(now())) : new RealDate(...args);
@@ -52,4 +54,10 @@ function localDate(iso) {
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
 
-module.exports = { setNow, daysAgo, localDate };
+// Moves the running page clock forward, with no reload (a tab left open
+// overnight). Needs setNow to have been called before the page loaded.
+function advanceClock(page, ms) {
+    return page.evaluate((ms) => window.__advanceClock(ms), ms);
+}
+
+module.exports = { setNow, advanceClock, daysAgo, localDate };
