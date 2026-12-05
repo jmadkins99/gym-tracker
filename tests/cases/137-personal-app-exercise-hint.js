@@ -23,6 +23,7 @@ const { launch, attachConsole, waitForApp, waitFor, tap, setNow } = require('../
 const { ACTIVE, goToCard, revealCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
+const { daysAgo } = require('../lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
@@ -108,7 +109,7 @@ async function readCardHint(page, name) {
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         const version = await page.evaluate(() => EXERCISE_CONFIG_VERSION);
         const history = [workoutEntry({
-            date: new Date(Date.parse(NOW) - 86400000).toISOString(), day: 'full-body',
+            date: daysAgo(NOW, 1), day: 'full-body',
             exercises: [{ id: LATERAL, name: 'Lateral Raises', weight: '130', reps: '5' }],
         })];
         await seedPersonalApp(page, { workoutHistory: history });

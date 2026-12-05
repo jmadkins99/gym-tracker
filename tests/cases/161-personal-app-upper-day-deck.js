@@ -18,26 +18,10 @@ const { launch, attachConsole, waitForApp, selectDayType, readDayToggle } = requ
 const { readDeckNames } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq } = require('../lib/assert');
+const { ANTERIOR, POSTERIOR, UPPER, LEGS } = require('../lib/program');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
-const ANTERIOR = [
-    'Chest Flies', 'Low to High Flies', 'High to Low Flies', 'Chest Press',
-    'Tricep Extensions', 'Lateral Raises', 'Overhead Tricep Extensions',
-    'Lu Raises', 'JM Press', 'Leg Extensions', 'Squats',
-];
-const POSTERIOR = [
-    'Recline Curls', 'Preacher Curls', 'Supinations', 'Sagittal Pulldowns',
-    'Frontal Pulldowns', 'Ab Crunches', 'Kelso Shrugs', 'Reverse Wrist Curls',
-    'Wrist Curls', 'Calf Raises', 'Stiff Legged Deadlift',
-];
-const UPPER = [
-    'Recline Curls', 'Preacher Curls', 'Tricep Extensions', 'Lateral Raises',
-    'Overhead Tricep Extensions', 'Chest Flies', 'Low to High Flies', 'High to Low Flies',
-    'Chest Press', 'Supinations', 'Wrist Curls', 'Sagittal Pulldowns', 'Frontal Pulldowns',
-    'Ab Crunches', 'Kelso Shrugs', 'Reverse Wrist Curls', 'Lu Raises', 'JM Press',
-];
-const LEGS = ['Leg Extensions', 'Squats', 'Stiff Legged Deadlift', 'Calf Raises'];
 
 (async () => {
     const server = await start({ root: PERSONAL_APP_ROOT });

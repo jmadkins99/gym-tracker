@@ -27,18 +27,12 @@ const { daysAgo } = require('../lib/clock');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
+const { UPPER } = require('../lib/program');
 const NOW = '2026-11-25T20:00:00-07:00';
 
 const FLIES = 'pecs-transverse-shoulder-adduction';
 const WRIST = 'forearm-wrist-flexion';
 const SQUATS = 'quads-knee-extension-during-hip-flexion';
-
-const UPPER = [
-    'Recline Curls', 'Preacher Curls', 'Tricep Extensions', 'Lateral Raises',
-    'Overhead Tricep Extensions', 'Chest Flies', 'Low to High Flies', 'High to Low Flies',
-    'Chest Press', 'Supinations', 'Wrist Curls', 'Sagittal Pulldowns', 'Frontal Pulldowns',
-    'Ab Crunches', 'Kelso Shrugs', 'Reverse Wrist Curls', 'Lu Raises', 'JM Press',
-];
 
 const upperSession = workoutEntry({
     date: daysAgo(NOW, 3), day: 'upper-2',
@@ -79,9 +73,10 @@ const oldUpper = workoutEntry({
         await tap(page, HISTORY_EDIT);
         await waitFor(page, 'the edit modal', () => !!document.querySelector('.modal [data-field="reps"]'));
         const names = await page.evaluate(() => Array.from(document.querySelectorAll('.modal > div'))
+            .filter(d => d.querySelector('[data-field="reps"]'))
             .map(d => d.firstElementChild && d.firstElementChild.textContent.trim())
             .filter(n => n));
-        eq(names.filter(n => UPPER.includes(n)), UPPER, 'the edit modal lists Upper\'s rows in Upper\'s order');
+        eq(names, UPPER, 'the edit modal lists Upper\'s rows in Upper\'s order');
         await page.evaluate(() => {
             const block = Array.from(document.querySelectorAll('.modal > div')).find(d =>
                 d.firstElementChild && d.firstElementChild.textContent.trim() === 'Chest Flies');

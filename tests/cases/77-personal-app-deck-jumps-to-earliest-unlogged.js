@@ -29,6 +29,7 @@ const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, tap } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
+const { ANTERIOR } = require('../lib/program');
 const {
     ACTIVE, DEFAULT_NS, revealCard, logCard, deckIndex, deckPosition,
     onFinishCard, stepTo, selectDeckDay, isRevealed, waitForDeckToSettle,
@@ -52,8 +53,7 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
         await selectDeckDay(page, 'anterior-2');
 
         const total = parseInt((await deckPosition(page)).split(' ')[2], 10);
-        eq(total, await page.evaluate(() =>
-            getDayMovements(DEFAULT_EXERCISES, 'anterior-2').length),
+        eq(total, ANTERIOR.length,
             'the deck offers exactly the Anterior roster');
 
         // === 1. In order: log 1, land on 2 =============================
