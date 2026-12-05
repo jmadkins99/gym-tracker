@@ -44,6 +44,17 @@ machine; and 14 Chromes at once once failed a case with
 `TEST_JOBS=1` restores strictly sequential behaviour, which is what to reach
 for if a failure looks timing-dependent and you want to rule concurrency out.
 
+**JSX compiled once per run.** The app loads its scripts as `text/babel`, so
+every page load compiled all of them again in the browser (and parsed Babel's
+3 MB). Before the cases start, `run.sh` runs `lib/precompile.js`, which
+compiles them once with the options @babel/standalone itself uses, and
+`lib/server.js` (told by `TEST_COMPILED_DIR`) serves the compiled files and an
+`index.html` that loads them as plain scripts without Babel. Only what the
+tests load changes; the app on disk is untouched. A case that sets `flags` on
+its server, a case run by hand and `TEST_PRECOMPILE=0` all get the page as it
+ships. Measured on the maintainer's PC, full suite: about 295 s before, 212 s
+with the faster report loop alone, 125 to 138 s with the compile too.
+
 **Timeouts and retries.** A case that runs longer than 120 seconds
 (`TEST_CASE_TIMEOUT=n` to change it) is killed along with its Chrome and
 counts as a failure, so one hung case can no longer hang the whole run.
