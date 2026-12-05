@@ -32,60 +32,17 @@ const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
+const { installFakeFirestore } = require('../lib/fakeFirestore');
 const { DEFAULT_NS, revealCard, logCard, selectDeckDay, todayWorkout } = require('../lib/deck');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
-// A Firestore stub that records writes. `users/{uid}/workouts` is nested, so a
-// doc reference needs its own .collection(), and loadAll orders by date.
+// Swaps in a fresh shared fake `firebase` (lib/fakeFirestore.js) and exposes
+// it as window.__fake. Its calls record every write and delete, single or
+// batched.
 const INSTALL_STUB = () => {
-    window.__written = [];
-    window.__stored = new Map();
-    const written = window.__written;
-    const stored = window.__stored;
-    const docsIn = (base) => Array.from(stored.entries())
-        .filter(([p]) => p.indexOf(base + '/') === 0 && p.slice(base.length + 1).indexOf('/') === -1)
-        .map(([p, d]) => ({ id: p.split('/').pop(), data: () => d }));
-    const query = (base, field, dir) => ({
-        orderBy: (f, d) => query(base, f, d),
-        limit: () => query(base, field, dir),
-        get: () => {
-            let rows = docsIn(base);
-            if (field) {
-                rows = rows.slice().sort((a, b) => {
-                    const av = a.data()[field], bv = b.data()[field];
-                    const cmp = av < bv ? -1 : av > bv ? 1 : 0;
-                    return dir === 'desc' ? -cmp : cmp;
-                });
-            }
-            return Promise.resolve({ docs: rows });
-        },
-    });
-    const makeDoc = (p) => ({
-        _path: p,
-        collection: (sub) => makeCol(p + '/' + sub),
-        set: (data) => { written.push({ path: p, data }); stored.set(p, data); return Promise.resolve(); },
-        get: () => Promise.resolve({ exists: stored.has(p), data: () => stored.get(p) }),
-    });
-    const makeCol = (base) => Object.assign(query(base, null, null), {
-        doc: (id) => makeDoc(base + '/' + id),
-    });
-    window.firebase = {
-        firestore: () => ({
-            collection: (name) => makeCol(name),
-            batch: () => {
-                const ops = [];
-                return {
-                    set: (ref, data) => ops.push([ref._path, data]),
-                    delete: () => {},
-                    commit: () => {
-                        ops.forEach(([p, d]) => { written.push({ path: p, data: d }); stored.set(p, d); });
-                        return Promise.resolve();
-                    },
-                };
-            },
-        }),
-    };
+    window.__fake = makeFakeFirestore();
+    window.firebase = window.__fake.firebase;
 };
 
 (async () => {
@@ -95,6 +52,7 @@ const INSTALL_STUB = () => {
         const page = await browser.newPage();
         await page.setViewport({ width: 390, height: 844 });
         const errors = attachConsole(page);
+        await installFakeFirestore(page);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         const roster = await page.evaluate(() => DEFAULT_EXERCISES.map(e => [e.id, e.name]));
         await seedPersonalApp(page, {
@@ -136,13 +94,15 @@ const INSTALL_STUB = () => {
             repo.saveHistory(hist);
 
             const today = new Date(); today.setHours(0, 0, 0, 0);
-            const doc = window.__written
-                .filter((w) => w.path.indexOf('/workouts/') !== -1)
+            const sets = window.__fake.calls
+                .filter((c) => c.op === 'set' && c.path.indexOf('/workouts/') !== -1);
+            const doc = sets
                 .map((w) => w.data)
                 .find((d) => { const t = new Date(d.date); t.setHours(0, 0, 0, 0); return t.getTime() === today.getTime(); });
             const ex = doc ? doc.exercises.filter((e) => e.loggedAt) : [];
             return {
-                docs: window.__written.filter((w) => w.path.indexOf('/workouts/') !== -1).length,
+                docs: sets.length,
+                deletes: window.__fake.calls.filter((c) => c.op === 'delete').length,
                 logged: ex.length,
                 allStarted: ex.every((e) => Object.prototype.hasOwnProperty.call(e, 'startedAt')),
                 allLogged: ex.every((e) => Object.prototype.hasOwnProperty.call(e, 'loggedAt')),
@@ -152,6 +112,7 @@ const INSTALL_STUB = () => {
             };
         }, DEFAULT_NS, INSTALL_STUB.toString());
 
+        eq(saved.deletes, 0, 'saveHistory sent no delete, single or batched, to the cloud');
         ok(saved.docs > 0, 'saveHistory wrote workout documents');
         eq(saved.logged, 3, 'all three deck-logged movements reached the document');
         eq(saved.allStarted, true, 'startedAt survived serialisation');
@@ -183,11 +144,12 @@ const INSTALL_STUB = () => {
         const migrated = await page.evaluate((install) => {
             eval('(' + install + ')()');
             return Promise.resolve(migrateLocalToFirestore({ uid: 'test-uid' })).then(() => {
-                const docs = window.__written
-                    .filter((w) => w.path.indexOf('/workouts/') !== -1)
-                    .map((w) => w.data);
+                const docs = window.__fake.calls
+                    .filter((c) => c.op === 'set' && c.path.indexOf('/workouts/') !== -1)
+                    .map((c) => c.data);
                 const all = docs.reduce((a, d) => a.concat((d.exercises || []).filter((e) => e.loggedAt)), []);
                 return {
+                    deletes: window.__fake.calls.filter((c) => c.op === 'delete').length,
                     docs: docs.length,
                     logged: all.length,
                     both: all.every((e) => !!e.startedAt && !!e.loggedAt),
@@ -196,6 +158,7 @@ const INSTALL_STUB = () => {
             });
         }, INSTALL_STUB.toString());
 
+        eq(migrated.deletes, 0, 'the import sent no delete, single or batched, to the cloud');
         ok(migrated.docs > 0, 'the one-time import wrote workouts');
         ok(migrated.logged >= 3, 'including the deck-logged movements');
         eq(migrated.both, true, 'with both stamps');

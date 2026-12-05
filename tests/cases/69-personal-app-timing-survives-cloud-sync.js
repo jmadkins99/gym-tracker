@@ -39,6 +39,7 @@ const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
+const { installFakeFirestore } = require('../lib/fakeFirestore');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
@@ -47,49 +48,16 @@ const ANCHORED_LOG = '2026-08-28T16:06:00.000Z';
 const UNANCHORED_LOG = '2026-08-28T16:14:00.000Z';
 const UNDEFINED_LOG = '2026-08-28T16:22:00.000Z';
 
-// Installs a fake `firebase` that records every document write, drives the
+// Swaps in the shared fake `firebase` (lib/fakeFirestore.js), drives the
 // three write paths, and reports what they produced. Runs entirely in the page.
 const CLOUD_PROBE = (aStart, aLog, uLog, undefLog) => {
-    const written = [];
-    const stored = new Map();
+    const fake = makeFakeFirestore();
+    window.firebase = fake.firebase;
     const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
-    const makeDoc = (p) => ({
-        set: (data) => { written.push({ path: p, data }); stored.set(p, data); return Promise.resolve(); },
-        delete: () => Promise.resolve(),
-        get: () => Promise.resolve({ exists: stored.has(p), data: () => stored.get(p) }),
-        collection: (name) => makeCol(p + '/' + name),
-        _path: p,
-    });
-    const snapshotOf = (prefix) => ({
-        docs: Array.from(stored.keys())
-            .filter(k => k.indexOf(prefix + '/') === 0)
-            .map(k => ({ data: () => stored.get(k) })),
-    });
-    const makeCol = (p) => ({
-        doc: (id) => makeDoc(p + '/' + id),
-        get: () => Promise.resolve(snapshotOf(p)),
-        orderBy: () => ({ get: () => Promise.resolve(snapshotOf(p)) }),
-    });
-
-    window.firebase = {
-        firestore: () => ({
-            collection: (name) => makeCol(name),
-            batch: () => {
-                const ops = [];
-                return {
-                    set: (ref, data) => { ops.push([ref._path, data]); },
-                    delete: () => {},
-                    commit: () => {
-                        ops.forEach(([p, d]) => { written.push({ path: p, data: d }); stored.set(p, d); });
-                        return Promise.resolve();
-                    },
-                };
-            },
-        }),
-    };
-
-    const workoutDocs = () => written.filter(w => w.path.indexOf('/workouts/') !== -1);
+    const workoutDocs = () => fake.calls
+        .filter(c => c.op === 'set' && c.path.indexOf('/workouts/') !== -1);
+    const deleteCalls = () => fake.calls.filter(c => c.op === 'delete').length;
 
     const workout = {
         date: undefLog,
@@ -136,13 +104,15 @@ const CLOUD_PROBE = (aStart, aLog, uLog, undefLog) => {
         // === 3. First sign-in import ====================================
         // Fresh cloud, workout only on the device, and a different uid so this
         // cannot see anything path 1 wrote.
-        stored.clear();
-        written.length = 0;
+        const deletesAfterSave = deleteCalls();
+        fake.stored.clear();
+        fake.calls.length = 0;
         localStorage.setItem('gym-local:gymWorkoutHistory', JSON.stringify([workout]));
 
         return migrateLocalToFirestore({ uid: 'import-uid' }).then(() => {
             const importDocs = workoutDocs();
             return {
+                deletes: deletesAfterSave + deleteCalls(),
                 savedCount: savedDocs.length,
                 savedPath: savedDoc.path,
                 savedExercises: savedDoc.data.exercises,
@@ -162,6 +132,7 @@ const CLOUD_PROBE = (aStart, aLog, uLog, undefLog) => {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await installFakeFirestore(page);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate(() =>
@@ -215,6 +186,8 @@ const CLOUD_PROBE = (aStart, aLog, uLog, undefLog) => {
             'history logged BEFORE signing in keeps its startedAt on import');
         eq(imported.loggedAt, ANCHORED_LOG,
             'and its loggedAt — this is the path that carries existing sessions up');
+
+        eq(r.deletes, 0, 'no delete, single or batched, reached the cloud');
 
         eq(errors, [], 'no console errors');
         console.log('PASS: session timestamps survive save, load and the first-sign-in import.');
