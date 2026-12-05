@@ -50,14 +50,14 @@ const POSTERIOR = [
     ['biceps-elbow-flexion-with-shoulder-extension', 'Recline Curls'],
     ['biceps-elbow-flexion-with-shoulder-flexion', 'Preacher Curls'],
     ['biceps-wrist-supination', 'Supinations'],
+    ['forearm-wrist-flexion', 'Wrist Curls'],
     ['lats-sagittal-shoulder-extension', 'Sagittal Pulldowns'],
     ['lats-frontal-shoulder-adduction', 'Frontal Pulldowns'],
     ['abs-spinal-flexion', 'Ab Crunches'],
     ['traps-scapular-retraction', 'Kelso Shrugs'],
     ['brachioradialis-elbow-flexion', 'Reverse Wrist Curls'],
-    ['forearm-wrist-flexion', 'Wrist Curls'],
-    ['calves-ankle-extension', 'Calf Raises'],
     ['erectors-spinal-extension', 'Stiff Legged Deadlift'],
+    ['calves-ankle-extension', 'Calf Raises'],
 ];
 
 // The Upper day (v29): every Anterior and Posterior movement but the four leg
