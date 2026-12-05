@@ -526,8 +526,7 @@
         // The days of the current program, in toggle order. Everything that
         // used to hard-code the split reads this instead: the day toggle in
         // Settings (rendered only when there is more than one day to choose
-        // between), the Manage Exercises grouping, and getDefaultDayType, which
-        // alternates through it in this order. Every id here must be a
+        // between) and the Manage Exercises grouping. Every id here must be a
         // `day` some DEFAULT_EXERCISES entry carries, and each needs a line in
         // getWorkoutDayLabel so its workouts are labelled in History.
         //
@@ -538,12 +537,26 @@
         // earlier era used (hence 'full-body', not the Jun–Aug 2026 'fullbody',
         // and 'anterior-2' / 'posterior-2', not the Aug–Sep 2026 'anterior' /
         // 'posterior'), so History never mistakes an old session for a current
-        // one, and getDefaultDayType never alternates off a session from a
-        // program that is gone.
+        // one, and getLockedDayType never locks on a session from a program that
+        // is gone.
         const PROGRAM_DAYS = [
             { id: 'anterior-2', label: 'Anterior' },
             { id: 'posterior-2', label: 'Posterior' },
             { id: 'upper-2', label: 'Upper' },
+        ];
+
+        // The Schedule: the day the app opens on for each weekday, indexed by
+        // Date#getDay (0 is Sunday). Code-owned, never stored, so every synced
+        // device agrees; getDefaultDayType reads it with the LOCAL weekday.
+        // Every id must be in PROGRAM_DAYS.
+        const PROGRAM_SCHEDULE = [
+            'upper-2',     // Sunday
+            'anterior-2',  // Monday
+            'posterior-2', // Tuesday
+            'anterior-2',  // Wednesday
+            'posterior-2', // Thursday
+            'upper-2',     // Friday
+            'upper-2',     // Saturday
         ];
 
         // Display names here are the defaults a fresh install sees. An id names

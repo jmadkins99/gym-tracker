@@ -328,7 +328,7 @@
 
             // The day a load opens on, before any open card is restored: a
             // logged session's day first, then a day picked by hand earlier
-            // today on this device, then the alternation from history.
+            // today on this device, then the Schedule's day for today.
             const pickStartDay = (history) => {
                 const locked = getLockedDayType(history);
                 if (locked) return locked;
@@ -1013,10 +1013,13 @@
                 clearStartTimes();
 
                 // The session is closed, so the lock lifts. Move to the day a
-                // load would now open on, the other one, and drop any pick
+                // load would now open on, the Schedule's for today, and drop any pick
                 // made for the session just submitted, so a reload agrees.
                 todayOnlyStorage.remove('dayPick');
                 showDay(getDefaultDayType(updatedHistory));
+                // The Schedule's day may be the one just submitted, which
+                // showDay leaves alone; the deck still starts it from card one.
+                setDeckIndex(0);
 
                 setShowDayBreakdown(true);
             };

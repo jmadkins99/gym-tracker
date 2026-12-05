@@ -46,13 +46,16 @@
 const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, selectDayType, setNow } = require('../lib/browser');
 const { readDeckNames, readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
+// A Monday, 20:00 Phoenix (after midnight UTC): the Schedule opens on Anterior
+// whatever day the suite runs.
+const NOW = '2026-11-23T20:00:00-07:00';
 
 // The v21 layout: 12 Anterior then 11 Posterior, order 0..22. v26's four (Oct
 // 2026) never existed in v21; they are added, two a day, only so the seed
@@ -163,6 +166,7 @@ async function readSavedConfig(page) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: HISTORY });
 

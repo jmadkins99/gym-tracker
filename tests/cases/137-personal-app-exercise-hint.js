@@ -19,13 +19,16 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, waitFor, tap, setNow } = require('../lib/browser');
 const { ACTIVE, goToCard, revealCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
+// A Monday, 20:00 Phoenix (after midnight UTC): the Schedule opens on Anterior
+// whatever day the suite runs.
+const NOW = '2026-11-23T20:00:00-07:00';
 
 const LATERAL = 'delts-shoulder-abduction-stop-at-90-degrees';
 const HINT = 'cable pin 7, seat 3';
@@ -101,10 +104,11 @@ async function readCardHint(page, name) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         const version = await page.evaluate(() => EXERCISE_CONFIG_VERSION);
         const history = [workoutEntry({
-            date: new Date(Date.now() - 86400000).toISOString(), day: 'full-body',
+            date: new Date(Date.parse(NOW) - 86400000).toISOString(), day: 'full-body',
             exercises: [{ id: LATERAL, name: 'Lateral Raises', weight: '130', reps: '5' }],
         })];
         await seedPersonalApp(page, { workoutHistory: history });
