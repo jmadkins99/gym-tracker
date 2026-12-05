@@ -155,7 +155,9 @@ const scrollHistoryCard = (page, top) => page.evaluate((sel, t) => {
 //                         view (window.pillView), bg, border, afterName }
 //     note,      the footnote text ('* estimated, ...'), or null
 //     text,      the card's whole text, for "this never appears" assertions
-//     edit }     true when the card offers the Edit gear
+//     edit,      true when the card offers the Edit gear
+//     sessions } one { label, data (each row's first line), edit (gear count) }
+//                per session on the card, oldest first
 //
 // Rows come in the card's order. A case that wants one row finds it by name.
 async function readHistoryCard(page, date) {
@@ -207,8 +209,22 @@ async function readHistoryCard(page, date) {
             note: text(note),
             text: card.textContent,
             edit: !!card.querySelector('[aria-label="Edit workout"]'),
+            sessions: Array.from(card.querySelectorAll('.history-item')).map((s) => ({
+                label: s.querySelector('.history-day-label').firstChild.textContent.trim(),
+                data: Array.from(s.querySelectorAll('.history-exercise-data > div:first-child'))
+                    .map((d) => d.textContent.trim()),
+                edit: s.querySelectorAll('[aria-label="Edit workout"]').length,
+            })),
         };
     }, HISTORY_CARD);
+}
+
+// Taps the Edit gear of the `index`th session (0-based) on the shown card.
+async function tapHistoryEdit(page, index) {
+    await waitFor(page, 'session ' + index + "'s Edit gear", (sel, i) =>
+        document.querySelectorAll(sel).length > i, HISTORY_EDIT, index);
+    const gears = await page.$$(HISTORY_EDIT);
+    await tap(page, gears[index]);
 }
 
 // Waits until the shown History card's total reads `total` ('1h 1m'), without
@@ -246,4 +262,4 @@ const flameCardDates = (page) => page.evaluate(() => Array.from(new Set(
     Array.from(document.querySelectorAll('.pr-flame'))
         .map((f) => f.closest('[data-history-date]').getAttribute('data-history-date')))));
 
-module.exports = { flameCardDates, waitForCardTotal, exercisePrs, readHistoryCard, waitForShown, waitForFootEnabled, scrollHistoryCard, HISTORY_CARD, HISTORY_SESSION, HISTORY_EDIT, dateKey, shownDate, footDisabled, historyPress, historyGoTo };
+module.exports = { flameCardDates, waitForCardTotal, exercisePrs, readHistoryCard, waitForShown, waitForFootEnabled, scrollHistoryCard, HISTORY_CARD, HISTORY_SESSION, HISTORY_EDIT, dateKey, shownDate, footDisabled, historyPress, historyGoTo, tapHistoryEdit };
