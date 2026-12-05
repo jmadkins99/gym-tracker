@@ -115,27 +115,16 @@
             return session ? session.day : null;
         }
 
-        // Which day the app opens on: today's, if something is logged and not
-        // yet submitted;
-        // otherwise the day after the most recent session of THIS program, in
-        // PROGRAM_DAYS order (Anterior, Posterior, Anterior, ...); with none
-        // yet, the first day. Derived from history rather than stored, so it
-        // cannot drift and every synced device agrees. Sessions on another
-        // program's days ('full-body', the Aug–Sep 2026 'anterior') are
-        // skipped: alternating off them would hang the new program's first
-        // day on whatever was logged months ago.
+        // Which day the app opens on: today's open session's day if there is
+        // one, otherwise the Schedule's day for today's LOCAL weekday
+        // (PROGRAM_SCHEDULE; never the UTC date). History decides nothing
+        // here beyond the lock, so a skipped day shifts nothing. Derived, not
+        // stored, so every synced device agrees.
         //
-        // A day picked by hand in Settings overrides this until midnight; that
-        // lives in App.jsx, since it is device state rather than history.
+        // A day picked by hand in Settings overrides the Schedule until
+        // midnight; that lives in App.jsx, since it is device state.
         function getDefaultDayType(history = [], date = new Date()) {
-            const locked = getLockedDayType(history, date);
-            if (locked) return locked;
-            const days = PROGRAM_DAYS.map(d => d.id);
-            const latest = history
-                .filter(w => days.includes(w.day))
-                .reduce((best, w) => (!best || new Date(w.date) > new Date(best.date) ? w : best), null);
-            if (!latest) return days[0];
-            return days[(days.indexOf(latest.day) + 1) % days.length];
+            return getLockedDayType(history, date) || PROGRAM_SCHEDULE[date.getDay()];
         }
 
         // Human label for a stored workout's `day`, across every split this app

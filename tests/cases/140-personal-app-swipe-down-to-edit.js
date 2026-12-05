@@ -19,13 +19,16 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, waitFor, waitForPageTime, tap } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, waitFor, waitForPageTime, tap, setNow } = require('../lib/browser');
 const { ACTIVE, swipe, goToCard, revealCard, isRevealed, startAnchors } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
+// A Monday, 20:00 Phoenix (after midnight UTC): the Schedule opens on Anterior
+// whatever day the suite runs.
+const NOW = '2026-11-23T20:00:00-07:00';
 
 const LATERAL = 'delts-shoulder-abduction-stop-at-90-degrees';
 const TRICEPS = 'triceps-elbow-extension';
@@ -80,6 +83,7 @@ async function swipeUpOnOverlay(page) {
         const page = await browser.newPage();
         await page.setViewport({ width: 390, height: 844 });
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         const version = await page.evaluate(() => EXERCISE_CONFIG_VERSION);
         await seedPersonalApp(page, {});

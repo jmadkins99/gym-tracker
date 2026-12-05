@@ -7,12 +7,12 @@
 // start day were worked out at load and whenever history changed — neither of
 // which happens overnight — so the morning after an Anterior session the
 // Settings toggle still read "Today is Anterior", locked, and the first LOG
-// started today's session on Anterior again: the alternation broken by
-// nothing more than not closing the tab.
+// started today's session on Anterior again: the Schedule's new weekday
+// ignored for nothing more than not closing the tab.
 //
 //   1. Log a card on Anterior: locked on Anterior.
 //   2. Move the clock a day forward and bring the tab back to the foreground:
-//      unlocked, on Posterior (the opposite of yesterday), no note.
+//      unlocked, on Posterior (the Schedule's Tuesday), no note.
 //   3. Log a card: a NEW session for today, stamped Posterior, and the toggle
 //      locks on Posterior. Yesterday's session is left as it was.
 //
@@ -32,6 +32,8 @@ const { eq, ok } = require('../lib/assert');
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
 const DAY_MS = 24 * 60 * 60 * 1000;
+// A Monday evening, 20:00 Phoenix: Anterior today, Posterior tomorrow.
+const START = Date.parse('2026-11-23T20:00:00-07:00');
 
 async function setVisibility(page, state) {
     await page.evaluate((s) => {
@@ -49,9 +51,9 @@ const historyLength = (page) => page.evaluate((ns) =>
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.evaluateOnNewDocument(() => {
+        await page.evaluateOnNewDocument((startMs) => {
             const RealDate = Date;
-            let offset = 0;
+            let offset = startMs - RealDate.now();
             class ShiftedDate extends RealDate {
                 constructor(...args) {
                     if (args.length === 0) super(RealDate.now() + offset);
@@ -61,7 +63,7 @@ const historyLength = (page) => page.evaluate((ns) =>
             }
             window.Date = ShiftedDate;
             window.__advanceClock = (ms) => { offset += ms; };
-        });
+        }, START);
 
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: [] });
@@ -71,7 +73,7 @@ const historyLength = (page) => page.evaluate((ns) =>
         await waitForApp(page);
 
         // === 1. Yesterday: a LOG on Anterior ==============================
-        eq((await readDayToggle(page)).active, 'anterior-2', 'with no history the app opens on Anterior');
+        eq((await readDayToggle(page)).active, 'anterior-2', 'on a Monday the app opens on Anterior');
         await revealCard(page);
         ok(await logCard(page), 'logged the first Anterior card');
         await waitFor(page, 'the session to reach history', (ns) =>

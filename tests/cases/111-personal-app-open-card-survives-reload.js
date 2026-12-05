@@ -94,9 +94,14 @@ async function seedAnchor(page, id, dateString) {
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate((ns) =>
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
+        // The clock can't be pinned here (it would restart at every reload,
+        // and this case times across one), so the weekday Schedule would pick
+        // the day. A day picked by hand today stands in for it: Anterior.
+        await page.evaluate((ns) => localStorage.setItem(ns + 'dayPick',
+            JSON.stringify({ date: new Date().toDateString(), day: 'anterior-2' })), NS);
         await reload(page);
 
-        // With no history a fresh load is on Anterior; the session below is
+        // A fresh load is on the day picked above; the session below is
         // Posterior, card three in.
         const defaultDay = 'anterior-2';
         const otherDay = 'posterior-2';

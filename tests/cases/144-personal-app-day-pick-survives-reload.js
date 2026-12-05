@@ -6,7 +6,7 @@
 //      backgrounded tab on its own, and landing back on the other day before
 //      the first set would be the same papercut case 111 fixed for open cards.
 //   2. It lasts until midnight only. A pick stamped yesterday is ignored and
-//      the day comes from history again, so a pick never outlives the session
+//      the day comes from the Schedule again, so a pick never outlives the session
 //      it was made for. It is device-local, like the open-card anchor, and
 //      shares its "today only" storage helper under a key of its own.
 //   3. Switching day forgets the open card. Otherwise its anchor would survive
@@ -19,13 +19,15 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, readDayToggle, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, readDayToggle, selectDayType, setNow } = require('../lib/browser');
 const { activeName, deckPosition, goToCardById, revealCard, isRevealed, startAnchors } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
+// A Monday, 20:00 Phoenix (after midnight UTC): the Schedule says Anterior.
+const NOW = '2026-11-23T20:00:00-07:00';
 
 async function reload(page) {
     await page.reload({ waitUntil: 'networkidle0' });
@@ -38,11 +40,12 @@ async function reload(page) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
+        await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate((ns) => localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
         await reload(page);
-        eq((await readDayToggle(page)).active, 'anterior-2', 'no history: Anterior');
+        eq((await readDayToggle(page)).active, 'anterior-2', 'on a Monday the Schedule says Anterior');
 
         // === 1. Pick Posterior, reload ======================================
         await selectDayType(page, 'posterior-2');
@@ -59,7 +62,7 @@ async function reload(page) {
             localStorage.setItem(ns + 'dayPick', JSON.stringify({ ...raw, date: d.toDateString() }));
         }, NS);
         await reload(page);
-        eq((await readDayToggle(page)).active, 'anterior-2', 'a pick from yesterday is ignored');
+        eq((await readDayToggle(page)).active, 'anterior-2', 'a pick from yesterday is ignored: back to the Schedule day');
 
         // === 3. Switching day forgets the open card =========================
         await goToCardById(page, 'pecs-shoulder-adduction');
