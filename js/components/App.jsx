@@ -537,7 +537,10 @@
                 today.setHours(0, 0, 0, 0);
 
                 const candidates = [];
-                for (let workout of workoutHistory) {
+                // Newest first by timestamp, as getSimplePR reads it, whatever
+                // order the history array is in.
+                const newestFirst = [...workoutHistory].sort((a, b) => new Date(b.date) - new Date(a.date));
+                for (let workout of newestFirst) {
                     const workoutDate = new Date(workout.date);
                     workoutDate.setHours(0, 0, 0, 0);
 
@@ -557,8 +560,8 @@
                 // newest entry with reps AND weight; a newer reps-only entry
                 // would pair its reps with a bump earned in an older session.
                 // With none complete, the loop below falls back as before.
-                const complete = candidates.find(c => (c.type || 'standard') === 'standard' && isValidExercise(c));
-                if (complete) return complete;
+                const complete = getPreviousCompleteExercise(exerciseId, workoutHistory);
+                if (complete && (complete.type || 'standard') === 'standard') return complete;
 
                 for (let candidate of candidates) {
                     if (candidate.type === 'assault-bike') {

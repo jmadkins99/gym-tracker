@@ -15,11 +15,14 @@
 //      weight (marked as a suggestion) and the reps control is on the range's
 //      start, not the newer entry's reps + 1.
 //   2. Same with a newer "NA" weight, and with no bump earned (Rep target +1).
-//   3. Ordinary history (complete entries only) is unchanged: the newest one.
+//   3. History stored oldest-first reads the same sessions as newest-first.
+//   4. Ordinary history (complete entries only) is unchanged: the newest one.
 //
 // To verify this test is real: in App.jsx's getPreviousWorkout, make the
 // standard branch accept any entry with reps (drop the weight requirement).
-// (1) and (2) fail on the "Last:" line.
+// (1) and (2) fail on the "Last:" line. Sort the candidates by array order
+// again (drop the sort in getPreviousWorkout and in getPreviousCompleteExercise's
+// caller): (4) fails.
 
 const path = require('path');
 const { start } = require('../lib/server');
@@ -62,7 +65,9 @@ async function readCard(page, history) {
         const top = String(range.max);
         const bumped = (await readCard(page, [entry(3, '130', top)])).weight;
         eq(Number(bumped) > 130, true, 'the top of the range earns a weight bump (' + bumped + ')');
-        const start0 = (await readCard(page, [entry(3, '130', top)])).reps;
+        // The Rep target when the weight goes up is the range's start (one above its min, the failed-set bottom),
+        // taken from the seeded range, not read back from the card.
+        const start0 = String(range.min + 1);
 
         const want = { last: 'Last: 130lbs × ' + top, weight: bumped, reps: start0, suggested: true };
 
@@ -76,6 +81,12 @@ async function readCard(page, history) {
         eq(await readCard(page, [entry(1, '', '2'), entry(3, '130', mid)]),
             { last: 'Last: 130lbs × ' + mid, weight: '130', reps: top, suggested: true },
             '1b. with no bump earned, the Rep target is the older entry reps + 1');
+
+        // History stored oldest-first (an imported backup): same session read.
+        eq(await readCard(page, [entry(3, '130', top), entry(1, '', '3')]), want,
+            '4. oldest-first history: Last, Rep target and weight still read the newest complete session');
+        eq((await readCard(page, [entry(3, '130', top), entry(1, '120', '3')])).last,
+            'Last: 120lbs × 3', '4b. oldest-first complete entries: the newest by date is "Last:"');
 
         const plain = await readCard(page, [entry(1, '120', '3'), entry(3, '130', top)]);
         eq(plain.last, 'Last: 120lbs × 3', '3. complete entries: the newest one is "Last:"');

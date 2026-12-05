@@ -2,7 +2,7 @@
 // ----------------------
 // A logged card says what actually happened (ticket #93). Log 5 reps on Chest
 // Flies (default range 3-6, so last 4 opens at 5), then raise the range in
-// Settings storage to 8-10 while the workout is still open. Back on the card,
+// Settings > Manage Exercises (through the real UI) to 8-10 while the workout is still open. Back on the card,
 // the large "x N reps" line and the disabled reps dropdown must both show 5,
 // even though 5 is no longer an offered option. Before the fix the dropdown
 // fell back to its first option (8) and disagreed with the line.
@@ -15,7 +15,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, setNow } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, selectDayType, setNow, openManageExercises, closeSettings, tap, waitFor } = require('../lib/browser');
 const { ACTIVE, readDeckCard, logCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry, ex } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -37,6 +37,29 @@ const reps = (page) => page.evaluate((sel) => {
     };
 }, ACTIVE);
 
+// Native setter + change event: React ignores a plain `.value =` assignment.
+async function choose(page, id, field, value) {
+    await page.evaluate((id, field, value) => {
+        const select = document.querySelector(
+            `.exercise-row[data-exercise-id="${id}"] select[data-field="${field}"]`);
+        Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set.call(select, value);
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+    }, id, field, value);
+}
+
+async function setRange(page, id, min, max) {
+    const row = `.exercise-row[data-exercise-id="${id}"] button`;
+    await tap(page, row, { text: 'Edit' });
+    await waitFor(page, 'the rep range fields', (id) => !!document.querySelector(
+        `.exercise-row[data-exercise-id="${id}"] select[data-field="repMin"]`), id);
+    await choose(page, id, 'repMin', String(min));
+    await choose(page, id, 'repMax', String(max));
+    await tap(page, row, { text: 'Save' });
+    await waitFor(page, 'the row to leave edit mode', (id) =>
+        Array.from(document.querySelectorAll(`.exercise-row[data-exercise-id="${id}"] button`))
+            .some(b => b.textContent.trim() === 'Edit'), id);
+}
+
 (async () => {
     const server = await start({ root: ROOT });
     const browser = await launch();
@@ -56,11 +79,12 @@ const reps = (page) => page.evaluate((sel) => {
         await readDeckCard(page, 'Chest Flies');
         ok(await logCard(page, { waitForAutoAdvance: false }), 'LOG saved 5 reps');
 
-        // Range raised while the workout is open.
-        await seedExerciseConfig(page, { overrides: { [FLIES]: { repMin: 8, repMax: 10 }, [LU]: { repMin: 8, repMax: 10 } } });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
-        await selectDayType(page, 'anterior-2');
+        // Range raised in Settings while the workout is open, then back to the card.
+        await openManageExercises(page);
+        await setRange(page, FLIES, 8, 10);
+        await setRange(page, LU, 8, 10);
+        await tap(page, '.modal .modal-btn', { text: /Back to Settings/ });
+        await closeSettings(page);
 
         await readDeckCard(page, 'Chest Flies');
         const logged = await reps(page);
