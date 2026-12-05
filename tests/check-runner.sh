@@ -239,7 +239,7 @@ kill "$HOLDER" 2>/dev/null; rm -rf "$LOCK"
 
 echo "two cases sharing a number are refused before anything runs"
 mkdir -p "$WORK/dupes"
-for f in 05-first 05-second 06-other; do echo 'process.exit(0)' > "$WORK/dupes/$f.js"; done
+for f in 05-first 05-second 06-other; do echo "require('fs').appendFileSync(process.env.SELFTEST_MARKER, 'ran\n')" > "$WORK/dupes/$f.js"; done
 sleep 60 & HOLDER=$!
 write_lock kanban "$HOLDER" "$(date +%s)"
 for mode in "plain:bash run.sh" "filtered:bash run.sh 06" "list:TEST_CASES=06-other bash run.sh" "sharded:TEST_SHARD=1/2 bash run.sh"; do
@@ -359,6 +359,27 @@ grep -q "^RESULT: PASS" "$WORK/out-chrome/04-after-crash.log" && ok "the next ca
 
 echo "the app's JSX is compiled once per run for the cases (lib/precompile.js)"
 node check-precompile.js > "$WORK/precompile.out" 2>&1 && ok "check-precompile.js passes" || { cat "$WORK/precompile.out"; fail "check-precompile.js failed"; }
+
+# check-precompile.js sets TEST_COMPILED_DIR itself, so it cannot tell whether
+# run.sh hands the folder to the cases. Run the real run.sh (no TEST_CASES_DIR,
+# which skips the compile) with a `node` shim that stands in for the one case
+# it picks: it records what that case would have seen and passes.
+mkdir -p "$WORK/shim"
+REAL_NODE=$(command -v node)
+cat > "$WORK/shim/node" <<EOF
+#!/usr/bin/env bash
+case "\$1" in
+    cases/*.js|*/cases/*.js)
+        { echo "dir=\${TEST_COMPILED_DIR:-}"; [ -n "\${TEST_COMPILED_DIR:-}" ] && ls "\$TEST_COMPILED_DIR/files" 2>/dev/null | head -1 | sed 's/^/file=/'; } > "$WORK/shim-seen"
+        exit 0 ;;
+esac
+exec "$REAL_NODE" "\$@"
+EOF
+chmod +x "$WORK/shim/node"
+PATH="$WORK/shim:$PATH" TEST_OUT_DIR="$WORK/out-precompiled" TEST_LOCK_FILE="$LOCK" TEST_LOCK_POLL=0.2 TEST_JOBS=1 \
+    bash run.sh 165 > "$WORK/precompiled.out" 2>&1
+SEEN_DIR=$(sed -n 's/^dir=//p' "$WORK/shim-seen" 2>/dev/null)
+{ [ -n "$SEEN_DIR" ] && grep -q '^file=' "$WORK/shim-seen"; } && ok "run.sh hands the compiled folder (with files in it) to a case through TEST_COMPILED_DIR" || fail "a case saw no usable TEST_COMPILED_DIR ($(cat "$WORK/shim-seen" 2>/dev/null))"
 
 echo "the real machine-wide lock was never touched"
 # A live suite may legitimately finish and release its lock while this runs, so
