@@ -77,6 +77,23 @@ if [ -n "${TEST_SHARD+x}" ]; then
     fi
 fi
 
+# Duplicate-number guard: refuse when two case files share a number prefix.
+# Parallel branches can each pick "the next free number" and collide only at
+# the merge. It checks the whole cases folder before any selection, so every
+# mode refuses (filtered, TEST_SHARD, TEST_CASES), and it runs before the
+# lock, the output folder and Chrome, so a refusal touches none of them.
+DUPES="$(for f in "$CASES_DIR"/*.js; do
+             b="$(basename "$f")"; n="${b%%[!0-9]*}"
+             [ -n "$n" ] && echo "$((10#$n)) $b"
+         done | sort -k1,1n -k2 | awk -v dir="$CASES_DIR" '{n=$1; sub(/^[0-9]+ /, ""); c[n]++; f[n]=f[n] "\n  " dir "/" $0}
+             END {for (k in c) if (c[k] > 1) printf "Case number %s is used by %d files:%s\n", k, c[k], f[k]}')"
+if [ -n "$DUPES" ]; then
+    echo "Duplicate case numbers; renumber one file in each group:"
+    printf '%b\n' "$DUPES"
+    echo "Nothing was run."
+    exit 1
+fi
+
 # TEST_CASES guard: refuse before anything runs. Set-but-empty, or naming a
 # case that has no file in the cases folder, is an error, not "run everything".
 if [ -n "$ONLY_SET" ]; then
