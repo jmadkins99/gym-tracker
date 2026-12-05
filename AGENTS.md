@@ -17,7 +17,7 @@ says.
 If a change has something the E2E tests can't verify (how it looks or feels),
 screenshot the changed screens at phone and desktop sizes and show them to
 Josh as the root AGENTS.md says (Showing Josh screenshots). Wait for his OK
-before pushing; a change the tests fully cover needs no check.
+before the PR is marked ready or merged; a change the tests fully cover needs no check.
 
 Serve the app with this command, and stop the server once he has replied:
 
