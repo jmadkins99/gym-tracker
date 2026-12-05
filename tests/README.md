@@ -411,7 +411,12 @@ id has it removed.
 ## How to add a new test
 
 1. Create `cases/06-something-meaningful.js`. Use an existing case as a
-   template — the boilerplate is small (~50 lines).
+   template — the boilerplate is small (~50 lines). Pick a number no file in
+   `cases/` uses: `run.sh` refuses to start, in every mode (filtered,
+   `TEST_SHARD`, `TEST_CASES`), when two files share a number prefix, and
+   lists each file involved. It starts no case and no Chrome and takes no
+   test lock. Parallel branches can pick the same "next free" number, so
+   expect this on a merge, and renumber one of them.
 2. Decide what invariant your test locks down. Write the description at
    the top of the file as a `// What this test covers` comment. The
    description matters as much as the code: when this test fails in
@@ -493,6 +498,7 @@ tests/
 │   ├── server.js      (tiny static HTTP server)
 │   ├── slot-chrome.js (a run.sh slot's long-lived Chrome)
 │   └── state.js       (localStorage seed helpers)
+├── tools/             (not tests: screens.js, the Screenshot check script, and its example module)
 ├── cases/             (each file is one test; runs independently)
 ├── selftest-cases/    (fake cases for check-runner.sh: pass, fail, flaky)
 ├── selftest-chrome-cases/ (real-Chrome cases for check-runner.sh: storage isolation, a crashed Chrome)
@@ -507,6 +513,24 @@ node cases/03-personal-app-default-matches-last.js
 ```
 
 That's useful when iterating on a single test.
+
+## Screenshot script
+
+`tools/screens.js` serves the app on its own free port, seeds the `gym-local:`
+namespace, walks a list of screens and writes a phone (390x844, DPR 2) and a
+desktop (1280x900) PNG of each, printing every path. It stops its server and
+Chrome even when a screen fails, never touches real data, and does not take
+the test lock. It is not a case: `run.sh` only runs `cases/`.
+
+```bash
+node tests/tools/screens.js <out-dir> <screens-module>
+node tests/tools/screens.js /tmp/shots tests/tools/screens.example.js
+```
+
+The screens module (see `tools/screens.example.js` and the header of
+`screens.js`) exports `{ seed: { workoutHistory, exerciseConfig }, screens:
+[{ name, run? }] }`, the same form as public-gym-app's script. Files are
+`NN-<name>-<size>.png`.
 
 ## Why no test framework?
 

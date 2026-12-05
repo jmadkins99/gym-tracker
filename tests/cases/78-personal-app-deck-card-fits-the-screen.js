@@ -19,6 +19,13 @@
 // Scaling is a safety net, not a design, so this checks it stays idle at normal
 // phone sizes and only engages on a short screen.
 //
+// The card measured is the tallest one the app can show: a heavy two-sided
+// plate-loaded exercise (Chest Flies, set to plate-two-sided here, with a
+// 287.5 lb history), whose breakdown lists two Warmup rows and a Top set,
+// each with its own plates. A pin-loaded card has no warmup rows and is much
+// shorter, so measuring one would prove nothing about overflow. The case
+// asserts those three rows are on the card before it measures anything.
+//
 // The assertion that matters is NOT "the element is at the right coordinates".
 // card-body clips, so an element can measure perfectly and still be invisible.
 // It asks whether the field lies inside the clip — a distinction that hid a real
@@ -28,17 +35,18 @@
 const path = require('path');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp } = require('../lib/browser');
-const { seedPersonalApp } = require('../lib/state');
+const { seedPersonalApp, seedExerciseConfig } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 const { ACTIVE, DEFAULT_NS, revealCard, swipe, activeName, selectDeckDay } = require('../lib/deck');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
-// A small phone, a normal one, and a big one. The first is the one that has to
-// scale; the others must not.
+// A small phone, a normal one, and a big one. The tallest (plate-loaded) card
+// needs scaling on the first two (iPhone 13 wants 492px of 471px); the big one
+// must not.
 const DEVICES = [
     ['iPhone SE', 375, 667, true],
-    ['iPhone 13', 390, 844, false],
+    ['iPhone 13', 390, 844, true],
     ['Pixel 7', 412, 915, false],
 ];
 
@@ -53,14 +61,19 @@ const DEVICES = [
             await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
 
             // A heavy plate-loaded machine: the tallest the breakdown ever
-            // gets, because every set lists its own plates.
+            // gets, because every set lists its own plates. Chest Flies is
+            // the first card of anterior-2 and is pin-loaded by default, so
+            // it is switched to plate-two-sided below.
             await seedPersonalApp(page, {
                 workoutHistory: [{
                     date: new Date(Date.now() - 86400000).toISOString(),
                     day: 'anterior', week: 1, submitted: true, plateauBusters: [],
-                    exercises: [{ id: 'pecs-transverse-shoulder-adduction-with-elbow-extension', name: 'Chest Press', category: 'Anterior',
+                    exercises: [{ id: 'pecs-transverse-shoulder-adduction', name: 'Chest Flies', category: 'Anterior',
                                   type: 'standard', weight: '287.5', reps: '6' }],
                 }],
+            });
+            await seedExerciseConfig(page, {
+                overrides: { 'pecs-transverse-shoulder-adduction': { loadType: 'plate-two-sided' } },
             });
             await page.evaluate((ns) =>
                 localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), DEFAULT_NS);
@@ -85,6 +98,8 @@ const DEVICES = [
                     return r.top >= stage.top - 1 && r.bottom <= stage.bottom + 1;
                 };
                 return {
+                    breakdownLabels: [...slot.querySelectorAll('.breakdown-label')]
+                        .map(e => e.textContent.replace(/\d+%$/, '').trim()),
                     open: !!slot.querySelector('.card-open'),
                     overflowY: getComputedStyle(body).overflowY,
                     // Deliberately NOT measuring scrollHeight or scrollTop
@@ -112,6 +127,8 @@ const DEVICES = [
             }, ACTIVE);
 
             eq(m.open, true, `[${label}] the card is open`);
+            eq(m.breakdownLabels.join('|'), 'Warmup|Warmup|Top set',
+                `[${label}] the card is plate-loaded and shows its warmup rows`);
             eq(m.overflowY, 'hidden',
                 `[${label}] the card body never scrolls — a scroller here fights the swipe`);
 

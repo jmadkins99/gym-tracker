@@ -52,7 +52,7 @@ async function expectUpgraded(page, label) {
     const saved = await readSaved(page);
     const version = await page.evaluate(() => EXERCISE_CONFIG_VERSION);
     eq(saved.version, version, `${label}: stamped with the current version`);
-    eq(version, 29, `${label}: that version is 29`);
+    eq(version, 30, `${label}: that version is 30`);
     eq(Object.values(saved.byId).filter(e => e.days && 'upper-2' in e.days).length, 18,
         `${label}: 18 movements are on Upper`);
     eq(saved.byId[FLIES].name, 'My Flies', `${label}: the rename is kept`);
@@ -124,7 +124,7 @@ async function expectUpgraded(page, label) {
         // The import alone stamped the saved roster current and gave it Upper,
         // before any edit or reload could.
         const stamped = await readSaved(page);
-        eq(stamped.version, 29, 'the import itself saved the roster stamped v29');
+        eq(stamped.version, 30, 'the import itself saved the roster stamped v30');
         eq(Object.values(stamped.byId).filter(e => e.days && 'upper-2' in e.days).length, 18,
             'with Upper on 18 movements');
         const upperNow = await readDeckNames(page);

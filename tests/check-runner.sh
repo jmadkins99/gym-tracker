@@ -237,6 +237,21 @@ runner refused TEST_CASES= bash run.sh
 [ "$(lock_pid)" = "$HOLDER" ] && ok "the holder's lock is untouched" || fail "refused run changed the lock"
 kill "$HOLDER" 2>/dev/null; rm -rf "$LOCK"
 
+echo "two cases sharing a number are refused before anything runs"
+mkdir -p "$WORK/dupes"
+for f in 05-first 05-second 06-other; do echo 'process.exit(0)' > "$WORK/dupes/$f.js"; done
+sleep 60 & HOLDER=$!
+write_lock kanban "$HOLDER" "$(date +%s)"
+for mode in "plain:bash run.sh" "filtered:bash run.sh 06" "list:TEST_CASES=06-other bash run.sh" "sharded:TEST_SHARD=1/2 bash run.sh"; do
+    label="dupes-${mode%%:*}"; cmd="${mode#*:}"
+    # shellcheck disable=SC2086
+    runner "$label" TEST_CASES_DIR="$WORK/dupes" $cmd
+    { [ "$CODE" != 0 ] && has "$label" "05-first.js" && has "$label" "05-second.js" && ! has "$label" "06-other.js"; } && ok "$label run refused, naming both files" || fail "$label run not refused or files not named (exit $CODE)"
+    { ! has "$label" "Waiting" && [ ! -e "$WORK/out-$label" ] && [ ! -e "$WORK/marker-$label" ]; } && ok "$label run did not wait, start a case or touch the output folder" || fail "$label run waited, ran or wrote output"
+done
+[ "$(lock_pid)" = "$HOLDER" ] && ok "the holder's lock is untouched by the refusals" || fail "duplicate refusal changed the lock"
+kill "$HOLDER" 2>/dev/null; rm -rf "$LOCK"
+
 echo "a stale lock is taken over"
 sleep 0.1 & DEAD=$!; wait "$DEAD" 2>/dev/null
 write_lock kanban "$DEAD" "$(( $(date +%s) - 3600 ))"
