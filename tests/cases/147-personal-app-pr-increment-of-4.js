@@ -122,13 +122,8 @@ async function importBackup(page, backup) {
         return 'ok';
     }, JSON.stringify(backup));
     eq(fed, 'ok', 'fed the backup to the Settings file input');
-    // importData saves the restored config with no version key, so that is the
-    // sign the FileReader has landed.
-    await waitFor(page, 'the imported config to be saved', (ns) => {
-        const cfg = JSON.parse(localStorage.getItem(ns + 'gymExerciseConfig'));
-        return !!cfg && cfg.version === undefined;
-    }, NS);
-    // Importing closes Settings by itself.
+    // Importing saves the migrated config and then closes Settings by itself,
+    // which is the sign the FileReader has landed.
     await waitFor(page, 'Settings to close after the import', () => !document.querySelector('.modal'));
 }
 

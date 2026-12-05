@@ -16,8 +16,8 @@
 //   3. Log a card: a NEW session for today, stamped Posterior, and the toggle
 //      locks on Posterior. Yesterday's session is left as it was.
 //
-// The clock is lib/clock.js's setNow, moved on by advanceClock, and the
-// return to the foreground is a dispatched visibilitychange, as in case 66.
+// The clock is lib/clock.js's setNow, moved on by backgroundFor, which also
+// brings the tab back to the foreground with a visibilitychange.
 //
 // To verify this test is real: remove the visibilitychange listener that
 // refreshes App's `today`. (2) fails on the lock.
@@ -25,7 +25,7 @@
 const path = require('path');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, readDayToggle, waitFor, setNow } = require('../lib/browser');
-const { advanceClock } = require('../lib/clock');
+const { backgroundFor } = require('../lib/clock');
 const { ACTIVE, activeName, revealCard, logCard, todayWorkout } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -35,13 +35,6 @@ const NS = 'gym-local:';
 const DAY_MS = 24 * 60 * 60 * 1000;
 // A Monday evening, 20:00 Phoenix: Anterior today, Posterior tomorrow.
 const START = '2026-11-23T20:00:00-07:00';
-
-async function setVisibility(page, state) {
-    await page.evaluate((s) => {
-        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s });
-        document.dispatchEvent(new Event('visibilitychange'));
-    }, state);
-}
 
 const historyLength = (page) => page.evaluate((ns) =>
     JSON.parse(localStorage.getItem(ns + 'gymWorkoutHistory') || '[]').length, NS);
@@ -71,9 +64,7 @@ const historyLength = (page) => page.evaluate((ns) =>
         eq([toggle.active, toggle.locked], ['anterior-2', true], 'locked on Anterior');
 
         // === 2. Overnight, without a reload ===============================
-        await setVisibility(page, 'hidden');
-        await advanceClock(page, DAY_MS);
-        await setVisibility(page, 'visible');
+        await backgroundFor(page, DAY_MS);
         // The listener only sets App's `today`; the day switch follows in a
         // render, so wait for the deck to be rebuilt on Posterior's first card.
         await waitFor(page, 'the deck to roll over to Posterior', (sel) => {

@@ -663,7 +663,7 @@
                 // Schedule has already chosen it. A card that is not on it (an
                 // anchor from the other day, or a movement opened on a day
                 // that is no longer the active one) has nothing to resume here.
-                if (!getMovementDays(exercise).includes(day)) return;
+                if (!isOnDay(exercise, day)) return;
                 const restoreDay = day;
 
                 // The deck's own list, so the index lands on the right card

@@ -80,9 +80,10 @@ const session = workoutEntry({
             const card = await readHistoryCard(page, session.date);
             eq(card.label, 'Upper', `${when}: History shows the Upper session`);
             ok(card.rows.length === 18, `${when}: with its 18 rows`);
-            const rows = await page.evaluate((ns) => JSON.parse(localStorage.getItem(ns + 'gymWorkoutHistory'))[0]
-                .exercises.filter(e => e.weight).map(e => [e.id, e.weight, e.reps]), 'gym-local:');
-            eq(rows, [[FLIES, '45', '5'], [LU, '20', '8'], [JM, '30', '10']], `${when}: the session's weights and reps`);
+            const shown = Object.fromEntries(card.rows.map(r => [r.name, r.data]));
+            eq([shown['Chest Flies'], shown['Lu Raises'], shown['JM Press'], shown['Recline Curls']],
+                ['45lbs × 5', '20lbs × 8', '30lbs × 10', 'NA'],
+                `${when}: History shows the session's weights and reps, and NA for a movement not logged`);
             await bottomNav(page, 'Workout');
             if (when === 'after the import') {
                 await page.reload({ waitUntil: 'networkidle0' });
