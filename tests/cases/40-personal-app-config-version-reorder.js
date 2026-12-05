@@ -91,14 +91,14 @@ const EXPECTED_POSTERIOR = [
     'Recline Curls',
     'Preacher Curls',
     'Supinations',            // v26, arrives via the migration
+    'Wrist Curls',            // v26, arrives via the migration
     'Sagittal Pulldowns',
     'Frontal Pulldowns',
     'Ab Crunches',
     'Kelso Shrugs',
     'Reverse Wrist Curls',    // v26, a new id: NOT the seed's retired reverse-wrist-curls
-    'Wrist Curls',            // v26, arrives via the migration
-    'Calf Raises',
     'Stiff Legged Deadlift',
+    'Calf Raises',
 ];
 // The seed's Transverse Rows and Hip Adduction are retired in v28 and drop,
 // like the wrist pair.
@@ -155,15 +155,15 @@ const EXPECTED_POSTERIOR = [
         // Match on the name element, not the row's textContent: the row also
         // holds a <select> whose textContent is every option label.
         const rowIndex = () => page.evaluate(() => Array.from(document.querySelectorAll('.exercise-row'))
-            .findIndex(r => r.querySelector('.exercise-row-name')?.textContent.trim() === 'Stiff Legged Deadlift'));
+            .findIndex(r => r.querySelector('.exercise-row-name')?.textContent.trim() === 'Calf Raises'));
         const before = await rowIndex();
         const up = (await page.evaluateHandle((i) => Array.from(document.querySelectorAll('.exercise-row')[i]
             .querySelectorAll('button')).find(b => b.textContent.trim() === '↑') || null, before)).asElement();
-        ok(up, 'Stiff Legged Deadlift has an up arrow in Manage Exercises');
+        ok(up, 'Calf Raises has an up arrow in Manage Exercises');
         await tap(page, up);
-        await waitFor(page, 'Stiff Legged Deadlift to move up a row', (i) =>
+        await waitFor(page, 'Calf Raises to move up a row', (i) =>
             Array.from(document.querySelectorAll('.exercise-row')).findIndex(r =>
-                r.querySelector('.exercise-row-name')?.textContent.trim() === 'Stiff Legged Deadlift') === i - 1, before);
+                r.querySelector('.exercise-row-name')?.textContent.trim() === 'Calf Raises') === i - 1, before);
 
         await page.reload({ waitUntil: 'networkidle0' });
         await waitForApp(page);

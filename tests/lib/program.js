@@ -9,9 +9,9 @@ const ANTERIOR = [
     'Lu Raises', 'JM Press', 'Leg Extensions', 'Squats',
 ];
 const POSTERIOR = [
-    'Recline Curls', 'Preacher Curls', 'Supinations', 'Sagittal Pulldowns',
-    'Frontal Pulldowns', 'Ab Crunches', 'Kelso Shrugs', 'Reverse Wrist Curls',
-    'Wrist Curls', 'Calf Raises', 'Stiff Legged Deadlift',
+    'Recline Curls', 'Preacher Curls', 'Supinations', 'Wrist Curls',
+    'Sagittal Pulldowns', 'Frontal Pulldowns', 'Ab Crunches', 'Kelso Shrugs',
+    'Reverse Wrist Curls', 'Stiff Legged Deadlift', 'Calf Raises',
 ];
 const UPPER = [
     'Recline Curls', 'Preacher Curls', 'Tricep Extensions', 'Lateral Raises',

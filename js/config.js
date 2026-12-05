@@ -521,7 +521,7 @@
         // a fresh install only. Getting a rename
         // onto an existing device is a Settings job here; on Jessi's side it
         // needs a one-time JESSI_REV<N>_* pass. A pure reorder needs neither.
-        const EXERCISE_CONFIG_VERSION = 29;
+        const EXERCISE_CONFIG_VERSION = 30;
 
         // The days of the current program, in toggle order. Everything that
         // used to hard-code the split reads this instead: the day toggle in
@@ -594,14 +594,14 @@
             { id: 'biceps-elbow-flexion-with-shoulder-extension', name: 'Recline Curls', category: 'Posterior', days: { 'posterior-2': 0, 'upper-2': 0 }, type: 'standard', loadType: 'pin' },
             { id: 'biceps-elbow-flexion-with-shoulder-flexion', name: 'Preacher Curls', category: 'Posterior', days: { 'posterior-2': 1, 'upper-2': 1 }, type: 'standard', loadType: 'pin' },
             { id: 'biceps-wrist-supination', name: 'Supinations', category: 'Posterior', days: { 'posterior-2': 2, 'upper-2': 9 }, type: 'standard', loadType: 'pin' },
-            { id: 'lats-sagittal-shoulder-extension', name: 'Sagittal Pulldowns', category: 'Posterior', days: { 'posterior-2': 3, 'upper-2': 11 }, type: 'standard', loadType: 'pin' },
-            { id: 'lats-frontal-shoulder-adduction', name: 'Frontal Pulldowns', category: 'Posterior', days: { 'posterior-2': 4, 'upper-2': 12 }, type: 'standard', loadType: 'pin' },
-            { id: 'abs-spinal-flexion', name: 'Ab Crunches', category: 'Posterior', days: { 'posterior-2': 5, 'upper-2': 13 }, type: 'standard', loadType: 'pin' },
-            { id: 'traps-scapular-retraction', name: 'Kelso Shrugs', category: 'Posterior', days: { 'posterior-2': 6, 'upper-2': 14 }, type: 'standard', loadType: 'pin' },
-            { id: 'brachioradialis-elbow-flexion', name: 'Reverse Wrist Curls', category: 'Posterior', days: { 'posterior-2': 7, 'upper-2': 15 }, type: 'standard', loadType: 'pin' },
-            { id: 'forearm-wrist-flexion', name: 'Wrist Curls', category: 'Posterior', days: { 'posterior-2': 8, 'upper-2': 10 }, type: 'standard', loadType: 'pin' },
-            { id: 'calves-ankle-extension', name: 'Calf Raises', category: 'Posterior', days: { 'posterior-2': 9 }, type: 'standard', loadType: 'pin' },
-            { id: 'erectors-spinal-extension', name: 'Stiff Legged Deadlift', category: 'Posterior', days: { 'posterior-2': 10 }, type: 'standard', loadType: 'pin' }
+            { id: 'lats-sagittal-shoulder-extension', name: 'Sagittal Pulldowns', category: 'Posterior', days: { 'posterior-2': 4, 'upper-2': 11 }, type: 'standard', loadType: 'pin' },
+            { id: 'lats-frontal-shoulder-adduction', name: 'Frontal Pulldowns', category: 'Posterior', days: { 'posterior-2': 5, 'upper-2': 12 }, type: 'standard', loadType: 'pin' },
+            { id: 'abs-spinal-flexion', name: 'Ab Crunches', category: 'Posterior', days: { 'posterior-2': 6, 'upper-2': 13 }, type: 'standard', loadType: 'pin' },
+            { id: 'traps-scapular-retraction', name: 'Kelso Shrugs', category: 'Posterior', days: { 'posterior-2': 7, 'upper-2': 14 }, type: 'standard', loadType: 'pin' },
+            { id: 'brachioradialis-elbow-flexion', name: 'Reverse Wrist Curls', category: 'Posterior', days: { 'posterior-2': 8, 'upper-2': 15 }, type: 'standard', loadType: 'pin' },
+            { id: 'forearm-wrist-flexion', name: 'Wrist Curls', category: 'Posterior', days: { 'posterior-2': 3, 'upper-2': 10 }, type: 'standard', loadType: 'pin' },
+            { id: 'calves-ankle-extension', name: 'Calf Raises', category: 'Posterior', days: { 'posterior-2': 10 }, type: 'standard', loadType: 'pin' },
+            { id: 'erectors-spinal-extension', name: 'Stiff Legged Deadlift', category: 'Posterior', days: { 'posterior-2': 9 }, type: 'standard', loadType: 'pin' }
         ];
 
         // Retired from logging: `body-weight-squats`, `burpee-jump-tucks`, and
