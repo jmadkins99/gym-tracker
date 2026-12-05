@@ -25,15 +25,23 @@ The set of days and the movements on each that the app currently trains. Earlier
 _Avoid_: Routine (fine in conversation, but not as a name for the thing in the app)
 
 **Split**:
-How the program divides its movements across days, e.g. Full Body (one day) or Anterior/Posterior (two).
+How the program divides its movements across days, e.g. Full Body (one day) or Anterior/Posterior/Upper (three).
 
 **Day**:
-One named group of movements in the program; each session trains exactly one day.
+One named group of movements in the program, in its own order; each session trains exactly one day. A movement can be on more than one day and is still one movement: its history, Rep target, PR streak and settings are shared across every day it is on.
 _Avoid_: Day type, workout type
 
 **Anterior day / Posterior day**:
-The two days of the Nov 2026 program, done alternately. The names are labels only, not an anatomical rule: which movements belong on each is whatever the program lists (curls, Wrist Curls and Ab Crunches are Posterior).
+The two leg-bearing days of the Dec 2026 program (Anterior and Posterior since Nov 2026). The names are labels only, not an anatomical rule: which movements belong on each is whatever the program lists (curls, Wrist Curls and Ab Crunches are Posterior).
 _Avoid_: Front/back day, push/pull day
+
+**Upper day**:
+The third day of the Dec 2026 program: every Anterior and Posterior movement except the four leg movements (Leg Extensions, Squats, Stiff Legged Deadlift, Calf Raises), interleaved in an order of its own. Not the Upper day of the old Upper/Lower program, which lives on only in History under the same label.
+_Avoid_: Upper body day, arms day
+
+**Schedule**:
+Which day the app opens on for each weekday: Monday and Wednesday Anterior, Tuesday and Thursday Posterior, Friday to Sunday Upper. It follows the calendar, not the last session, so a skipped day does not shift the rest of the week.
+_Avoid_: Rotation, alternation
 
 **Week**:
 A training week, Monday to Sunday, counted from the week of the first session ever logged: "Week 14" is the fourteenth such week, whether or not every week in between had a session. A jump of seven calendar days, as in History, is "7 days", not a Week.
@@ -44,7 +52,7 @@ A date on Josh's own clock. A workout logged at 18:00 on Monday belongs to Monda
 _Avoid_: UTC date, day key, and "day" on its own (a Day is a program day)
 
 **Active day**:
-The day whose cards the main screen shows right now: by default the opposite of the most recent Anterior/Posterior session, or a day picked by hand in Settings. It is fixed for the rest of the date once anything has been logged.
+The day whose cards the main screen shows right now: by default the one the Schedule gives for today's weekday, or a day picked by hand in Settings. It is fixed for the rest of the date once anything has been logged.
 _Avoid_: Next day, selected day
 
 ### History
