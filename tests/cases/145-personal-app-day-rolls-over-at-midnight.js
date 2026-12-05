@@ -16,7 +16,7 @@
 //   3. Log a card: a NEW session for today, stamped Posterior, and the toggle
 //      locks on Posterior. Yesterday's session is left as it was.
 //
-// The clock is a Date subclass shifted by an offset, as in case 132, and the
+// The clock is lib/clock.js's setNow, moved on by advanceClock, and the
 // return to the foreground is a dispatched visibilitychange, as in case 66.
 //
 // To verify this test is real: remove the visibilitychange listener that
@@ -24,7 +24,8 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, readDayToggle, waitFor } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, readDayToggle, waitFor, setNow } = require('../lib/browser');
+const { advanceClock } = require('../lib/clock');
 const { ACTIVE, activeName, revealCard, logCard, todayWorkout } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -33,7 +34,7 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
 const DAY_MS = 24 * 60 * 60 * 1000;
 // A Monday evening, 20:00 Phoenix: Anterior today, Posterior tomorrow.
-const START = Date.parse('2026-11-23T20:00:00-07:00');
+const START = '2026-11-23T20:00:00-07:00';
 
 async function setVisibility(page, state) {
     await page.evaluate((s) => {
@@ -51,19 +52,7 @@ const historyLength = (page) => page.evaluate((ns) =>
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.evaluateOnNewDocument((startMs) => {
-            const RealDate = Date;
-            let offset = startMs - RealDate.now();
-            class ShiftedDate extends RealDate {
-                constructor(...args) {
-                    if (args.length === 0) super(RealDate.now() + offset);
-                    else super(...args);
-                }
-                static now() { return RealDate.now() + offset; }
-            }
-            window.Date = ShiftedDate;
-            window.__advanceClock = (ms) => { offset += ms; };
-        }, START);
+        await setNow(page, START);
 
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await seedPersonalApp(page, { workoutHistory: [] });
@@ -83,7 +72,7 @@ const historyLength = (page) => page.evaluate((ns) =>
 
         // === 2. Overnight, without a reload ===============================
         await setVisibility(page, 'hidden');
-        await page.evaluate((ms) => window.__advanceClock(ms), DAY_MS);
+        await advanceClock(page, DAY_MS);
         await setVisibility(page, 'visible');
         // The listener only sets App's `today`; the day switch follows in a
         // render, so wait for the deck to be rebuilt on Posterior's first card.

@@ -139,13 +139,11 @@
         // session came from. The code paths stay distinct; do not "simplify"
         // them together.
         function getWorkoutDayLabel(workout) {
-            // Nov 2026 Anterior/Posterior (PROGRAM_DAYS). Same words as the
-            // Aug–Sep 2026 pair below, on ids of their own.
-            if (workout.day === 'anterior-2') return 'Anterior';
-            if (workout.day === 'posterior-2') return 'Posterior';
-            // Dec 2026 Upper. Not the Aug 2026 'upper' below, which keeps its
-            // own branch.
-            if (workout.day === 'upper-2') return 'Upper';
+            // The current program (Nov 2026 on) reads its labels from
+            // PROGRAM_DAYS. Same words as the Aug 2026 'anterior', 'posterior'
+            // and 'upper' branches below, on ids of their own.
+            const programDay = PROGRAM_DAYS.find(d => d.id === workout.day);
+            if (programDay) return programDay.label;
             // Sep–Nov 2026 Full Body. Not the Jun–Aug 2026 'fullbody' below, which
             // reaches the same label by falling through; see PROGRAM_DAYS.
             if (workout.day === 'full-body') return 'Full Body';

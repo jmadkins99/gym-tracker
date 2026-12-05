@@ -3,12 +3,16 @@
 // A v29 backup with Upper sessions survives Settings -> Export then Import
 // (spec #96, ticket #98): the exported file carries the Upper sessions and
 // the roster's per-day positions (including a reorder made on Upper), and
-// importing it into an empty install restores History's Upper card and Upper's deck (reordered until the next load
-// rebuilds positions from the defaults, as an import always has).
+// importing it into an empty install restores History's Upper card and Upper's
+// deck with the reorder, and a reload keeps all of it: the order, the card, and
+// the weights and reps of the session. The export carries the config's version,
+// so the import keeps the backup's positions rather than rebuilding them from
+// the code's defaults (which a backup with no version, or an older one, gets).
 //
 // To verify this test is real: drop `days` from the exported exercises
-// (exportData in App.jsx) and the import leaves Upper empty until the rebuild,
-// which also loses the reorder.
+// (exportData in App.jsx) and the import leaves Upper empty, which also loses
+// the reorder. Or drop `version` from that exported exerciseConfig and the
+// reorder is lost on the next reload.
 
 const path = require('path');
 const { start } = require('../lib/server');
@@ -29,7 +33,7 @@ const JM = 'triceps-elbow-extension-during-shoulder-flexion';
 
 const session = workoutEntry({
     date: daysAgo(NOW, 2), day: 'upper-2',
-    exercises: [ex(FLIES, 'Chest Flies', '45', '5')],
+    exercises: [ex(FLIES, 'Chest Flies', '45', '5'), ex(LU, 'Lu Raises', '20', '8'), ex(JM, 'JM Press', '30', '10')],
 });
 
 (async () => {
@@ -71,13 +75,14 @@ const session = workoutEntry({
             await selectDayType(page, 'upper-2');
             const deck = await readDeckNames(page);
             eq(deck.length, 18, `${when}: the Upper deck has its 18 movements`);
-            // importData saves the config with no version, so a reload rebuilds the
-            // positions from the defaults, as it always did for `order`.
-            if (when === 'after the import') eq(deck.slice(16), ['JM Press', 'Lu Raises'], `${when}: with the reorder`);
+            eq(deck.slice(16), ['JM Press', 'Lu Raises'], `${when}: with the reorder`);
             await bottomNav(page, 'History');
             const card = await readHistoryCard(page, session.date);
             eq(card.label, 'Upper', `${when}: History shows the Upper session`);
             ok(card.rows.length === 18, `${when}: with its 18 rows`);
+            const rows = await page.evaluate((ns) => JSON.parse(localStorage.getItem(ns + 'gymWorkoutHistory'))[0]
+                .exercises.filter(e => e.weight).map(e => [e.id, e.weight, e.reps]), 'gym-local:');
+            eq(rows, [[FLIES, '45', '5'], [LU, '20', '8'], [JM, '30', '10']], `${when}: the session's weights and reps`);
             await bottomNav(page, 'Workout');
             if (when === 'after the import') {
                 await page.reload({ waitUntil: 'networkidle0' });
