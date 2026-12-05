@@ -29,6 +29,7 @@ const path = require('path');
 const fs = require('fs');
 const { eq, ok } = require('../lib/assert');
 
+const { UPPER } = require('../lib/program');
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
 // [id, display name], in render order, per day.
@@ -61,10 +62,6 @@ const POSTERIOR = [
 
 // The Upper day (v29): every Anterior and Posterior movement but the four leg
 // ones, in an order of its own.
-const UPPER = ['Recline Curls', 'Preacher Curls', 'Tricep Extensions', 'Lateral Raises',
-    'Overhead Tricep Extensions', 'Chest Flies', 'Low to High Flies', 'High to Low Flies',
-    'Chest Press', 'Supinations', 'Wrist Curls', 'Sagittal Pulldowns', 'Frontal Pulldowns',
-    'Ab Crunches', 'Kelso Shrugs', 'Reverse Wrist Curls', 'Lu Raises', 'JM Press'];
 
 // Retired in v28. Their history stays; they must not come back on the roster.
 const RETIRED_V28 = [

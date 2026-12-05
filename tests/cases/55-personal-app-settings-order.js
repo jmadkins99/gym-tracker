@@ -24,25 +24,10 @@ const { launch, attachConsole, waitForApp, openManageExercises, tap, waitFor } =
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 
+const { ANTERIOR, POSTERIOR, UPPER } = require('../lib/program');
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
 // Fresh-install names, in canonical order, by day.
-const ANTERIOR = [
-    'Chest Flies', 'Low to High Flies', 'High to Low Flies', 'Chest Press',
-    'Tricep Extensions', 'Lateral Raises', 'Overhead Tricep Extensions',
-    'Lu Raises', 'JM Press', 'Leg Extensions', 'Squats',
-];
-const POSTERIOR = [
-    'Recline Curls', 'Preacher Curls', 'Supinations', 'Sagittal Pulldowns',
-    'Frontal Pulldowns', 'Ab Crunches', 'Kelso Shrugs', 'Reverse Wrist Curls',
-    'Wrist Curls', 'Calf Raises', 'Stiff Legged Deadlift',
-];
-const UPPER = [
-    'Recline Curls', 'Preacher Curls', 'Tricep Extensions', 'Lateral Raises',
-    'Overhead Tricep Extensions', 'Chest Flies', 'Low to High Flies', 'High to Low Flies',
-    'Chest Press', 'Supinations', 'Wrist Curls', 'Sagittal Pulldowns', 'Frontal Pulldowns',
-    'Ab Crunches', 'Kelso Shrugs', 'Reverse Wrist Curls', 'Lu Raises', 'JM Press',
-];
 const EXPECTED = [...ANTERIOR, ...POSTERIOR, ...UPPER];
 
 // Read the name off its own element rather than stripping control glyphs off

@@ -27,6 +27,7 @@ const { launch, attachConsole, waitForApp } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
 const { HISTORY_SESSION, dateKey, historyGoTo } = require('../lib/history');
 const { eq, ok, contains } = require('../lib/assert');
+const { POSTERIOR } = require('../lib/program');
 const {
     ACTIVE, DEFAULT_NS, revealCard, activeName, deckPosition, selectDeckDay, bottomNav,
 } = require('../lib/deck');
@@ -123,10 +124,7 @@ const YESTERDAY = new Date(Date.now() - 86400000);
         // there), so the workout screen carries no day hooks of its own.
         eq(await page.$$eval('[data-day-type]', (els) => els.length), 0,
             'the workout screen renders no day toggle');
-        // Derived: the roster has changed size several times already.
-        const dayCount = await page.evaluate(() =>
-            getDayMovements(DEFAULT_EXERCISES, 'posterior-2').length);
-        eq(await deckPosition(page), '1 of ' + dayCount,
+        eq(await deckPosition(page), '1 of ' + POSTERIOR.length,
             'the counter reports position in the day');
 
         // === 5. History still reachable ================================
