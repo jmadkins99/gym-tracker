@@ -26,19 +26,20 @@ const path = require('path');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, tap, waitFor, resizeTo } = require('../lib/browser');
 const { eq } = require('../lib/assert');
+const { workoutEntry, ex } = require('../lib/state');
 const { importBackup } = require('../lib/backup');
 const { installFakeFirestore } = require('../lib/fakeFirestore');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
 const day = (n) => new Date(Date.now() - n * 86400000).toISOString();
-const workout = (entryId, n) => ({
-    entryId, date: day(n), day: 'anterior', week: 1, submitted: true, plateauBusters: [],
-    exercises: [{ id: 'pecs-shoulder-flexion', name: 'Low to High Flies', category: 'Full Body',
-        type: 'standard', weight: '110', reps: '6' }],
+const savedWorkout = (entryId, daysAgo) => ({
+    entryId,
+    ...workoutEntry({ date: day(daysAgo), day: 'anterior',
+        exercises: [ex('pecs-shoulder-flexion', 'Low to High Flies', '110', '6')] }),
 });
-const W = [workout('w-a', 3), workout('w-b', 2), workout('w-c', 1)];
-const WP = (id) => 'users/u/workouts/' + id;
+const SAVED_WORKOUTS = [savedWorkout('w-a', 3), savedWorkout('w-b', 2), savedWorkout('w-c', 1)];
+const workoutPath = (id) => 'users/u/workouts/' + id;
 const CONFIG = 'users/u/settings/exerciseConfig';
 
 (async () => {
@@ -56,27 +57,25 @@ const CONFIG = 'users/u/settings/exerciseConfig';
 
         // The app on the cloud repo, with three saved workouts in the cloud.
         await page.evaluate(async (rows) => {
-            const fake = makeFakeFirestore();
-            window.firebase = fake.firebase;
-            window.__fake = fake;
+            const fake = useFreshFakeFirestore();
             rows.forEach((w) => fake.stored.set('users/u/workouts/' + w.entryId, w));
             fake.stored.set('users/u/settings/exerciseConfig', { version: 1 });
             const repo = createFirestoreRepo({ uid: 'u' });
             await repo.loadAll();
             window.repo = repo;
             fake.calls.length = 0;
-        }, W);
+        }, SAVED_WORKOUTS);
         const calls = () => page.evaluate(() => window.__fake.calls);
         const deletes = (all) => all.filter((c) => c.op === 'delete');
 
         // === 1. A backup import that leaves w-b out ===================
-        await importBackup(page, { workoutHistory: [W[0], W[2]] });
+        await importBackup(page, { workoutHistory: [SAVED_WORKOUTS[0], SAVED_WORKOUTS[2]] });
         const afterImport = await calls();
-        eq(deletes(afterImport).map((c) => c.path), [WP('w-b')],
+        eq(deletes(afterImport).map((c) => c.path), [workoutPath('w-b')],
             'the import deletes exactly the left-out workout, at its full path');
         eq(await page.evaluate(() => Array.from(window.__fake.stored.keys())
             .filter((k) => k.indexOf('/workouts/') !== -1).sort()),
-            [WP('w-a'), WP('w-c')], 'and the other two workouts remain in the cloud');
+            [workoutPath('w-a'), workoutPath('w-c')], 'and the other two workouts remain in the cloud');
 
         // === 2. Reset, accepting both confirms ========================
         await page.evaluate(() => { window.__fake.calls.length = 0; });
@@ -89,7 +88,7 @@ const CONFIG = 'users/u/settings/exerciseConfig';
             () => window.__fake.calls.some((c) => c.op === 'commit'));
         eq(dialogs.length, 2, 'both confirm dialogs were shown');
         const afterReset = await calls();
-        eq(deletes(afterReset).map((c) => c.path).sort(), [CONFIG, WP('w-a'), WP('w-c')].sort(),
+        eq(deletes(afterReset).map((c) => c.path).sort(), [CONFIG, workoutPath('w-a'), workoutPath('w-c')].sort(),
             'Reset deletes every saved workout and the config, at full paths, and no other doc');
         eq(deletes(afterReset).every((c) => c.batch === true), true, 'all in one batch');
         eq(afterReset.filter((c) => c.op === 'commit').length, 1, 'with a single commit');

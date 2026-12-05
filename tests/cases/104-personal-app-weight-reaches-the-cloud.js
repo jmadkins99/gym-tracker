@@ -63,11 +63,7 @@ const SEED_LOG = [
 // deletes (the weight log diffs days away), merge-sets (the meta document is
 // written by two different callers and neither may clobber the other's field)
 // and a sorting orderBy with limit, all of which it supports. A probe swaps in
-// a fresh one with this, and reads it back as window.__fake.
-const FRESH_FAKE = () => {
-    window.__fake = makeFakeFirestore();
-    window.firebase = window.__fake.firebase;
-};
+// a fresh one with useFreshFakeFirestore(), and reads it back as window.__fake.
 
 (async () => {
     const server = await start({ root: PERSONAL_APP_ROOT });
@@ -103,8 +99,8 @@ const FRESH_FAKE = () => {
         eq(local.sdkLoaded, false, 'the SDK is never even downloaded in local mode');
 
         // === 1. One document per day, keyed by the day ==================
-        const wrote = await page.evaluate((install, log) => {
-            eval('(' + install + ')()');
+        const wrote = await page.evaluate((log) => {
+            useFreshFakeFirestore();
             const repo = createFirestoreRepo({ uid: 'test-uid' });
             repo.saveWeightLog(log);
             const sets = window.__fake.calls.filter((c) => c.op === 'set');
@@ -113,7 +109,7 @@ const FRESH_FAKE = () => {
                 sample: sets[0].data,
                 deletes: window.__fake.calls.filter((c) => c.op === 'delete').length,
             };
-        }, FRESH_FAKE.toString(), SEED_LOG);
+        }, SEED_LOG);
 
         eq(wrote.paths, SEED_LOG.map((e) => LOG_BASE + e.date),
            'each reading lands at users/{uid}/weightLog/{day}, the day as its id');
@@ -199,8 +195,8 @@ const FRESH_FAKE = () => {
         eq(afterReset.mirror, 0, 'the mirror is brought back in line with the cloud');
 
         // === 5. First sign-in carries the log AND the seed flag up ======
-        const imported = await page.evaluate((install, ns, log) => {
-            eval('(' + install + ')()');
+        const imported = await page.evaluate((ns, log) => {
+            useFreshFakeFirestore();
             localStorage.setItem(ns + 'gymWeightLog', JSON.stringify(log));
             localStorage.setItem(ns + 'weightHistorySeeded', 'true');
             return Promise.resolve(migrateLocalWeightToFirestore({ uid: 'test-uid' })).then(() => {
@@ -214,7 +210,7 @@ const FRESH_FAKE = () => {
                     count: meta.importedCount,
                 };
             });
-        }, FRESH_FAKE.toString(), NS, SEED_LOG);
+        }, NS, SEED_LOG);
 
         eq(imported.days, SEED_LOG.map((e) => e.date), 'the import uploads every local day');
         eq(imported.count, 3, 'and records how many it took');
@@ -234,8 +230,8 @@ const FRESH_FAKE = () => {
         // The meta document is shared by two callers, so the import's merge-set
         // must keep a field it does not name, and the log must read back oldest
         // first whatever order the cloud stored it in.
-        const shared = await page.evaluate((install, ns) => {
-            eval('(' + install + ')()');
+        const shared = await page.evaluate((ns) => {
+            useFreshFakeFirestore();
             const fake = window.__fake;
             fake.stored.set('users/test-uid/settings/weightMeta', { keepMe: 'x' });
             ['2026-01-07', '2026-01-05', '2026-01-06'].forEach((d, i) =>
@@ -249,15 +245,15 @@ const FRESH_FAKE = () => {
                     days: (loaded.weightLog || []).map((e) => e.date),
                 }));
             });
-        }, FRESH_FAKE.toString(), NS);
+        }, NS);
         eq(shared.keepMe, 'x', 'a merge-set keeps the meta field it does not name');
         eq(shared.seededAt, true, 'and still writes the field it does');
         eq(shared.days, ['2026-01-05', '2026-01-06', '2026-01-07'],
            'the log reads back oldest first, whatever order the cloud stored it in');
 
         // The shared fake itself: orderBy sorts both ways and limit cuts.
-        const queried = await page.evaluate((install) => {
-            eval('(' + install + ')()');
+        const queried = await page.evaluate(() => {
+            useFreshFakeFirestore();
             const col = window.firebase.firestore().collection('c');
             ['b', 'c', 'a'].forEach((id, i) => window.__fake.stored.set('c/' + id, { n: id, i }));
             const ids = (q) => q.get().then((snap) => snap.docs.map((d) => d.id));
@@ -265,7 +261,7 @@ const FRESH_FAKE = () => {
                 ids(col.orderBy('n')), ids(col.orderBy('n', 'desc')),
                 ids(col.orderBy('n', 'desc').limit(2)), ids(col.limit(1).orderBy('n')),
             ]);
-        }, FRESH_FAKE.toString());
+        });
         eq(queried, [['a', 'b', 'c'], ['c', 'b', 'a'], ['c', 'b'], ['a']],
            'the fake orders ascending and descending, and limit keeps the first n');
 

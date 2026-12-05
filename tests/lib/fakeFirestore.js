@@ -4,13 +4,12 @@
 //
 //   await installFakeFirestore(page);   // before page.goto
 //   // then, inside a page.evaluate probe:
-//   const fake = makeFakeFirestore();
-//   window.firebase = fake.firebase;
+//   const fake = useFreshFakeFirestore();   // also window.__fake and window.firebase
 //   fake.stored.set('users/u/settings/exerciseConfig', config);
 //
 // installFakeFirestore defines `window.makeFakeFirestore` with
 // evaluateOnNewDocument, so it survives reloads. It does not touch
-// `window.firebase`; a probe swaps a fresh fake in for each run.
+// `window.firebase`; a probe calls `useFreshFakeFirestore()` for each run.
 //
 // The fake holds an in-memory cloud, `fake.stored`: a Map from a document's
 // path ('users/u/workouts/w-a') to its data. It supports what the repo
@@ -35,7 +34,9 @@
 // `{ op, path, data }` (plus `merge: true` on a merge set). `op` is 'get' (a document read), 'list' (a collection
 // read), 'set', 'delete' or 'commit'. A batch's writes are recorded as 'set'
 // and 'delete' with `batch: true` when its commit is called, followed by the
-// 'commit' itself.
+// 'commit' itself. A write's `data` is the object the caller passed, not a
+// copy, so an `undefined` field (which Firestore rejects) stays visible to a
+// case; only the stored cloud holds a JSON copy.
 //
 // The fake accepts every write, so a case asserts what the cloud must keep
 // as well as what it gains: no stray delete, no write over a doc it shares.
@@ -149,7 +150,7 @@ function FAKE_FIRESTORE_JS() {
         const batch = () => {
             const ops = [];
             return {
-                set: (ref, data, opts) => { ops.push({ op: 'set', path: ref.path, data: copy(data), merge: !!(opts && opts.merge) }); },
+                set: (ref, data, opts) => { ops.push({ op: 'set', path: ref.path, data, merge: !!(opts && opts.merge) }); },
                 delete: (ref) => { ops.push({ op: 'delete', path: ref.path }); },
                 commit: () => {
                     ops.forEach((o) => {
@@ -164,6 +165,13 @@ function FAKE_FIRESTORE_JS() {
 
         const db = { collection: (name) => makeCol(name), batch };
         return { firebase: { firestore: () => db }, stored, calls, held, modes };
+    };
+    // Installs a fresh fake as `window.firebase` and as `window.__fake`, and
+    // returns it. Every cloud case starts a run with this.
+    window.useFreshFakeFirestore = () => {
+        window.__fake = window.makeFakeFirestore();
+        window.firebase = window.__fake.firebase;
+        return window.__fake;
     };
 }
 
