@@ -37,7 +37,13 @@ const POSTERIOR = [
     'Frontal Pulldowns', 'Ab Crunches', 'Kelso Shrugs', 'Reverse Wrist Curls',
     'Wrist Curls', 'Calf Raises', 'Stiff Legged Deadlift',
 ];
-const EXPECTED = [...ANTERIOR, ...POSTERIOR];
+const UPPER = [
+    'Recline Curls', 'Preacher Curls', 'Tricep Extensions', 'Lateral Raises',
+    'Overhead Tricep Extensions', 'Chest Flies', 'Low to High Flies', 'High to Low Flies',
+    'Chest Press', 'Supinations', 'Wrist Curls', 'Sagittal Pulldowns', 'Frontal Pulldowns',
+    'Ab Crunches', 'Kelso Shrugs', 'Reverse Wrist Curls', 'Lu Raises', 'JM Press',
+];
+const EXPECTED = [...ANTERIOR, ...POSTERIOR, ...UPPER];
 
 // Read the name off its own element rather than stripping control glyphs off
 // the row's textContent: the row also holds a <select>, and a select's
@@ -63,7 +69,7 @@ const readRows = (page) => page.evaluate(() =>
 
         const headings = await page.evaluate(() =>
             Array.from(document.querySelectorAll('.modal .section-title')).map(e => e.textContent.trim()));
-        eq(headings, ['Anterior', 'Posterior'], 'a heading per program day');
+        eq(headings, ['Anterior', 'Posterior', 'Upper'], 'a heading per program day');
         eq(await readRows(page), EXPECTED, 'every movement is listed, by day, in canonical order');
 
         const arrows = await page.evaluate(() =>
@@ -76,8 +82,8 @@ const readRows = (page) => page.evaluate(() =>
             }));
         // Each day's first row cannot move up and its last cannot move down;
         // every other row can move both ways.
-        const firsts = [0, ANTERIOR.length];
-        const lasts = [ANTERIOR.length - 1, EXPECTED.length - 1];
+        const firsts = [0, ANTERIOR.length, ANTERIOR.length + POSTERIOR.length];
+        const lasts = [ANTERIOR.length - 1, ANTERIOR.length + POSTERIOR.length - 1, EXPECTED.length - 1];
         const wrong = arrows.map((a, i) => {
             const want = { up: firsts.includes(i), down: lasts.includes(i) };
             return (a.up !== want.up || a.down !== want.down) ? EXPECTED[i] : null;
@@ -96,6 +102,7 @@ const readRows = (page) => page.evaluate(() =>
             document.querySelectorAll('.modal .exercise-row-name')[want]?.textContent.trim() === 'Kelso Shrugs', kelsoIndex + 1);
         const moved = await readRows(page);
         eq(moved.slice(kelsoIndex, kelsoIndex + 2), [EXPECTED[kelsoIndex + 1], 'Kelso Shrugs'], 'the down arrow moved Kelso Shrugs one place');
+        eq(moved.slice(ANTERIOR.length + POSTERIOR.length), UPPER, 'and the Upper section did not move');
 
         eq(errors, [], 'no console errors during load');
         console.log('PASS: Manage Exercises lists Anterior then Posterior in order, arrows stopping at each day\'s ends.');

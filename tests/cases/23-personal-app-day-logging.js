@@ -89,7 +89,7 @@ async function logDay(page, { day, label, typed, oneTap }) {
     // goes stale. Compared as sets of ids, which is what catches the other
     // day's rows leaking in.
     const dayIds = await page.evaluate((d) =>
-        DEFAULT_EXERCISES.filter((e) => e.day === d).map((e) => e.id).sort(), day);
+        getDayMovements(DEFAULT_EXERCISES, d).map((e) => e.id).sort(), day);
     eq(w.exercises.map((e) => e.id).sort(), dayIds,
         `${label}: the workout carries exactly the ${dayIds.length} ${label} movements`);
     eq(w.exercises.filter((e) => RETIRED.includes(e.id)).map((e) => e.id), [],

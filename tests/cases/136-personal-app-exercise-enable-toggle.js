@@ -119,10 +119,11 @@ const listNames = (page) => page.evaluate(() =>
         await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
 
-        const { roster, version, anteriorNames } = await page.evaluate(() => ({
+        const { roster, version, anteriorNames, upperNames } = await page.evaluate(() => ({
             roster: DEFAULT_EXERCISES.map(e => [e.id, e.name]),
             version: EXERCISE_CONFIG_VERSION,
-            anteriorNames: DEFAULT_EXERCISES.filter(e => e.day === 'anterior-2').map(e => e.name),
+            anteriorNames: getDayMovements(DEFAULT_EXERCISES, "anterior-2").map(e => e.name),
+            upperNames: getDayMovements(DEFAULT_EXERCISES, "upper-2").map(e => e.name),
         }));
         const allNames = roster.map(([, n]) => n);
         const nameOf = (id) => roster.find(([i]) => i === id)[1];
@@ -160,7 +161,7 @@ const listNames = (page) => page.evaluate(() =>
             'no other exercise gained the field');
         ok(await rowOpacity(page, JM) < 1, 'a disabled row is dimmed');
         eq(await rowOpacity(page, TRICEPS), 1, 'an enabled row is not');
-        eq(await listNames(page), allNames, 'Manage Exercises still lists every exercise, in place');
+        eq(await listNames(page), [...allNames, ...upperNames], 'Manage Exercises still lists every exercise, in place, Upper after Posterior');
         await rowButton(page, JM, 'Edit');
         eq(await readSwitch(page, JM), false, 'and the form reopens off');
         await rowButton(page, JM, 'Cancel');

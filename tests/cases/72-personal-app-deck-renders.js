@@ -125,7 +125,7 @@ const YESTERDAY = new Date(Date.now() - 86400000);
             'the workout screen renders no day toggle');
         // Derived: the roster has changed size several times already.
         const dayCount = await page.evaluate(() =>
-            DEFAULT_EXERCISES.filter((e) => e.day === 'posterior-2').length);
+            getDayMovements(DEFAULT_EXERCISES, 'posterior-2').length);
         eq(await deckPosition(page), '1 of ' + dayCount,
             'the counter reports position in the day');
 

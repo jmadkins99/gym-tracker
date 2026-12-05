@@ -187,13 +187,13 @@ async function readSavedConfig(page) {
         ok(saved, 'the saved config still exists after load');
         eq(saved.version, currentConfigVersion(), 'stamped with the current version');
         ok(saved.version > 21, 'past 21, so the old layout really was stale');
-        eq(saved.exercises.map(e => e.id), EXPECTED_ORDER, 'ids are in the v28 order');
+        eq(saved.exercises.map(e => e.id), EXPECTED_ORDER, 'ids are in the v29 order');
         eq(saved.exercises.filter(e => RETIRED_V28.includes(e.id)), [], 'the three retired ids are dropped');
-        eq(saved.exercises.map(e => e.day),
+        eq(saved.exercises.map(e => Object.keys(e.days)[0]),
             [...EXPECTED_ANTERIOR.map(() => 'anterior-2'), ...EXPECTED_POSTERIOR.map(() => 'posterior-2')],
-            "each id is on its v28 day, not the old 'anterior' / 'posterior'");
+            "each id is on its Anterior or Posterior day, not the old 'anterior' / 'posterior'");
         eq([...new Set(saved.exercises.map(e => e.category))], ['Anterior', 'Posterior'], 'categories follow the days');
-        eq(saved.exercises.map(e => e.order), Array.from({ length: 22 }, (_, i) => i), 'order is dense 0..21');
+        eq(saved.exercises.filter(e => e.days["upper-2"] !== undefined).length, 18, "the Upper day is on the rebuilt roster");
 
         // 2 + 3. User-owned fields survived, which also proves no wipe ran.
         const byId = Object.fromEntries(saved.exercises.map(e => [e.id, e]));
