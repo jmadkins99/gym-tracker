@@ -90,11 +90,15 @@ async function setRange(page, id, min, max) {
         const logged = await reps(page);
         eq([logged.line, logged.value, logged.disabled], ['× 5 reps', '5', true],
             'the logged card shows 5 in both the line and the dropdown');
+        // The Save took effect: the new 8-10 range (failed-set 7 included) is offered, with the
+        // logged 5 added in front. A dropped edit would still offer the old 3-6.
+        eq(logged.options, ['5', '7', '8', '9', '10'],
+            'the saved 8-10 range reached the logged card, with the logged 5 added to it');
 
         await readDeckCard(page, 'Lu Raises');
         const open = await reps(page);
         eq(open.options, ['7', '8', '9', '10'], 'an unlogged card offers only its current range plus the failed-set option');
-        ok(open.options.includes(open.value), 'and defaults inside it, got ' + open.value);
+        ok(['8', '9', '10'].includes(open.value), 'and defaults inside 8-10, not on the failed-set option, got ' + open.value);
 
         eq(errors, [], 'no console errors');
         console.log('PASS: a logged card keeps its logged reps after a range change');

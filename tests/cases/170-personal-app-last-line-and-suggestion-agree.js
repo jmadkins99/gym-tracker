@@ -22,7 +22,9 @@
 // standard branch accept any entry with reps (drop the weight requirement).
 // (1) and (2) fail on the "Last:" line. Sort the candidates by array order
 // again (drop the sort in getPreviousWorkout and in getPreviousCompleteExercise's
-// caller): (4) fails.
+// caller): (4) fails. Take the first match in array order in getPreviousCompleteExercise
+// (drop its sort): (4b) fails on weight, Rep target and chip. Drop the future-date skip
+// in getPreviousWorkout: (5) fails.
 
 const path = require('path');
 const { start } = require('../lib/server');
@@ -85,8 +87,16 @@ async function readCard(page, history) {
         // History stored oldest-first (an imported backup): same session read.
         eq(await readCard(page, [entry(3, '130', top), entry(1, '', '3')]), want,
             '4. oldest-first history: Last, Rep target and weight still read the newest complete session');
-        eq((await readCard(page, [entry(3, '130', top), entry(1, '120', '3')])).last,
-            'Last: 120lbs × 3', '4b. oldest-first complete entries: the newest by date is "Last:"');
+        // Two complete rows, oldest-first: the older one tops the range (a bump), the newer
+        // does not. Every part of the card must follow the newer one.
+        eq(await readCard(page, [entry(3, '130', top), entry(1, '120', '3')]),
+            { last: 'Last: 120lbs × 3', weight: '120', reps: String(Math.max(range.min + 1, 4)), suggested: true },
+            '4b. oldest-first complete entries: Last, weight, Rep target and chip all follow the newest by date');
+
+        // A future-dated reps-only row (no complete entry anywhere) is not "previous".
+        const futureWant = await readCard(page, [entry(1, '', '2')]);
+        eq(await readCard(page, [entry(1, '', '2'), entry(-1, '', '5')]), futureWant,
+            '5. oldest-first with a future-dated reps-only row: the card reads yesterday, not tomorrow');
 
         const plain = await readCard(page, [entry(1, '120', '3'), entry(3, '130', top)]);
         eq(plain.last, 'Last: 120lbs × 3', '3. complete entries: the newest one is "Last:"');
