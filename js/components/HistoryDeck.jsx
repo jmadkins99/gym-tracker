@@ -190,9 +190,15 @@
             workoutHistory.forEach((w) => {
                 const d = sessionDate(w);
                 if (!d) return;
-                sessionsByDate.set(historyDateKey(d), w);
+                const k = historyDateKey(d);
+                if (!sessionsByDate.has(k)) sessionsByDate.set(k, []);
+                sessionsByDate.get(k).push(w);
                 if (d < first) first = d;
             });
+
+            // A date can hold more than one session (a LOG after Submit Day
+            // starts a second); its card shows them all, oldest first.
+            sessionsByDate.forEach((list) => list.sort((a, b) => new Date(a.date) - new Date(b.date)));
 
             const last = datesBetween(first, todayDate);
             const wanted = viewingDate ? datesBetween(first, historyKeyToDate(viewingDate)) : last;
@@ -207,19 +213,20 @@
                 if (i < 0 || i > last) return null;
                 const date = addDates(first, i);
                 const key = historyDateKey(date);
-                const workout = sessionsByDate.get(key);
+                const sessions = sessionsByDate.get(key);
                 return (
                     <div key={key} {...slotProps(slotOffset)}>
                         <div className="card history-card" data-history-date={key}>
-                            {workout ? (
+                            {sessions ? sessions.map((workout) => (
                                 <HistorySession
+                                    key={workout.date}
                                     workout={workout}
                                     workoutHistory={workoutHistory}
                                     exercises={exercises}
                                     onEditWorkout={onEditWorkout}
                                     foregroundAt={foregroundAt}
                                 />
-                            ) : (
+                            )) : (
                                 <>
                                     <div className="history-date">
                                         <span className="history-date-full">{formatHistoryDate(date)}</span>
