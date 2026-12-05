@@ -10,10 +10,17 @@
 # interrupt and Chrome sections are at the end of this file. The cases in
 # selftest-cases are plain node scripts and run without slot Chromes; the ones
 # in selftest-chrome-cases need Chrome and puppeteer-core (the runner skips
-# `npm install` for a custom cases folder, so install it first).
+# `npm install` for a custom cases folder, so this script installs it first).
 
 set -u
 cd "$(dirname "$0")" || exit 1
+
+# A fresh worktree has no node_modules, and without puppeteer-core every Chrome
+# check below would fail for that reason alone.
+if [ ! -d node_modules ]; then
+    echo "Installing test dependencies..."
+    npm install --silent --no-audit --no-fund || { echo "npm install failed; FAIL"; exit 1; }
+fi
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -333,7 +340,7 @@ rm -rf "$LOCK"
 
 # ── one Chrome per slot ──────────────────────────────────────────────────────
 # Real Chrome cases (selftest-chrome-cases/), so this part needs puppeteer-core
-# (npm install in tests/) and a Chrome; CI's guardrails job has both. One slot
+# (installed at the top of this file) and a Chrome; CI's guardrails job has both. One slot
 # (TEST_JOBS=1) puts every case on the same Chrome, in order:
 #   01 and 02: same origin, same Chrome, must not see each other's storage
 #   03: crashes the slot's Chrome on its first attempt, passes on the retry,
