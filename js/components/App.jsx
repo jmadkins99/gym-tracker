@@ -544,6 +544,9 @@
                     const workoutDate = new Date(workout.date);
                     workoutDate.setHours(0, 0, 0, 0);
 
+                    // A future-dated session is not "previous" (getPreviousCompleteExercise skips it too).
+                    if (workoutDate > today) continue;
+
                     // Skip today's workout only if it's not submitted yet
                     if (workoutDate.getTime() === today.getTime() && !workout.submitted) {
                         continue;
