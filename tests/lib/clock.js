@@ -60,4 +60,16 @@ function advanceClock(page, ms) {
     return page.evaluate((ms) => window.__advanceClock(ms), ms);
 }
 
-module.exports = { setNow, advanceClock, daysAgo, localDate };
+// Backgrounds the tab, moves the clock on by `ms` and brings the tab back to
+// the foreground, as a phone restoring a tab left open overnight does.
+async function backgroundFor(page, ms) {
+    const setVisibility = (state) => page.evaluate((s) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+    await setVisibility('hidden');
+    await advanceClock(page, ms);
+    await setVisibility('visible');
+}
+
+module.exports = { setNow, advanceClock, backgroundFor, daysAgo, localDate };

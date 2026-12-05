@@ -121,6 +121,12 @@ async function expectUpgraded(page, label) {
             exerciseConfig: { exercises: v28 },
             exportDate: '2026-11-30T00:00:00.000Z',
         });
+        // The import alone stamped the saved roster current and gave it Upper,
+        // before any edit or reload could.
+        const stamped = await readSaved(page);
+        eq(stamped.version, 29, 'the import itself saved the roster stamped v29');
+        eq(Object.values(stamped.byId).filter(e => e.days && 'upper-2' in e.days).length, 18,
+            'with Upper on 18 movements');
         const upperNow = await readDeckNames(page);
         eq(upperNow.length, 17, 'importing while on Upper: the Upper deck is full at once, no reload');
         ok(upperNow.includes('My Flies'), 'with the imported rename');
