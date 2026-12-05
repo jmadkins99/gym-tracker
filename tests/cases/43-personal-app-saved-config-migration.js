@@ -122,6 +122,7 @@ const EXPECTED_POSTERIOR = [
     // DEFAULT_EXERCISES and the old *name* from the device.
     'Preacher Curls',
     'Supinations',            // v26, arrives via the migration
+    'Wrist Curls',            // v26, arrives via the migration
     'Sagittal Plane Pulldowns',
     'My Renamed Pulldowns',   // lats-frontal-shoulder-adduction, renamed by the user below
     'Ab Crunches',
@@ -129,11 +130,10 @@ const EXPECTED_POSTERIOR = [
     // A new id under an old name. The seed's retired `reverse-wrist-curls`
     // drops; this one arrives with the migration and inherits nothing from it.
     'Reverse Wrist Curls',
-    'Wrist Curls',            // v26, arrives via the migration
-    'Calf Raises',
     // The seed calls erectors-spinal-extension "Back Extensions"; the
     // default became "Stiff Legged Deadlift" in v27 and the saved name wins.
     'Back Extensions',
+    'Calf Raises',
 ];
 
 async function readDays(page) {
