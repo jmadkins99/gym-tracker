@@ -47,14 +47,14 @@ const EXPECTED_POSTERIOR = [
     'Recline Curls',
     'Preacher Curls',
     'Supinations',
+    'Wrist Curls',
     'Sagittal Pulldowns',
     'Frontal Pulldowns',
     'Ab Crunches',
     'Kelso Shrugs',
     'Reverse Wrist Curls',
-    'Wrist Curls',
-    'Calf Raises',
     'Stiff Legged Deadlift',
+    'Calf Raises',
 ];
 
 // Reverse Wrist Curls came back in Oct 2026 (v26) as a new movement on a new
