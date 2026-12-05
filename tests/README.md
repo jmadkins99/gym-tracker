@@ -411,7 +411,12 @@ id has it removed.
 ## How to add a new test
 
 1. Create `cases/06-something-meaningful.js`. Use an existing case as a
-   template — the boilerplate is small (~50 lines).
+   template — the boilerplate is small (~50 lines). Pick a number no file in
+   `cases/` uses: `run.sh` refuses to start, in every mode (filtered,
+   `TEST_SHARD`, `TEST_CASES`), when two files share a number prefix, and
+   lists each file involved. It starts no case and no Chrome and takes no
+   test lock. Parallel branches can pick the same "next free" number, so
+   expect this on a merge, and renumber one of them.
 2. Decide what invariant your test locks down. Write the description at
    the top of the file as a `// What this test covers` comment. The
    description matters as much as the code: when this test fails in
