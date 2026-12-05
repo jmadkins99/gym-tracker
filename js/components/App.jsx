@@ -319,7 +319,7 @@
             // A disabled exercise (Settings, Oct 2026) is left out here and
             // nowhere else, so it keeps its place in `exercises` and its order.
             const getDayExercises = (day) =>
-                exercises.filter(ex => ex.day === day && ex.enabled !== false);
+                getDayMovements(exercises, day, { enabledOnly: true });
             const getCurrentExercises = () => getDayExercises(activeDayType);
 
             // The day today's session is on, once anything is logged; the
@@ -502,11 +502,11 @@
             // a day boundary would move a card in the settings list without
             // changing which day it belongs to, so the arrow would look like it
             // did nothing. On a one-day program this is the whole list.
-            const moveExercise = (exerciseId, direction) => {
+            const moveExercise = (exerciseId, direction, day) => {
                 const current = exercises.find(ex => ex.id === exerciseId);
                 if (!current) return;
 
-                const sameDay = exercises.filter(ex => ex.day === current.day);
+                const sameDay = getDayMovements(exercises, day);
                 const indexInDay = sameDay.findIndex(ex => ex.id === exerciseId);
                 const targetInDay = direction === 'up' ? indexInDay - 1 : indexInDay + 1;
                 if (targetInDay < 0 || targetInDay >= sameDay.length) return;
@@ -653,14 +653,15 @@
                 // A logged session fixes the day; an anchor from the other one
                 // (another device logged first) has nothing to resume here.
                 const locked = getLockedDayType(history);
-                if (locked && exercise.day !== locked) return;
+                const exerciseDays = getMovementDays(exercise);
+                if (locked && !exerciseDays.includes(locked)) return;
+                const restoreDay = locked || exerciseDays[0];
 
                 // The deck's own list, so the index lands on the right card
                 // when a disabled one sits before it.
-                const dayRoster = roster
-                    .filter(ex => ex.day === exercise.day && ex.enabled !== false)
+                const dayRoster = getDayMovements(roster, restoreDay, { enabledOnly: true })
                     .sort((a, b) => a.order - b.order);
-                setActiveDayType(exercise.day);
+                setActiveDayType(restoreDay);
                 setDeckIndex(dayRoster.findIndex(ex => ex.id === exercise.id));
                 setExpandedWeightBreakdown(exercise.id);
             };

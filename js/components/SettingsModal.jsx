@@ -203,8 +203,7 @@
                                 lone row being edited: the heading would push
                                 its fields down toward the keyboard. */}
                             {PROGRAM_DAYS.map(({ id: dayKey, label: dayLabel }) => {
-                              const dayExercises = exercises.filter(e => e.day === dayKey
-                                  && (!editingExercise || e.id === editingExercise));
+                              const dayExercises = getDayMovements(exercises, dayKey).filter(e => (!editingExercise || e.id === editingExercise));
                               if (dayExercises.length === 0) return null;
                               return (
                                 <div key={dayKey} style={{ marginBottom: '20px' }}>
@@ -293,14 +292,14 @@
                                                 </div>
                                                 <div className="exercise-row-controls">
                                                     <button
-                                                        onClick={() => moveExercise(exercise.id, 'up')}
+                                                        onClick={() => moveExercise(exercise.id, 'up', dayKey)}
                                                         disabled={idx === 0}
                                                         className="text-btn"
                                                     >
                                                         ↑
                                                     </button>
                                                     <button
-                                                        onClick={() => moveExercise(exercise.id, 'down')}
+                                                        onClick={() => moveExercise(exercise.id, 'down', dayKey)}
                                                         disabled={idx === dayExercises.length - 1}
                                                         className="text-btn"
                                                     >

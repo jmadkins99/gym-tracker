@@ -197,6 +197,26 @@
             return filled(exercise.weight) || filled(exercise.reps);
         }
 
+        // The one place that reads which day a movement is on. Every "the
+        // movements on day X, in that day's order" question goes through
+        // getDayMovements, and every "which days is this movement on" question
+        // through getMovementDays, so how membership is stored (today one
+        // `day` and a global `order` per roster entry) can change here alone.
+        // Disabled movements stay in the answer unless `enabledOnly` is set:
+        // the deck leaves them off, Settings and reordering keep them.
+        function getMovementDays(exercise) {
+            return exercise && exercise.day ? [exercise.day] : [];
+        }
+
+        function isOnDay(exercise, day) {
+            return getMovementDays(exercise).includes(day);
+        }
+
+        function getDayMovements(exercises, day, { enabledOnly = false } = {}) {
+            return exercises.filter(e => isOnDay(e, day)
+                && (!enabledOnly || e.enabled !== false));
+        }
+
         // Which exercise definitions a stored workout should render against, in
         // the History tab and the Edit modal.
         //
@@ -226,8 +246,8 @@
             const shown = (e) => byId.get(e.id)?.enabled !== false
                 || (rowById.has(e.id) && hasLoggedData(rowById.get(e.id)));
 
-            if (workout.exercises.every(e => byId.get(e.id)?.day === workout.day)) {
-                return exercises.filter(e => e.day === workout.day && shown(e));
+            if (workout.exercises.every(e => isOnDay(byId.get(e.id), workout.day))) {
+                return getDayMovements(exercises, workout.day).filter(shown);
             }
 
             return workout.exercises.filter(shown).map(e =>
