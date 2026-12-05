@@ -51,8 +51,7 @@ const UNDEFINED_LOG = '2026-08-28T16:22:00.000Z';
 // Swaps in the shared fake `firebase` (lib/fakeFirestore.js), drives the
 // three write paths, and reports what they produced. Runs entirely in the page.
 const CLOUD_PROBE = (aStart, aLog, uLog, undefLog) => {
-    const fake = makeFakeFirestore();
-    window.firebase = fake.firebase;
+    const fake = useFreshFakeFirestore();
     const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
     const workoutDocs = () => fake.calls

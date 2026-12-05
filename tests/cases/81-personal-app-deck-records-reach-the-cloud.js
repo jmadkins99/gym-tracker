@@ -37,14 +37,6 @@ const { DEFAULT_NS, revealCard, logCard, selectDeckDay, todayWorkout } = require
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
-// Swaps in a fresh shared fake `firebase` (lib/fakeFirestore.js) and exposes
-// it as window.__fake. Its calls record every write and delete, single or
-// batched.
-const INSTALL_STUB = () => {
-    window.__fake = makeFakeFirestore();
-    window.firebase = window.__fake.firebase;
-};
-
 (async () => {
     const server = await start({ root: PERSONAL_APP_ROOT });
     const browser = await launch();
@@ -87,8 +79,8 @@ const INSTALL_STUB = () => {
             'and real weight and reps, not blanks from a broken DOM scrape');
 
         // === 2. saveHistory ==========================================
-        const saved = await page.evaluate((ns, install) => {
-            eval('(' + install + ')()');
+        const saved = await page.evaluate((ns) => {
+            useFreshFakeFirestore();
             const hist = JSON.parse(localStorage.getItem(ns + 'gymWorkoutHistory') || '[]');
             const repo = createFirestoreRepo({ uid: 'test-uid' });
             repo.saveHistory(hist);
@@ -110,7 +102,7 @@ const INSTALL_STUB = () => {
                 noUndefined: ex.every((e) => Object.keys(e).every((k) => e[k] !== undefined)),
                 sample: ex.length ? { weight: ex[0].weight, reps: ex[0].reps } : null,
             };
-        }, DEFAULT_NS, INSTALL_STUB.toString());
+        }, DEFAULT_NS);
 
         eq(saved.deletes, 0, 'saveHistory sent no delete, single or batched, to the cloud');
         ok(saved.docs > 0, 'saveHistory wrote workout documents');
@@ -133,16 +125,18 @@ const INSTALL_STUB = () => {
                 });
                 const ex = w ? w.exercises.filter((e) => e.loggedAt) : [];
                 return { found: !!w, logged: ex.length,
+                         deletes: window.__fake.calls.filter((c) => c.op === 'delete').length,
                          both: ex.every((e) => !!e.startedAt && !!e.loggedAt) };
             });
         });
+        eq(roundTrip.deletes, 0, 'loadAll sent no delete, single or batched, to the cloud');
         eq(roundTrip.found, true, 'the workout reads back from the cloud');
         eq(roundTrip.logged, 3, 'with all three movements');
         eq(roundTrip.both, true, 'and both stamps intact');
 
         // === 4. The one-time first sign-in import ====================
-        const migrated = await page.evaluate((install) => {
-            eval('(' + install + ')()');
+        const migrated = await page.evaluate(() => {
+            useFreshFakeFirestore();
             return Promise.resolve(migrateLocalToFirestore({ uid: 'test-uid' })).then(() => {
                 const docs = window.__fake.calls
                     .filter((c) => c.op === 'set' && c.path.indexOf('/workouts/') !== -1)
@@ -156,7 +150,7 @@ const INSTALL_STUB = () => {
                     noUndefined: all.every((e) => Object.keys(e).every((k) => e[k] !== undefined)),
                 };
             });
-        }, INSTALL_STUB.toString());
+        });
 
         eq(migrated.deletes, 0, 'the import sent no delete, single or batched, to the cloud');
         ok(migrated.docs > 0, 'the one-time import wrote workouts');

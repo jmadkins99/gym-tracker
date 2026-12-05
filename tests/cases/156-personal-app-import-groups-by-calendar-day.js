@@ -47,8 +47,7 @@ const DAY_OLD = localDate(daysAgo(NOW, 4));
 // workout it uploaded with the doc it landed on, and whether the seeded cloud
 // docs are unchanged. `cloud` rows are stored under made-up ids (cloud-0, ...).
 const IMPORT_PROBE = async (scenario) => {
-    const fake = makeFakeFirestore();
-    window.firebase = fake.firebase;
+    const fake = useFreshFakeFirestore();
     const cloudPaths = scenario.cloud.map((w, i) => 'users/u/workouts/cloud-' + i);
     scenario.cloud.forEach((w, i) => fake.stored.set(cloudPaths[i], w));
     localStorage.setItem('gym-local:gymWorkoutHistory', JSON.stringify(scenario.local));

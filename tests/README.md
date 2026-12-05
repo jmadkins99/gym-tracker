@@ -355,14 +355,27 @@ ignored `getSessionTiming` returning null would offer an empty modal on all ~124
 pre-August-2026 sessions. The row rendering itself is shared with the Day
 Breakdown as `TimingDetails` so the two surfaces cannot drift.
 
-`69` is the only case in the suite that exercises the Firestore repo. Every
-other case runs local-only by design — `gym-local:` never initialises Firebase,
-and cases `36`/`38` pin that — which left the whole cloud path uncovered. It
-works by handing `createFirestoreRepo` a recording stub in place of the global
-`firebase`, so it tests our serialisation rather than Firestore's behaviour, and
-needs no network or emulator. Note its undefined check runs INSIDE the page: an
-`undefined` property does not survive being returned across the puppeteer
-boundary, so asserting it in Node would pass unconditionally.
+The cloud cases are `69`, `81`, `104`, `156` and `169`. Every other case runs
+local-only by design (`gym-local:` never initialises Firebase, and cases
+`36`/`38` pin that), which left the whole Firestore repo uncovered. They hand
+`createFirestoreRepo` and `migrateLocalToFirestore` the shared fake `firebase`
+in `lib/fakeFirestore.js` (`installFakeFirestore(page)` before `page.goto`,
+then `useFreshFakeFirestore()` inside a probe), so they test our serialisation
+and our deletes rather than Firestore's behaviour, with no network or emulator.
+The fake records each write and delete, single or batched, in `fake.calls`, and
+keeps a write's payload as passed, so an `undefined` field stays visible. That
+check runs INSIDE the page: an `undefined` property does not survive being
+returned across the puppeteer boundary, so asserting it in Node would pass
+unconditionally.
+
+- `69`: the timing fields survive the three write paths, from a hand-written
+  workout.
+- `81`: what the real deck produced survives `saveHistory`, `loadAll` and the
+  first-sign-in import, with no delete on any of them.
+- `104`: logged weights reach the cloud (weight log, meta document, queries).
+- `156`: the first-sign-in import groups workouts by calendar day.
+- `169`: workout deletes land at their full document paths, from a backup
+  import and from Reset.
 
 `68` is the cautionary one. The timing feature shipped with first-open-wins,
 on the reasoning that a one-way button cannot be opened twice — false, because
