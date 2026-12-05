@@ -357,6 +357,9 @@ grep -q "the retry ran on a live Chrome" "$WORK/out-chrome/03-crash.log" && ok "
 { [ -n "$W4" ] && [ "$W4" != "$W1" ]; } && ok "the slot got a fresh Chrome after the crash" || fail "04 did not run on a replacement Chrome ($W1 / $W4)"
 grep -q "^RESULT: PASS" "$WORK/out-chrome/04-after-crash.log" && ok "the next case on the slot passed" || fail "04 did not pass after the crash"
 
+echo "the app's JSX is compiled once per run for the cases (lib/precompile.js)"
+node check-precompile.js > "$WORK/precompile.out" 2>&1 && ok "check-precompile.js passes" || { cat "$WORK/precompile.out"; fail "check-precompile.js failed"; }
+
 echo "the real machine-wide lock was never touched"
 # A live suite may legitimately finish and release its lock while this runs, so
 # a lock that is gone only counts as touched if its holder is still alive.
