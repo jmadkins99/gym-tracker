@@ -59,6 +59,13 @@ const POSTERIOR = [
     ['erectors-spinal-extension', 'Stiff Legged Deadlift'],
 ];
 
+// The Upper day (v29): every Anterior and Posterior movement but the four leg
+// ones, in an order of its own.
+const UPPER = ['Recline Curls', 'Preacher Curls', 'Tricep Extensions', 'Lateral Raises',
+    'Overhead Tricep Extensions', 'Chest Flies', 'Low to High Flies', 'High to Low Flies',
+    'Chest Press', 'Supinations', 'Wrist Curls', 'Sagittal Pulldowns', 'Frontal Pulldowns',
+    'Ab Crunches', 'Kelso Shrugs', 'Reverse Wrist Curls', 'Lu Raises', 'JM Press'];
+
 // Retired in v28. Their history stays; they must not come back on the roster.
 const RETIRED_V28 = [
     'lats-sagittal-shoulder-extension-above-120-degrees',  // Dumbbell Lat Pullover
@@ -84,43 +91,48 @@ function extractLiteral(source, name, open, close) {
     const exercises = extractLiteral(configSrc, 'DEFAULT_EXERCISES', '[', ']');
     const programDays = extractLiteral(configSrc, 'PROGRAM_DAYS', '[', ']');
 
-    // 1. The program: Anterior then Posterior, on day ids no earlier era used.
-    eq(programDays, [{ id: 'anterior-2', label: 'Anterior' }, { id: 'posterior-2', label: 'Posterior' }],
-        'the program is an Anterior day and a Posterior day');
+    // 1. The program: Anterior, Posterior then Upper, on day ids no earlier
+    // era used.
+    eq(programDays, [{ id: 'anterior-2', label: 'Anterior' }, { id: 'posterior-2', label: 'Posterior' },
+        { id: 'upper-2', label: 'Upper' }],
+        'the program is an Anterior, a Posterior and an Upper day');
     for (const d of programDays) {
         ok(!PAST_DAY_IDS.includes(d.id), `"${d.id}" is not a day id an earlier era stored`);
     }
 
-    // 2. The roster, in order.
-    const onDay = (day) => exercises.filter(e => e.day === day).map(e => [e.id, e.name]);
+    // 2. The roster, in each day's order (`days` maps a day id to the
+    // movement's position on it).
+    const onDay = (day) => exercises.filter(e => day in e.days)
+        .sort((a, b) => a.days[day] - b.days[day]).map(e => [e.id, e.name]);
     eq(onDay('anterior-2'), ANTERIOR, 'the Anterior day, in canonical order');
     eq(onDay('posterior-2'), POSTERIOR, 'the Posterior day, in canonical order');
+    eq(onDay('upper-2').map(r => r[1]), UPPER, 'the Upper day, in canonical order');
     eq(exercises.length, ANTERIOR.length + POSTERIOR.length,
         `the program is ${ANTERIOR.length + POSTERIOR.length} movements`);
     eq(exercises.filter(e => RETIRED_V28.includes(e.id)).map(e => e.id), [],
         'Lat Pullover, Transverse Rows and Hip Adduction are off the roster');
 
-    // 3. Every exercise sits on a declared day, and every declared day is used.
+    // 3. Every exercise sits on declared days, and every declared day is used.
     const dayIds = programDays.map(d => d.id);
-    eq(exercises.filter(e => !dayIds.includes(e.day)).map(e => `${e.id}: ${e.day}`), [],
-        'every exercise is on a PROGRAM_DAYS day');
-    eq(dayIds.filter(id => !exercises.some(e => e.day === id)), [],
+    eq(exercises.filter(e => Object.keys(e.days).some(d => !dayIds.includes(d))).map(e => e.id), [],
+        'every exercise is on PROGRAM_DAYS days only');
+    eq(dayIds.filter(id => !exercises.some(e => id in e.days)), [],
         'every PROGRAM_DAYS day has exercises');
 
-    // 4. `category` must agree with the day's label. Nothing else checks this:
-    // category is copied onto every logged workout row, so a mismatch quietly
-    // poisons history rather than showing up on screen.
+    // 4. `category` must agree with the label of the movement's Anterior or
+    // Posterior day. Nothing else checks this: category is copied onto every
+    // logged workout row, so a mismatch quietly poisons history rather than
+    // showing up on screen.
     const labelById = Object.fromEntries(programDays.map(d => [d.id, d.label]));
-    eq(exercises.filter(e => e.category !== labelById[e.day]).map(e => `${e.id}: ${e.category}`), [],
-        'every exercise category agrees with its day');
+    const home = (e) => ('anterior-2' in e.days ? 'anterior-2' : 'posterior-2');
+    eq(exercises.filter(e => e.category !== labelById[home(e)]).map(e => `${e.id}: ${e.category}`), [],
+        'every exercise category agrees with its Anterior or Posterior day');
 
-    // 5. `order` is a dense run and each day is one contiguous block, in
-    // PROGRAM_DAYS order. moveExercise reindexes across the flat list and the
-    // load-time sort is a plain numeric sort, so both are load-bearing.
-    eq(exercises.map(e => e.order), Array.from({ length: exercises.length }, (_, i) => i),
-        'order is a dense 0..N run');
-    const blocks = exercises.map(e => e.day).filter((d, i, a) => i === 0 || a[i - 1] !== d);
-    eq(blocks, dayIds, 'each day is one contiguous block, in PROGRAM_DAYS order');
+    // 5. Each day's positions are a dense 0..N run.
+    for (const id of dayIds) {
+        const positions = exercises.filter(e => id in e.days).map(e => e.days[id]).sort((a, b) => a - b);
+        eq(positions, positions.map((_, i) => i), `${id} positions are a dense 0..N run`);
+    }
 
-    console.log(`PASS: the Anterior/Posterior roster is canonical — ${exercises.length} movements, in order.`);
+    console.log(`PASS: the Anterior/Posterior/Upper roster is canonical — ${exercises.length} movements, in order.`);
 })();

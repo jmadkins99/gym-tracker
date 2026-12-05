@@ -154,6 +154,9 @@
             // Aug–Sep 2026 pair below, on ids of their own.
             if (workout.day === 'anterior-2') return 'Anterior';
             if (workout.day === 'posterior-2') return 'Posterior';
+            // Dec 2026 Upper. Not the Aug 2026 'upper' below, which keeps its
+            // own branch.
+            if (workout.day === 'upper-2') return 'Upper';
             // Sep–Nov 2026 Full Body. Not the Jun–Aug 2026 'fullbody' below, which
             // reaches the same label by falling through; see PROGRAM_DAYS.
             if (workout.day === 'full-body') return 'Full Body';
@@ -200,12 +203,21 @@
         // The one place that reads which day a movement is on. Every "the
         // movements on day X, in that day's order" question goes through
         // getDayMovements, and every "which days is this movement on" question
-        // through getMovementDays, so how membership is stored (today one
-        // `day` and a global `order` per roster entry) can change here alone.
+        // through getMovementDays, so how membership is stored can change here
+        // alone. Since v29 an entry carries `days`, a map of day id to its
+        // position on that day. An entry from before (a v28 backup imported
+        // and not yet rebuilt) has one `day` and a flat `order`, which reads
+        // as the same thing for that one day.
         // Disabled movements stay in the answer unless `enabledOnly` is set:
         // the deck leaves them off, Settings and reordering keep them.
+        function getDayPositions(exercise) {
+            if (!exercise) return {};
+            if (exercise.days) return exercise.days;
+            return exercise.day ? { [exercise.day]: exercise.order ?? 0 } : {};
+        }
+
         function getMovementDays(exercise) {
-            return exercise && exercise.day ? [exercise.day] : [];
+            return Object.keys(getDayPositions(exercise));
         }
 
         function isOnDay(exercise, day) {
@@ -213,8 +225,9 @@
         }
 
         function getDayMovements(exercises, day, { enabledOnly = false } = {}) {
-            return exercises.filter(e => isOnDay(e, day)
-                && (!enabledOnly || e.enabled !== false));
+            return exercises
+                .filter(e => isOnDay(e, day) && (!enabledOnly || e.enabled !== false))
+                .sort((a, b) => getDayPositions(a)[day] - getDayPositions(b)[day]);
         }
 
         // Which exercise definitions a stored workout should render against, in

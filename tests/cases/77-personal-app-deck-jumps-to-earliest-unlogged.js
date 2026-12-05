@@ -53,7 +53,7 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 
         const total = parseInt((await deckPosition(page)).split(' ')[2], 10);
         eq(total, await page.evaluate(() =>
-            DEFAULT_EXERCISES.filter((e) => e.day === 'anterior-2').length),
+            getDayMovements(DEFAULT_EXERCISES, 'anterior-2').length),
             'the deck offers exactly the Anterior roster');
 
         // === 1. In order: log 1, land on 2 =============================

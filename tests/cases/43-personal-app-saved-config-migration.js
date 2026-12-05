@@ -151,9 +151,9 @@ async function readSavedConfig(page) {
         const cfg = JSON.parse(raw);
         return {
             version: cfg.version,
-            byId: Object.fromEntries((cfg.exercises || []).map(e => [e.id, { day: e.day, name: e.name, order: e.order }])),
+            byId: Object.fromEntries((cfg.exercises || []).map(e => [e.id, { day: Object.keys(e.days)[0], name: e.name }])),
             ids: (cfg.exercises || []).map(e => e.id),
-            orders: (cfg.exercises || []).map(e => e.order),
+            orders: (cfg.exercises || []).map(e => e.days['upper-2']).filter(p => p !== undefined).sort((a, b) => a - b),
         };
     }, NS);
 }
@@ -224,8 +224,8 @@ async function readSavedConfig(page) {
 
         // `order` must stay a dense 0..21 run, since moveExercise and the
         // load-time sort both index off it.
-        eq(saved.orders, Array.from({ length: 22 }, (_, i) => i),
-            'order is a dense 0..21 sequence');
+        eq(saved.orders, Array.from({ length: 18 }, (_, i) => i),
+            'Upper positions are a dense 0..17 sequence');
 
         // 5. Second load changes nothing.
         await page.reload({ waitUntil: 'networkidle0' });
@@ -257,7 +257,7 @@ async function readSavedConfig(page) {
         eq(dropped.version, currentConfigVersion(),
             'the drop is persisted with the current EXERCISE_CONFIG_VERSION');
         eq(dropped.ids.length, 22, 'the saved config is back to 22 ids');
-        eq(dropped.orders, Array.from({ length: 22 }, (_, i) => i),
+        eq(dropped.orders, Array.from({ length: 18 }, (_, i) => i),
             'order stays dense after the removal — no hole where stairmaster sat');
         eq(dropped, saved, 'the dropped config matches the canonical one exactly');
 

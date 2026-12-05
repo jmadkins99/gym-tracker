@@ -77,7 +77,7 @@ async function loadWith(page, history) {
         // === 1. No history ================================================
         await loadWith(page, []);
         let toggle = await readDayToggle(page);
-        eq(toggle.days, ['anterior-2', 'posterior-2'], 'Settings offers Anterior and Posterior');
+        eq(toggle.days, ['anterior-2', 'posterior-2', 'upper-2'], 'Settings offers Anterior, Posterior and Upper');
         eq([toggle.active, toggle.locked, toggle.note], ['anterior-2', false, ''],
             'with no history the app opens on Anterior, unlocked');
         eq(await activeName(page), 'Chest Flies', 'and the deck is the Anterior day');
@@ -97,57 +97,59 @@ async function loadWith(page, history) {
 
         // === 3. Last was Posterior =========================================
         await loadWith(page, [session(1, 'posterior-2'), session(3, 'anterior-2')]);
-        eq((await readDayToggle(page)).active, 'anterior-2', 'after a Posterior session, Anterior');
+        eq((await readDayToggle(page)).active, 'upper-2', 'after a Posterior session, Upper');
+        await loadWith(page, [session(1, 'upper-2'), session(3, 'posterior-2')]);
+        eq((await readDayToggle(page)).active, 'anterior-2', 'after an Upper session, Anterior');
 
         // === 4. A LOG locks the day ========================================
-        await loadWith(page, [session(1, 'anterior-2')]);
+        await loadWith(page, [session(1, 'upper-2')]);
         await revealCard(page);
-        ok(await logCard(page), 'logged the first Posterior card');
+        ok(await logCard(page), 'logged the first Anterior card');
 
         toggle = await readDayToggle(page);
-        eq([toggle.active, toggle.locked], ['posterior-2', true], 'after a LOG the toggle is locked on Posterior');
-        eq(toggle.note, 'Today is Posterior. It switches after Submit Day.', 'and says why');
+        eq([toggle.active, toggle.locked], ['anterior-2', true], 'after a LOG the toggle is locked on Anterior');
+        eq(toggle.note, 'Today is Anterior. It switches after Submit Day.', 'and says why');
 
         await openSettings(page);
         const tappedAt = await page.evaluate(() => Date.now());
-        await tap(page, '.modal [data-day-type="anterior-2"]');
+        await tap(page, '.modal [data-day-type="posterior-2"]');
         await waitForPageTime(page, '300 ms margin for a day change that must not come', tappedAt + 300);
         await closeSettings(page);
-        eq((await readDayToggle(page)).active, 'posterior-2', 'a tap on Anterior changes nothing');
+        eq((await readDayToggle(page)).active, 'anterior-2', 'a tap on Posterior changes nothing');
         eq(await page.evaluate(() => document.querySelector('.deck-count')?.textContent.trim().split(' ')[2]),
-            '11', 'the deck is still the 11 Posterior cards');
+            '11', 'the deck is still the 11 Anterior cards');
 
         await page.reload({ waitUntil: 'networkidle0' });
         await waitForApp(page);
         toggle = await readDayToggle(page);
-        eq([toggle.active, toggle.locked], ['posterior-2', true], 'a reload keeps the day and the lock');
+        eq([toggle.active, toggle.locked], ['anterior-2', true], 'a reload keeps the day and the lock');
 
         // === 5. Submit Day lifts the lock ==================================
-        ok(await submitDay(page), 'submitted the Posterior day');
+        ok(await submitDay(page), 'submitted the Anterior day');
         // Submit Day opens the Day Breakdown; close it.
         await tap(page, '.modal .modal-btn', { text: 'Close' });
         await waitFor(page, 'the Day Breakdown to close', () => !document.querySelector('.modal'));
         toggle = await readDayToggle(page);
-        eq([toggle.active, toggle.locked, toggle.note], ['anterior-2', false, ''],
-            'after Submit Day the toggle is unlocked, on Anterior');
-        eq(await activeName(page), 'Chest Flies', 'and the deck is the Anterior day from the top');
+        eq([toggle.active, toggle.locked, toggle.note], ['posterior-2', false, ''],
+            'after Submit Day the toggle is unlocked, on Posterior');
+        eq(await activeName(page), 'Recline Curls', 'and the deck is the Posterior day from the top');
 
         await page.reload({ waitUntil: 'networkidle0' });
         await waitForApp(page);
-        eq([(await readDayToggle(page)).active, (await readDayToggle(page)).locked], ['anterior-2', false],
-            'a reload agrees: Anterior, unlocked');
+        eq([(await readDayToggle(page)).active, (await readDayToggle(page)).locked], ['posterior-2', false],
+            'a reload agrees: Posterior, unlocked');
 
         await revealCard(page);
-        ok(await logCard(page), 'logged an Anterior card after submitting');
+        ok(await logCard(page), 'logged a Posterior card after submitting');
         const saved = await page.evaluate((ns) =>
             JSON.parse(localStorage.getItem(ns + 'gymWorkoutHistory') || '[]'), NS);
         const todays = saved
             .filter(w => localDate(w.date) === localDate(NOW))
             .map(w => [w.day, !!w.submitted]);
-        eq(todays.sort(), [['anterior-2', false], ['posterior-2', true]],
-            'that is a second session today, on Anterior, beside the submitted Posterior one');
+        eq(todays.sort(), [['anterior-2', true], ['posterior-2', false]],
+            'that is a second session today, on Posterior, beside the submitted Anterior one');
         toggle = await readDayToggle(page);
-        eq([toggle.active, toggle.locked], ['anterior-2', true], 'and it locks on Anterior');
+        eq([toggle.active, toggle.locked], ['posterior-2', true], 'and it locks on Posterior');
 
         eq(errors, [], 'no console errors');
         console.log('PASS: the day alternates from history, locks after a LOG and unlocks on Submit Day');

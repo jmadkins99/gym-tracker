@@ -211,10 +211,10 @@
                         // (new exercises added/removed since it was saved).
                         const migratedConfig = migrateExerciseConfig(savedConfig);
                         if (migratedConfig) {
-                            setExercises(migratedConfig.exercises.sort((a, b) => a.order - b.order));
+                            setExercises(migratedConfig.exercises);
                             repo.saveExerciseConfig(migratedConfig);
                         } else if (savedConfig && savedConfig.exercises) {
-                            setExercises(savedConfig.exercises.sort((a, b) => a.order - b.order));
+                            setExercises(savedConfig.exercises);
                         }
 
                         // Cloud sync available but signed out: offer sign-in once
@@ -511,12 +511,15 @@
                 const targetInDay = direction === 'up' ? indexInDay - 1 : indexInDay + 1;
                 if (targetInDay < 0 || targetInDay >= sameDay.length) return;
 
-                const currentIndex = exercises.findIndex(ex => ex.id === exerciseId);
-                const newIndex = exercises.findIndex(ex => ex.id === sameDay[targetInDay].id);
-                const reordered = [...exercises];
-                [reordered[currentIndex], reordered[newIndex]] = [reordered[newIndex], reordered[currentIndex]];
+                // Only this day's positions change: the movement's place on
+                // its other days is its own.
+                const reorderedDay = [...sameDay];
+                [reorderedDay[indexInDay], reorderedDay[targetInDay]] = [reorderedDay[targetInDay], reorderedDay[indexInDay]];
+                const newPosition = new Map(reorderedDay.map((ex, idx) => [ex.id, idx]));
 
-                const updated = reordered.map((ex, idx) => ({ ...ex, order: idx }));
+                const updated = exercises.map(ex => newPosition.has(ex.id)
+                    ? { ...ex, days: { ...getDayPositions(ex), [day]: newPosition.get(ex.id) } }
+                    : ex);
                 setExercises(updated);
                 saveExerciseConfig(updated);
             };
@@ -659,8 +662,7 @@
 
                 // The deck's own list, so the index lands on the right card
                 // when a disabled one sits before it.
-                const dayRoster = getDayMovements(roster, restoreDay, { enabledOnly: true })
-                    .sort((a, b) => a.order - b.order);
+                const dayRoster = getDayMovements(roster, restoreDay, { enabledOnly: true });
                 setActiveDayType(restoreDay);
                 setDeckIndex(dayRoster.findIndex(ex => ex.id === exercise.id));
                 setExpandedWeightBreakdown(exercise.id);
@@ -1071,7 +1073,7 @@
                             if (imported.exerciseConfig) {
                                 // New Full Body shape: { exercises: [...] }
                                 if (imported.exerciseConfig.exercises) {
-                                    const sorted = imported.exerciseConfig.exercises.sort((a, b) => a.order - b.order);
+                                    const sorted = imported.exerciseConfig.exercises.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
                                     setExercises(sorted);
                                     window.repo.saveExerciseConfig({ exercises: sorted });
                                 } else if (imported.exerciseConfig.day1 || imported.exerciseConfig.day2) {

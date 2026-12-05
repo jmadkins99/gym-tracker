@@ -203,7 +203,13 @@
                                 lone row being edited: the heading would push
                                 its fields down toward the keyboard. */}
                             {PROGRAM_DAYS.map(({ id: dayKey, label: dayLabel }) => {
-                              const dayExercises = getDayMovements(exercises, dayKey).filter(e => (!editingExercise || e.id === editingExercise));
+                              // A movement on several days is one row: while it is being edited
+                              // only one section, the active day's if it is on it, shows it.
+                              const editedDays = editingExercise ? getMovementDays(exercises.find(e => e.id === editingExercise)) : [];
+                              const editDay = editedDays.includes(activeDayType) ? activeDayType : editedDays[0];
+                              const dayExercises = editingExercise
+                                  ? (dayKey === editDay ? getDayMovements(exercises, dayKey).filter(e => e.id === editingExercise) : [])
+                                  : getDayMovements(exercises, dayKey);
                               if (dayExercises.length === 0) return null;
                               return (
                                 <div key={dayKey} style={{ marginBottom: '20px' }}>
