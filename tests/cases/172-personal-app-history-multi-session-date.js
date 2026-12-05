@@ -22,7 +22,7 @@ const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, tap, waitFor, setNow } = require('../lib/browser');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
-const { HISTORY_CARD, readHistoryCard, historyGoTo, historyPress, shownDate, dateKey } = require('../lib/history');
+const { readHistoryCard, historyGoTo, tapHistoryEdit, historyPress, shownDate, dateKey } = require('../lib/history');
 const { waitForDeckToSettle } = require('../lib/deck');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
@@ -38,12 +38,7 @@ const EVENING = workoutEntry({ date: at(20, 18), day: 'posterior',
 const LONE = workoutEntry({ date: at(18, 9), day: 'anterior',
     exercises: [{ id: CHEST, name: 'Chest Press', weight: '185', reps: '5' }] });
 
-const readSessions = (page) => page.evaluate((sel) =>
-    Array.from(document.querySelector(sel).querySelectorAll('.history-item')).map((s) => ({
-        label: s.querySelector('.history-day-label').firstChild.textContent.trim(),
-        data: Array.from(s.querySelectorAll('.history-exercise-data > div:first-child')).map((d) => d.textContent.trim()),
-        edit: s.querySelectorAll('[aria-label="Edit workout"]').length,
-    })), HISTORY_CARD);
+const readSessions = async (page) => (await readHistoryCard(page)).sessions;
 
 const stored = (page) => page.evaluate(() =>
     JSON.parse(localStorage.getItem('gym-local:gymWorkoutHistory')));
@@ -75,9 +70,7 @@ const stored = (page) => page.evaluate(() =>
         eq(two.map((s) => s.edit), [1, 1], 'each session has its own Edit gear');
 
         // === 2. Edit on the second changes only the second ============
-        await page.evaluate((sel) => {
-            document.querySelector(sel).querySelectorAll('[aria-label="Edit workout"]')[1].click();
-        }, HISTORY_CARD);
+        await tapHistoryEdit(page, 1);
         await waitFor(page, 'the edit modal', () =>
             !!document.querySelector('.modal input[placeholder="Weight"]'));
         await page.evaluate(() => {
