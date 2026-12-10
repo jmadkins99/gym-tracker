@@ -116,8 +116,10 @@ every run.
 The argument is a substring match on the case name. A filtered run says
 so in its header and footer, so it can't be mistaken for a full one.
 
-First run installs the dependencies into `tests/node_modules`.
-Subsequent runs skip the install and just execute.
+First run installs the dependencies into `tests/node_modules`, and a later run
+installs again when `package.json` names a package that `node_modules` lacks
+(`tools/screens.js` doesn't install: it stops and says to run `cd tests && npm install`).
+Otherwise runs skip the install and just execute.
 
 A failing test dumps its full output indented under the test name so
 you can read the assertion error and stack trace inline.

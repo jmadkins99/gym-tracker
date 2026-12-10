@@ -140,9 +140,10 @@ fi
 # (plain node scripts) unless TEST_SLOT_CHROME=1 asks for them.
 if [ -n "${TEST_CASES_DIR:-}" ] && [ "${TEST_SLOT_CHROME:-}" != 1 ]; then SLOT_CHROME=0; else SLOT_CHROME=1; fi
 
-# Install puppeteer-core etc. on first run. Not for the self-test's made-up
+# Install puppeteer-core etc. on first run, and again when package.json names
+# a dependency that node_modules lacks. Not for the self-test's made-up
 # cases, which are plain node scripts unless they use Chrome.
-if [ ! -d node_modules ] && [ "$SLOT_CHROME" = 1 ] && [ -z "${TEST_CASES_DIR:-}" ]; then
+if { [ ! -d node_modules ] || ! node -e 'const p=require("./package.json"),fs=require("fs");process.exit(Object.keys({...p.dependencies,...p.devDependencies}).every(n=>fs.existsSync("node_modules/"+n+"/package.json"))?0:1)'; } && [ "$SLOT_CHROME" = 1 ] && [ -z "${TEST_CASES_DIR:-}" ]; then
     echo "Installing test dependencies..."
     if ! npm install --silent --no-audit --no-fund; then
         echo "npm install failed. Nothing was run."
