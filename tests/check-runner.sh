@@ -156,6 +156,18 @@ printf '#!/bin/sh\necho fake npm failing >&2\nexit 1\n' > "$WORK/fakebin/npm"; c
     TEST_LOCK_FILE="$LOCK" bash run.sh nothing-matches > "$WORK/npm.out" 2>&1 ); CODE=$?
 { [ "$CODE" != 0 ] && has npm "npm install failed" && ! has npm "No cases matched"; } && ok "failed npm install exits non-zero with a message and stops" || fail "npm failure did not stop the run (exit $CODE)"
 
+echo "a dependency missing from node_modules is reinstalled, a complete node_modules is not"
+STALE="$WORK/stale-deps"; mkdir -p "$STALE" "$WORK/logbin"
+cp run.sh package.json "$STALE/"
+printf '#!/bin/sh\necho "npm $*" >> "%s/npm.calls"\nexit 0\n' "$STALE" > "$WORK/logbin/npm"; chmod +x "$WORK/logbin/npm"
+( cd "$STALE" && node -e 'const p=require("./package.json"),fs=require("fs");for(const n of Object.keys({...p.dependencies,...p.devDependencies})){fs.mkdirSync("node_modules/"+n,{recursive:true});fs.writeFileSync("node_modules/"+n+"/package.json","{}")}' )
+runstale() { ( cd "$STALE" && env -u TEST_CASES_DIR -u TEST_SLOT_CHROME PATH="$WORK/logbin:$PATH" TEST_OUT_DIR="$WORK/out-stale" TEST_LOCK_FILE="$LOCK" bash run.sh nothing-matches > "$WORK/stale.out" 2>&1 ); }
+runstale
+[ ! -e "$STALE/npm.calls" ] && ok "complete node_modules is not reinstalled" || fail "npm ran though every dependency was installed"
+rm -rf "$STALE/node_modules/puppeteer-core"
+runstale
+{ [ -s "$STALE/npm.calls" ] && has stale "Installing test dependencies"; } && ok "a missing dependency triggers npm install" || fail "run.sh ignored a dependency missing from node_modules"
+
 # ── machine-wide lock ────────────────────────────────────────────────────────
 # The holders below are made up: a lock naming a live process (a sleep) or one
 # that has already exited. $LOCK is in $WORK (see selftest_env).
