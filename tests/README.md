@@ -72,8 +72,8 @@ passed cases with timings). Read a failure with `cat .last-run/<case>.log`,
 never by rerunning, and never pipe a run through `tail` or `head`.
 
 **`TEST_CASES` guard.** `TEST_CASES` set but empty, or naming a case that
-does not exist, exits non-zero with a message before any case runs. Unset it
-to run without a list.
+does not exist, exits non-zero with a message before any case runs. Check the
+list it came from rather than unsetting it, unless you do mean a full run.
 
 **Runner self-test.** `bash check-runner.sh` runs `run.sh` as a whole process
 against the made-up cases in `selftest-cases/`, using `TEST_CASES_DIR` (the
@@ -148,7 +148,9 @@ copies this convention exactly, so change both together:
   earlier. The other claims below use `run.sh`'s `claim_dir`: `mkdir <dir>`,
   then create `<dir>/.made` the same way. The per-case claims use it too.
 - **Held:** the run prints once which repo and pid hold it and since when,
-  then polls every `TEST_LOCK_POLL` seconds (default 2).
+  then polls every `TEST_LOCK_POLL` seconds (default 2). If it waits on a
+  holder that is not a test run (a crash left a pid that was since reused),
+  delete the lock.
 - **Stale:** the holder's pid is gone (`kill -0` fails and `/proc/<pid>` is
   missing), or `info` stays unreadable for 5 seconds. A run that read pid `P`
   and `started` `S` from a stale lock claims that lock with
@@ -234,7 +236,8 @@ does not use would make the suite lie about what ships.
 `.github/workflows/tests.yml` runs the full suite on every branch push,
 split four ways with `TEST_SHARD`, and the "protect main" ruleset will not
 merge a PR until that run is green on a branch that is up to date with
-`main`. That is the gate. It replaced a `.githooks/pre-push` hook in Oct
+`main`. That is the gate, so push and let the shards run: a full local
+`bash run.sh` is optional. It replaced a `.githooks/pre-push` hook in Oct
 2026: a hook runs on the pusher's machine, so `--no-verify`, a fresh clone or
 a phone session skipped it, and CI cannot be skipped.
 
