@@ -22,21 +22,20 @@ serves the app itself and seeds the `gym-local:` namespace (usage under
 
 ## Tests
 
-Mechanics are in `tests/README.md`. Run only the cases your ticket touches
-(`cd tests && bash run.sh <pattern>`). The suite covers this app only;
-public-gym-app's cases live in its own `tests/`. kanban's runner and machine-wide
-lock copy this repo's, so change both together.
+Mechanics, runner policy and the lock are in `tests/README.md`. The suite
+covers this app only; public-gym-app's cases live in its own `tests/`.
 
 ## CI
 
-On a branch push, `shard 1`-`shard 4` split the full suite across four
-runners, and `test` passes only if all four did. On the merge push to `main`
-the shards are skipped and `test` accepts that, since the ruleset merges only
-an up-to-date green branch, and `deploy` publishes to GitHub Pages in about 30
-seconds.
+On a branch push, `test` passes only if all four shards did. On the merge push
+to `main` the shards are skipped and `test` accepts that, since the ruleset
+merges only an up-to-date green branch, and `deploy` publishes to GitHub Pages
+in about 30 seconds.
 
 ## Notes on the app
 
+- A change to saved data must handle old rows that lack newer fields (such
+  as a set with no `type`) and survive Settings → Export then Import.
 - On `gym-local:` Firebase stays uninitialized (no sign-in, no network
   calls) unless you opt in with
   `localStorage.setItem('gym-local:enableFirebaseDev', 'true')` to test

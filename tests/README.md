@@ -63,13 +63,14 @@ flakes here are load (`ERR_NO_BUFFER_SPACE`, a script not loaded yet), and
 a real bug fails the same way twice. A case that passes only on retry is
 reported as **FLAKY** (in the summary and, on CI, as a `::warning`
 annotation) with its first attempt's output; only a case that fails both
-times fails the run.
+times fails the run. Look into a FLAKY case rather than ignoring it.
 
 **Last-run folder.** Every run replaces `tests/.last-run/` (git-ignored) at
 its start and leaves in it one `<case>.log` per case run (result line, first
 attempt's output, retry's output if any) and `summary.txt` (failed, FLAKY and
 passed cases with timings). Read a failure with `cat .last-run/<case>.log`,
-never by rerunning, and never pipe a run through `tail` or `head`.
+never by rerunning. Never pipe a run through `tail` or `head`; when you
+need its output, redirect it to a file instead.
 
 **`TEST_CASES` guard.** `TEST_CASES` set but empty, or naming a case that
 does not exist, exits non-zero with a message before any case runs. Check the
@@ -81,7 +82,8 @@ cases folder) and `TEST_OUT_DIR` (the last-run folder), which exist only for
 it. Because the runner deletes the output folder at the start of a run, an
 explicit `TEST_OUT_DIR` is refused unless it is missing, empty, or holds the
 `.runner-last-run` marker an earlier run wrote. CI's `guardrails` job runs it.
-kanban's runner is a copy of this one: when you fix either `run.sh` or its
+After changing `run.sh`, run `bash tests/check-runner.sh` (from the repo
+root). kanban's runner is a copy of this one: when you fix either `run.sh` or its
 self-test, check the same fix against the other and open a ticket if it is
 missing there.
 
@@ -148,9 +150,7 @@ copies this convention exactly, so change both together:
   earlier. The other claims below use `run.sh`'s `claim_dir`: `mkdir <dir>`,
   then create `<dir>/.made` the same way. The per-case claims use it too.
 - **Held:** the run prints once which repo and pid hold it and since when,
-  then polls every `TEST_LOCK_POLL` seconds (default 2). If it waits on a
-  holder that is not a test run (a crash left a pid that was since reused),
-  delete the lock.
+  then polls every `TEST_LOCK_POLL` seconds (default 2).
 - **Stale:** the holder's pid is gone (`kill -0` fails and `/proc/<pid>` is
   missing), or `info` stays unreadable for 5 seconds. A run that read pid `P`
   and `started` `S` from a stale lock claims that lock with
@@ -250,7 +250,7 @@ workflow, no pre-push hook.
 1. On a fresh branch, make a code change (config swap, bug fix, etc.)
 2. cd tests && bash run.sh <pattern>
 3. All pass?
-     → commit, push the branch, open a PR once its CI run is green
+     → commit, push the branch, push a draft PR early; mark it ready once Josh has OK'd it and the CI run is green
    Anything fails?
      → read the failure output. Either fix the code (real regression)
        or update the test (intentional change in behavior).
