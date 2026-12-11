@@ -69,6 +69,7 @@ const installGestures = (page) => page.evaluate((active) => {
     };
     window.__swipe = async (dx) => {
         const { ev, x, y, full, rail } = setup();
+        const grabbedMidSlide = tx(rail) !== 0;
         ev('pointerdown', x, y);
         const half = Math.round(dx / 2);
         ev('pointermove', x + half, y);
@@ -82,7 +83,7 @@ const installGestures = (page) => page.evaluate((active) => {
         await until(() => rail.style.transition !== 'none', 'the slide to begin');
         const cs = getComputedStyle(rail);
         return {
-            full, at, painted,
+            full, at, painted, grabbedMidSlide,
             secs: parseFloat(cs.transitionDuration),
             property: cs.transitionProperty,
             moving: tx(rail),
@@ -166,18 +167,21 @@ function expectCarryOn(f, dx, label) {
 
         // === 3. The start never passes one card-width ==================
         {
-            // A quick second swipe, made while the first is still sliding.
+            // A quick second swipe, made while the first is still sliding:
+            // both run in one evaluate, so no round trip sits between them.
             const dx = -Math.round(0.6 * width);
-            await swipe(page, dx);
             const was = await deckIndex(page);
-            const f = await swipe(page, dx);
-            eq(await deckIndex(page) - was, 1, 'a quick second swipe moves one more card');
+            const f = await page.evaluate(async (dx) => { await window.__swipe(dx); return window.__swipe(dx); }, dx);
+            ok(f.grabbedMidSlide, 'the second swipe grabbed the rail while the first was still sliding: ' + JSON.stringify(f));
+            eq(await deckIndex(page) - was, 2, 'both quick swipes count');
             expectCarryOn(f, dx, 'a quick second swipe');
             ok(Math.abs(f.at) <= f.full, 'and starts within one card-width: ' + JSON.stringify(f));
             await waitForDeckToSettle(page);
 
             // A drag that overshot the new card starts home, not from the far side.
+            const before = await deckIndex(page);
             const over = await swipe(page, -Math.round(2.5 * width));
+            eq(await deckIndex(page) - before, 1, 'an overlong drag still moves one card');
             eq(over.at, 0, 'an overlong drag starts its slide home, not past the new card: ' + JSON.stringify(over));
             await waitForDeckToSettle(page);
         }

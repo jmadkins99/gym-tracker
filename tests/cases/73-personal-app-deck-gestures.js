@@ -94,11 +94,13 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
         const gaps = g2.up.slice(1).map((t, i) => t - g2.up[i]);
         // A slide carries on from where the finger let go (#109), so it lasts
         // RAIL_MS only for a full card-width and less for the 170 px left over.
+        // It starts two frames (about 32 ms) after its release, so a release
+        // that soon after the slide's length still lands inside it.
         const full = await page.evaluate(() => {
             const stage = document.querySelector('.deck-stage');
             return stage.offsetWidth + parseFloat(getComputedStyle(stage).getPropertyValue('--deck-gap'));
         });
-        const slideMs = RAIL_MS * (full - 170) / full;
+        const slideMs = RAIL_MS * (full - 170) / full + 32;
         ok(g2.up.length === 4 && gaps.every((d) => d < slideMs),
             'the overlap was not exercised: each swipe was not released inside the ' +
             `${Math.round(slideMs)} ms rail slide of the one before (releases at ${JSON.stringify(g2.up)})`);
