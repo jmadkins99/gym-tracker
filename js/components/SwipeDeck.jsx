@@ -95,7 +95,7 @@
                     collapseTimer.current = setTimeout(() => {
                         collapsePending.current = null;
                         closeWeightBreakdown(leaving.id);
-                    }, RAIL_MS);
+                    }, railMs());
                 }
             };
 
@@ -105,9 +105,11 @@
             // panel or touches the anchor, so an open card keeps its startedAt
             // and is still open when the settings close.
             const vertical = {
-                // Down only needs to hint at moving; damp it so the card feels
-                // anchored rather than broken.
-                damp: (dy) => (dy < 0 ? dy : dy * 0.2),
+                // Up only hints at moving, so the card does not ride up with
+                // the finger and drop back as the reveal opens. Down leaves the
+                // card still: Exercise settings slides down from above on
+                // release, and a card pulled down under it would only fight it.
+                damp: (dy) => (dy < 0 ? dy * 0.2 : 0),
                 onRelease: (g) => {
                     const flickedUp = g.vy < -FLICK_SPEED && g.dy < -FLICK_MIN_PIXELS;
                     if ((g.dy < -SWIPE_V_PIXELS || flickedUp) && exercise && !isRevealed) {
@@ -125,7 +127,7 @@
             // LOG skips ahead — swiping is how you browse, and a swipe that
             // silently vaulted over three cards would make the deck impossible
             // to read.
-            const { goTo, go, reset, stageProps, railRef, railStyle, slotProps } =
+            const { goTo, go, reset, railMs, stageProps, railRef, railStyle, slotProps } =
                 useSwipeRail({ index, setIndex, last: finishIndex, onMove, vertical });
 
             // A day switch swaps the whole roster, so an index into the old one

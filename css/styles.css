@@ -828,7 +828,9 @@
         .deck-rail {
             position: absolute;
             inset: 0;
-            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+            /* 0.3s is a full card-width; SwipeRail reads it from here and sets
+               --rail-slide shorter for a slide that has less left to go. */
+            transition: transform var(--rail-slide, 0.3s) cubic-bezier(0.22, 1, 0.36, 1);
             will-change: transform;
         }
 

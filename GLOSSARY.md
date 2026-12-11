@@ -55,6 +55,10 @@ _Avoid_: UTC date, day key, and "day" on its own (a Day is a program day)
 The day whose cards the main screen shows right now: by default the one the Schedule gives for today's weekday, or a day picked by hand in Settings. It is fixed for the rest of the date once anything has been logged.
 _Avoid_: Next day, selected day
 
+**Exercise settings**:
+The sheet for one exercise that a swipe down on its card pulls down from above. Settings, on its own, means the whole app's settings.
+_Avoid_: Quick edit, settings window
+
 ### History
 
 **History card**:
