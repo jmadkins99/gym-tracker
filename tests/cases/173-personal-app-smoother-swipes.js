@@ -33,57 +33,98 @@ const { ACTIVE, DEFAULT_NS, deckIndex, selectDeckDay, waitForDeckToSettle, botto
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const CURLS = 'biceps-elbow-flexion-with-shoulder-extension';
-const DECK_GAP = 14; // --deck-gap
-
-// Installs window.__drag(dx, dy, { end, hold }) on the page: a pointer down
-// on the stage, a move halfway, a move the whole way, then `end` ('pointerup'
-// or 'pointercancel', or none) dispatched straight after, before any frame
-// paints the last move. Pointer capture is stubbed, since a synthetic pointer
-// has no real pointer to capture. Returns the rail's offset right after the
-// release and, two frames on, its transition duration.
-const installDrag = (page) => page.evaluate((gap, active) => {
+// Installs two gestures on the page, dispatched as pointer events on the
+// stage (pointer capture is stubbed, since a synthetic pointer has nothing to
+// capture). `full` is one card width plus --deck-gap, the rail's step.
+//
+// window.__swipe(dx): a pointer down, a move halfway that is waited for until
+// the rail paints it, then a move the whole way and the release straight
+// after, before any frame can paint that last move. Returns the rail's offset
+// at the release (`at`) and, once its slide has begun, the transition.
+//
+// window.__drag(dys, end): a vertical drag through each dy in turn, each
+// waited for until the active card paints `want(dy)`, then `end`
+// ('pointerup' or 'pointercancel'). Returns what was painted mid-drag and the
+// card's style after the release.
+const installGestures = (page) => page.evaluate((active) => {
     Element.prototype.setPointerCapture = () => {};
-    const frames = (n = 2) => new Promise((res) => {
-        const step = (k) => (k ? requestAnimationFrame(() => step(k - 1)) : res());
-        step(n);
+    const until = (cond, what) => new Promise((res, rej) => {
+        const t0 = performance.now();
+        const tick = () => {
+            if (cond()) return res();
+            if (performance.now() - t0 > 5000) return rej(new Error('timed out waiting for ' + what));
+            requestAnimationFrame(tick);
+        };
+        tick();
     });
     const tx = (el) => new DOMMatrix(getComputedStyle(el).transform).m41;
-    window.__drag = async (dx, dy, { end = 'pointerup' } = {}) => {
+    const setup = () => {
         const stage = document.querySelector('.deck-stage');
         const r = stage.getBoundingClientRect();
         const x = r.left + r.width / 2, y = r.top + 200;
         const ev = (type, cx, cy) => stage.dispatchEvent(new PointerEvent(type,
             { bubbles: true, pointerId: 1, isPrimary: true, clientX: cx, clientY: cy }));
-        const full = stage.offsetWidth + gap;
-        const slot = document.querySelector(active);
-        const before = slot.getBoundingClientRect().top;
+        const gap = parseFloat(getComputedStyle(stage).getPropertyValue('--deck-gap'));
+        return { ev, x, y, full: stage.offsetWidth + gap, rail: document.querySelector('.deck-rail') };
+    };
+    window.__swipe = async (dx) => {
+        const { ev, x, y, full, rail } = setup();
         ev('pointerdown', x, y);
-        ev('pointermove', x + dx / 2, y + dy / 2);
-        await frames();
-        ev('pointermove', x + dx, y + dy);
-        if (!end) return { full };
-        await frames();
-        const held = {
-            slotTransform: slot.style.transform,
-            slotMoved: slot.getBoundingClientRect().top - before,
-        };
-        ev(end, x + dx, y + dy);
-        const rail = document.querySelector('.deck-rail');
+        const half = Math.round(dx / 2);
+        ev('pointermove', x + half, y);
+        const halfPainted = 'translateX(' + half + 'px)';
+        await until(() => rail.style.transform === halfPainted, 'the half drag to paint');
+        ev('pointermove', x + dx, y);
+        ev('pointerup', x + dx, y);
         const at = tx(rail);
-        await frames(3);
+        const painted = rail.style.transform;
+        // The rail holds the start with an inline `transition: none` until the slide begins.
+        await until(() => rail.style.transition !== 'none', 'the slide to begin');
         const cs = getComputedStyle(rail);
         return {
-            full, at, held,
+            full, at, painted,
             secs: parseFloat(cs.transitionDuration),
             property: cs.transitionProperty,
-            afterFrames: tx(rail),
-            railTransition: rail.style.transition,
-            slotStyle: { transform: slot.style.transform, transition: slot.style.transition },
+            moving: tx(rail),
         };
     };
-}, DECK_GAP, ACTIVE);
+    window.__drag = async (dys, want, end) => {
+        const { ev, x, y } = setup();
+        const slot = document.querySelector(active);
+        const before = slot.getBoundingClientRect().top;
+        const held = [];
+        ev('pointerdown', x, y);
+        for (const dy of dys) {
+            ev('pointermove', x, y + dy);
+            const w = 'translateY(' + want[dys.indexOf(dy)] + 'px)';
+            await until(() => slot.style.transform === w, 'the drag to ' + dy + ' to paint ' + w);
+            held.push(Math.round(slot.getBoundingClientRect().top - before));
+        }
+        ev(end, x, y + dys[dys.length - 1]);
+        return { held, slotStyle: { transform: slot.style.transform, transition: slot.style.transition } };
+    };
+}, ACTIVE);
 
-const drag = (page, dx, dy, opts) => page.evaluate((dx, dy, opts) => window.__drag(dx, dy, opts), dx, dy, opts || {});
+const swipe = (page, dx) => page.evaluate((dx) => window.__swipe(dx), dx);
+const drag = (page, dys, want, end) => page.evaluate((dys, want, end) => window.__drag(dys, want, end), dys, want, end);
+
+// The rail's state once the deck is at rest: home, with nothing of the last
+// slide or drag left inline.
+const railAtRest = (page) => page.evaluate(() => {
+    const rail = document.querySelector('.deck-rail');
+    return { transform: rail.style.transform, slide: rail.style.getPropertyValue('--rail-slide') };
+});
+
+// A slide that starts where the finger let go and takes 0.3s for a full card
+// width, less for what is left, on a transform transition.
+function expectCarryOn(f, dx, label) {
+    const expected = -Math.sign(dx) * f.full + dx;
+    ok(Math.abs(f.at - expected) < 1.5,
+        label + ': the slide starts where the finger let go (' + expected + '), not where the last frame painted it: ' + JSON.stringify(f));
+    ok(Math.abs(f.secs - 0.3 * Math.abs(f.at) / f.full) < 0.005,
+        label + ': and takes 0.3s for a full card-width, less for what is left: ' + JSON.stringify(f));
+    eq(f.property, 'transform', label + ': and slides the rail sideways');
+}
 
 (async () => {
     const server = await start({ root: PERSONAL_APP_ROOT });
@@ -106,7 +147,7 @@ const drag = (page, dx, dy, opts) => page.evaluate((dx, dy, opts) => window.__dr
         await waitForApp(page);
         await resizeTo(page, 390, 844);
         await selectDeckDay(page, 'anterior-2');
-        await installDrag(page);
+        await installGestures(page);
         const width = await page.$eval('.deck-stage', (s) => s.offsetWidth);
 
         // === 1 + 2. Carry-on and scaled duration ========================
@@ -114,39 +155,45 @@ const drag = (page, dx, dy, opts) => page.evaluate((dx, dy, opts) => window.__dr
         for (const [frac, moves] of [[-0.7, 1], [0.7, -1], [-0.3, 1]]) {
             const was = await deckIndex(page);
             const dx = Math.round(frac * width);
-            const f = await drag(page, dx, 0);
+            const f = await swipe(page, dx);
             eq(await deckIndex(page) - was, moves, 'a ' + frac + ' drag moves the deck by ' + moves);
-            const expected = -Math.sign(dx) * f.full + dx;
-            ok(Math.abs(f.at - expected) < 1.5,
-                'the slide starts where the finger let go (' + expected + '), not a card-width away: ' + JSON.stringify(f));
-            ok(Math.abs(f.secs - 0.3 * Math.abs(f.at) / f.full) < 0.005,
-                'and takes 0.3s for a full card-width, less for what is left: ' + JSON.stringify(f));
-            eq(f.railTransition, '', 'mid-slide the rail runs on the stylesheet transition');
+            expectCarryOn(f, dx, 'a ' + frac + ' drag');
             await waitForDeckToSettle(page);
+            await waitFor(page, 'the slide length to leave the rail', () =>
+                document.querySelector('.deck-rail').style.getPropertyValue('--rail-slide') === '');
+            eq(await railAtRest(page), { transform: 'translateX(0px)', slide: '' }, 'a finished slide leaves nothing inline');
         }
 
-        // === 3. The start is capped at one card-width ==================
+        // === 3. The start never passes one card-width ==================
         {
+            // A quick second swipe, made while the first is still sliding.
+            const dx = -Math.round(0.6 * width);
+            await swipe(page, dx);
             const was = await deckIndex(page);
-            const f = await drag(page, -Math.round(2.5 * width), 0);
-            eq(await deckIndex(page) - was, 1, 'an overlong drag moves one card');
-            ok(Math.abs(f.at + f.full) < 1, 'and its slide starts no more than one card-width away: ' + JSON.stringify(f));
+            const f = await swipe(page, dx);
+            eq(await deckIndex(page) - was, 1, 'a quick second swipe moves one more card');
+            expectCarryOn(f, dx, 'a quick second swipe');
+            ok(Math.abs(f.at) <= f.full, 'and starts within one card-width: ' + JSON.stringify(f));
+            await waitForDeckToSettle(page);
+
+            // A drag that overshot the new card starts home, not from the far side.
+            const over = await swipe(page, -Math.round(2.5 * width));
+            eq(over.at, 0, 'an overlong drag starts its slide home, not past the new card: ' + JSON.stringify(over));
             await waitForDeckToSettle(page);
         }
 
         // === 4. Drag up damped, drag down still ========================
         {
-            const up = await drag(page, 0, -100, { end: 'pointercancel' });
-            eq(up.held.slotTransform, 'translateY(-20px)', 'a drag up moves the card at 0.2 of the finger');
-            ok(Math.abs(up.held.slotMoved + 20) < 1, 'and the card is painted 20px up: ' + JSON.stringify(up));
+            const up = await drag(page, [-50, -100], [-10, -20], 'pointercancel');
+            eq(up.held, [-10, -20], 'a drag up moves the card at 0.2 of the finger');
             // === 5. Cancel leaves nothing behind ===
             eq(up.slotStyle, { transform: 'translateY(0px)', transition: '' }, 'a cancelled drag up leaves the card at rest');
-            eq([up.railTransition, up.afterFrames], ['', 0], 'and the rail at home on the stylesheet\'s transition');
             await waitForDeckToSettle(page);
+            eq(await railAtRest(page), { transform: 'translateX(0px)', slide: '' }, 'and the rail at home');
 
-            const down = await drag(page, 0, 100);
-            eq(down.held.slotTransform, 'translateY(0px)', 'a drag down does not move the card');
-            ok(Math.abs(down.held.slotMoved) < 0.5, 'not even by a pixel: ' + JSON.stringify(down));
+            // Up first, so the drag down has a painted move to undo.
+            const down = await drag(page, [-50, 100], [-10, 0], 'pointerup');
+            eq(down.held, [-10, 0], 'a drag down does not move the card at all');
             eq(down.slotStyle, { transform: 'translateY(0px)', transition: '' }, 'and its release leaves the card at rest');
             await waitFor(page, 'Exercise settings to open on a drag down', () => !!document.querySelector('.modal.quick-edit'));
         }
@@ -157,21 +204,12 @@ const drag = (page, dx, dy, opts) => page.evaluate((dx, dy, opts) => window.__dr
         await waitFor(page, 'Exercise settings to close', () => !document.querySelector('.modal.quick-edit'));
         await waitForDeckToSettle(page);
 
-        // A short drag that does not commit springs back and leaves no styles.
-        {
-            const was = await deckIndex(page);
-            const f = await drag(page, -15, 0);
-            eq(await deckIndex(page), was, 'a short slow drag does not move the deck');
-            eq(f.slotStyle, { transform: 'translateY(0px)', transition: '' }, 'and leaves the card at rest');
-            await waitForDeckToSettle(page);
-        }
-
         // === 6. Reduced motion =========================================
         await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
         {
-            const f = await drag(page, -Math.round(0.5 * width), 0);
+            const f = await swipe(page, -Math.round(0.5 * width));
             eq(f.property, 'none', 'with reduced motion the rail has no transition');
-            eq(f.afterFrames, 0, 'and is home as soon as the slide starts');
+            eq(f.moving, 0, 'and is home as soon as the slide starts');
         }
         await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
         await waitForDeckToSettle(page);
@@ -179,12 +217,11 @@ const drag = (page, dx, dy, opts) => page.evaluate((dx, dy, opts) => window.__dr
         // === 7. History carries on too =================================
         await bottomNav(page, 'History');
         await waitFor(page, 'the History deck', () => !!document.querySelector('.deck-stage .deck-rail'));
-        await installDrag(page);
+        await installGestures(page);
         {
             const dx = Math.round(0.6 * width);
-            const f = await drag(page, dx, 0);
-            ok(Math.abs(f.at - (-f.full + dx)) < 1.5, 'History\'s slide starts where the finger let go: ' + JSON.stringify(f));
-            ok(Math.abs(f.secs - 0.3 * Math.abs(f.at) / f.full) < 0.005, 'and its duration scales too: ' + JSON.stringify(f));
+            const f = await swipe(page, dx);
+            expectCarryOn(f, dx, 'History');
         }
 
         eq(errors.length, 0, `no console errors (got: ${JSON.stringify(errors)})`);

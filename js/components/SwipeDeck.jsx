@@ -92,10 +92,12 @@
                 if (leaving && expandedWeightBreakdown === leaving.id) {
                     clearTimeout(collapseTimer.current);
                     collapsePending.current = leaving.id;
+                    // After the longest a slide can take, so the card is
+                    // off-stage by then whatever distance it had left.
                     collapseTimer.current = setTimeout(() => {
                         collapsePending.current = null;
                         closeWeightBreakdown(leaving.id);
-                    }, railMs());
+                    }, fullSlideMs());
                 }
             };
 
@@ -127,7 +129,7 @@
             // LOG skips ahead — swiping is how you browse, and a swipe that
             // silently vaulted over three cards would make the deck impossible
             // to read.
-            const { goTo, go, reset, railMs, stageProps, railRef, railStyle, slotProps } =
+            const { goTo, go, reset, fullSlideMs, stageProps, railRef, railStyle, slotProps } =
                 useSwipeRail({ index, setIndex, last: finishIndex, onMove, vertical });
 
             // A day switch swaps the whole roster, so an index into the old one
