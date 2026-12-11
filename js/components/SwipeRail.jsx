@@ -27,10 +27,6 @@
         const AXIS_LOCK_PIXELS = 10;
         // Gap between neighbouring cards on the rail. Must match --deck-gap.
         const DECK_GAP = 14;
-        // Must match the .deck-rail transition. A card you have left is closed
-        // only after the rail has carried it off-stage — closing it any sooner
-        // snaps it from open to nameplate while it is still in full view.
-        const RAIL_MS = 300;
 
         // index/setIndex: the current card, owned by the caller.
         // last: the highest index; the rail never moves below 0 or above it.
@@ -55,6 +51,9 @@
             // for an animation to finish and can never be dropped.
             const [offset, setOffset] = React.useState(0);
             const [animating, setAnimating] = React.useState(false);
+            // How long the current slide takes, in ms, or null for the
+            // stylesheet's own duration (a drag that springs back).
+            const [slideMs, setSlideMs] = React.useState(null);
             const offsetRef = React.useRef(0);
             offsetRef.current = offset;
             const gesture = React.useRef(null);
@@ -63,10 +62,13 @@
             const activeSlotRef = React.useRef(null);
             const raf = React.useRef(null);
             const paintFrame = React.useRef(null);
+            // Clears a finished slide's length off the rail.
+            const slideTimer = React.useRef(null);
 
             React.useEffect(() => () => {
                 cancelAnimationFrame(raf.current);
                 cancelAnimationFrame(paintFrame.current);
+                clearTimeout(slideTimer.current);
             }, []);
 
             const clamp = (i) => Math.max(0, Math.min(last, i));
@@ -75,21 +77,61 @@
             // was swapped underneath it.
             const reset = () => setOffset(0);
 
+            // The .deck-rail transition's duration for a full card-width, in
+            // ms, read from the stylesheet so the number lives in one place
+            // (and reduced motion, which switches it off, reads as 0). The
+            // node's inline transition and slide length are set aside just
+            // long enough to read what the stylesheet says, then put back.
+            const fullSlideMs = () => {
+                const el = railRef.current;
+                if (!el) return 0;
+                const transition = el.style.transition;
+                const slide = el.style.getPropertyValue('--rail-slide');
+                el.style.transition = '';
+                el.style.removeProperty('--rail-slide');
+                const d = getComputedStyle(el).transitionDuration.split(',')[0].trim();
+                el.style.transition = transition;
+                if (slide) el.style.setProperty('--rail-slide', slide);
+                return d.endsWith('ms') ? parseFloat(d) : parseFloat(d) * 1000;
+            };
+
             // `dir` is the direction the rail should APPEAR to travel, which
             // is not always the distance travelled: a jump can cross most of
             // the deck, and sliding eleven cards' worth would read as a glitch.
             // One card of movement in the right direction is the honest signal
             // — where you landed is what the counter is for.
-            const goTo = (target, dir) => {
+            //
+            // `from` is where a released drag left the rail, so the slide
+            // carries on from under the finger instead of snapping the old
+            // card back and starting a whole card away. The start stays on the
+            // side of the card being left, at most one card-width out, because
+            // the rail only holds the new card's neighbours: a drag that
+            // overshot the new card starts home, rather than showing a card
+            // (or, at either end, a blank strip) from the far side. The slide
+            // takes the full duration for a full card-width and
+            // proportionally less for what is left.
+            const goTo = (target, dir, from = 0) => {
                 if (onMove) onMove(target);
                 if (target === index) { setOffset(0); return; }
 
                 const step = (stageRef.current ? stageRef.current.offsetWidth : 0) + DECK_GAP;
+                const startAt = Math.max(Math.min(0, dir * step), Math.min(Math.max(0, dir * step), dir * step + from));
+                const ms = step ? fullSlideMs() * Math.abs(startAt) / step : 0;
                 // Commit first, then put the rail back where the eye last saw
-                // it and let it travel home.
+                // it and let it travel home. The start is also written to the
+                // node itself: a release has just handed the rail back to the
+                // stylesheet's transition, and React, seeing an unchanged
+                // `transition: none` prop, would not put it back, so the rail
+                // would animate to the start instead of jumping there.
+                if (railRef.current) {
+                    railRef.current.style.transition = 'none';
+                    railRef.current.style.transform = 'translateX(' + startAt + 'px)';
+                }
                 setIndex(target);
                 setAnimating(false);
-                setOffset(dir * step);
+                clearTimeout(slideTimer.current);
+                setSlideMs(ms);
+                setOffset(startAt);
                 // Two frames: one for the browser to paint the displaced rail,
                 // one to start the transition from it. Skipping this makes the
                 // offset and the transition land together and nothing moves.
@@ -98,13 +140,17 @@
                     raf.current = requestAnimationFrame(() => {
                         setAnimating(true);
                         setOffset(0);
+                        // Once home, hand the rail back to the stylesheet's
+                        // own duration, so nothing of this slide stays inline.
+                        slideTimer.current = setTimeout(() => setSlideMs(null), ms);
                     });
                 });
             };
 
             // Moves by `delta` cards, stopping at either end. The rail always
-            // appears to travel one card, whatever the distance.
-            const go = (delta) => goTo(clamp(index + delta), delta < 0 ? -1 : 1);
+            // appears to travel one card, whatever the distance. `from` is a
+            // released drag's offset, as in goTo.
+            const go = (delta, from) => goTo(clamp(index + delta), delta < 0 ? -1 : 1, from);
 
             // ---- Gestures ----------------------------------------------------
             //
@@ -153,6 +199,8 @@
                     e.currentTarget.setPointerCapture(e.pointerId);
                     gesture.current.captured = true;
                 }
+                clearTimeout(slideTimer.current);
+                setSlideMs(null);
                 setDragging(true);
             };
 
@@ -226,7 +274,10 @@
 
                 const flickedX = Math.abs(g.vx) > FLICK_SPEED && Math.abs(g.dx) > FLICK_MIN_PIXELS;
                 if (g.axis === 'x' && (Math.abs(g.dx) > g.width * SWIPE_H_FRACTION || flickedX)) {
-                    go(g.dx < 0 ? 1 : -1);
+                    // Where the finger left the rail: `paint` puts it at the
+                    // drag's distance from home, so this is that distance,
+                    // not the painted transform, which can be a frame behind.
+                    go(g.dx < 0 ? 1 : -1, g.dx);
                     return;
                 }
                 if (g.axis === 'y' && vertical) vertical.onRelease(g);
@@ -239,6 +290,8 @@
             const railStyle = {
                 transform: 'translateX(' + offset + 'px)',
                 transition: (animating && !dragging) ? undefined : 'none',
+                // The slide's own length, which .deck-rail's transition reads.
+                '--rail-slide': slideMs === null ? undefined : slideMs + 'ms',
             };
 
             // Positions one of the three slots: -1, 0 or 1 relative to the
@@ -264,5 +317,5 @@
                 onPointerCancel: onPointerUp,
             };
 
-            return { goTo, go, reset, stageProps, railRef, railStyle, slotProps };
+            return { goTo, go, reset, fullSlideMs, stageProps, railRef, railStyle, slotProps };
         }

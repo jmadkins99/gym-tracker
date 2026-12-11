@@ -23,14 +23,18 @@ script" in `tests/README.md`, example module `tests/tools/screens.example.js`).
 Wait for his OK before the PR is marked ready or merged; a change the tests
 fully cover needs no check.
 
-When Josh asks for localhost, serve the app with this command, and stop the
-server once he has replied:
+A change to how something feels (a gesture, an animation) also gets a hand
+test, without asking first: serve localhost as below and have Josh try it at
+phone size and in his own desktop window before the PR is marked ready.
+
+When Josh asks for localhost, or a hand test needs it, serve the app with
+this command, and stop the server once he has replied:
 
 ```bash
 python -m http.server 8000 --directory /c/Users/josh/Documents/programming/gym-tracker
 ```
 
-When Josh asks for localhost, end the reply with the link and a short list
+When localhost is up, end the reply with the link and a short list
 of what to click and what should happen.
 
 ## Tests

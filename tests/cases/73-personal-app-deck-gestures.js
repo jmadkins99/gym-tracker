@@ -92,9 +92,18 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
         for (let i = 0; i < 4; i++) await swipe(page, -170, 0, { steps: 3, stepDelay: 8, settle: false });
         const g2 = await gestures(page);
         const gaps = g2.up.slice(1).map((t, i) => t - g2.up[i]);
-        ok(g2.up.length === 4 && gaps.every((d) => d < RAIL_MS),
+        // A slide carries on from where the finger let go (#109), so it lasts
+        // RAIL_MS only for a full card-width and less for the 170 px left over.
+        // It starts two frames (about 32 ms) after its release, so a release
+        // that soon after the slide's length still lands inside it.
+        const full = await page.evaluate(() => {
+            const stage = document.querySelector('.deck-stage');
+            return stage.offsetWidth + parseFloat(getComputedStyle(stage).getPropertyValue('--deck-gap'));
+        });
+        const slideMs = RAIL_MS * (full - 170) / full + 32;
+        ok(g2.up.length === 4 && gaps.every((d) => d < slideMs),
             'the overlap was not exercised: each swipe was not released inside the ' +
-            `${RAIL_MS} ms rail animation of the one before (releases at ${JSON.stringify(g2.up)})`);
+            `${Math.round(slideMs)} ms rail slide of the one before (releases at ${JSON.stringify(g2.up)})`);
         await waitForDeckToSettle(page);
         eq(await deckIndex(page) - before, 4,
             'four back-to-back swipes all count — the index commits before the animation, ' +
