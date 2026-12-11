@@ -63,17 +63,18 @@ flakes here are load (`ERR_NO_BUFFER_SPACE`, a script not loaded yet), and
 a real bug fails the same way twice. A case that passes only on retry is
 reported as **FLAKY** (in the summary and, on CI, as a `::warning`
 annotation) with its first attempt's output; only a case that fails both
-times fails the run.
+times fails the run. Look into a FLAKY case rather than ignoring it.
 
 **Last-run folder.** Every run replaces `tests/.last-run/` (git-ignored) at
 its start and leaves in it one `<case>.log` per case run (result line, first
 attempt's output, retry's output if any) and `summary.txt` (failed, FLAKY and
 passed cases with timings). Read a failure with `cat .last-run/<case>.log`,
-never by rerunning, and never pipe a run through `tail` or `head`.
+never by rerunning. Never pipe a run through `tail` or `head`; when you
+need its output, redirect it to a file instead.
 
 **`TEST_CASES` guard.** `TEST_CASES` set but empty, or naming a case that
-does not exist, exits non-zero with a message before any case runs. Unset it
-to run without a list.
+does not exist, exits non-zero with a message before any case runs. Check the
+list it came from rather than unsetting it, unless you do mean a full run.
 
 **Runner self-test.** `bash check-runner.sh` runs `run.sh` as a whole process
 against the made-up cases in `selftest-cases/`, using `TEST_CASES_DIR` (the
@@ -81,7 +82,8 @@ cases folder) and `TEST_OUT_DIR` (the last-run folder), which exist only for
 it. Because the runner deletes the output folder at the start of a run, an
 explicit `TEST_OUT_DIR` is refused unless it is missing, empty, or holds the
 `.runner-last-run` marker an earlier run wrote. CI's `guardrails` job runs it.
-kanban's runner is a copy of this one: when you fix either `run.sh` or its
+After changing `run.sh`, run `bash tests/check-runner.sh` (from the repo
+root). kanban's runner is a copy of this one: when you fix either `run.sh` or its
 self-test, check the same fix against the other and open a ticket if it is
 missing there.
 
@@ -234,7 +236,8 @@ does not use would make the suite lie about what ships.
 `.github/workflows/tests.yml` runs the full suite on every branch push,
 split four ways with `TEST_SHARD`, and the "protect main" ruleset will not
 merge a PR until that run is green on a branch that is up to date with
-`main`. That is the gate. It replaced a `.githooks/pre-push` hook in Oct
+`main`. That is the gate, so push and let the shards run: a full local
+`bash run.sh` is optional. It replaced a `.githooks/pre-push` hook in Oct
 2026: a hook runs on the pusher's machine, so `--no-verify`, a fresh clone or
 a phone session skipped it, and CI cannot be skipped.
 
@@ -247,7 +250,7 @@ workflow, no pre-push hook.
 1. On a fresh branch, make a code change (config swap, bug fix, etc.)
 2. cd tests && bash run.sh <pattern>
 3. All pass?
-     → commit, push the branch, open a PR once its CI run is green
+     → commit, push the branch, push a draft PR early; mark it ready once Josh has OK'd it and the CI run is green
    Anything fails?
      → read the failure output. Either fix the code (real regression)
        or update the test (intentional change in behavior).
