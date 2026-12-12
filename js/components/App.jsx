@@ -37,8 +37,6 @@
             const [showDayBreakdown, setShowDayBreakdown] = useState(false);
             const [showEditWorkout, setShowEditWorkout] = useState(false);
             const [editingWorkout, setEditingWorkout] = useState(null);
-            // The history entry whose Time button was tapped, or null. Distinct from
-            // showDayBreakdown, which is always today's session.
             // The History card on screen, as a YYYY-MM-DD date key. The History
             // tab puts it back on the newest session's date; see HistoryDeck.
             const [viewingDate, setViewingDate] = useState(() => historyOpeningDateKey(workoutHistory, new Date()));
