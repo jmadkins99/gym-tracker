@@ -17,8 +17,8 @@
 //      4. Its History card shows the 3-minute total, not a running one.
 //      5. Submit Day with nothing logged today alerts and saves nothing:
 //         yesterday's session can no longer be submitted.
-//      6. A LOG today starts an unsubmitted session of its own; Submit Day
-//         then submits only that one. Yesterday's stays unsubmitted with no
+//      6. A LOG today starts an unsubmitted session of its own; reaching
+//         the finish card submits nothing, and Submit Day submits only it. Yesterday's stays unsubmitted with no
 //         plateau busters, although its 3 reps are below Chest Flies' start.
 //
 // B. Nine hours later on the same day. Today (Monday) has an unsubmitted
@@ -28,16 +28,24 @@
 //         and the deck's session clock reads 3m: it stopped at the last log
 //         instead of running for nine hours.
 //      3. History's card for today reads 3m, without "so far".
-//      4. A LOG now joins that same session, still unsubmitted.
+//      4. A LOG now joins that same session, which stays unsubmitted, and
+//         the morning row is left as it was. Reaching the finish card
+//         submits nothing.
 //      5. Submit Day submits that one session, morning and evening rows
 //         together, and its Day Breakdown lists both.
+//
+// C. The page left open. Today's session is logged 11:00 to 11:03 and the
+//    page loaded at 11:05, then backgrounded and brought back with no reload.
+//      1. Back at 20:05: still unsubmitted, still locked, clock at 3m.
+//      2. Back at 01:05 the next day: still unsubmitted, the deck rolled over
+//         to the Schedule's Tuesday (Posterior), unlocked, with no clock.
 
 const path = require('path');
 const { start } = require('../lib/server');
 const { launch, attachConsole, waitForApp, readDayToggle, waitFor, setNow } = require('../lib/browser');
-const { ACTIVE, goToCard, goToCardAndLog, readDeckCard, submitDay, bottomNav } = require('../lib/deck');
+const { ACTIVE, goToCard, goToCardAndLog, readDeckCard, submitDay, bottomNav, onFinishCard, stepOnce } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry, ex } = require('../lib/state');
-const { daysAgo, localDate } = require('../lib/clock');
+const { daysAgo, localDate, backgroundFor } = require('../lib/clock');
 const { readHistoryCard } = require('../lib/history');
 const { ANTERIOR } = require('../lib/program');
 const { eq, ok } = require('../lib/assert');
@@ -79,6 +87,20 @@ const clockText = (page) => page.evaluate(() => {
     const el = document.querySelector('[data-session-clock-total]');
     return el ? el.textContent.trim() : null;
 });
+
+// Step the deck onto the finish card, where Submit Day is, without tapping it.
+async function toFinishCard(page) {
+    for (let guard = 0; guard < 30 && !(await onFinishCard(page)); guard++) await stepOnce(page, true);
+    ok(await onFinishCard(page), 'reached the finish card');
+}
+
+// A session's row for one exercise, as the fields a later LOG must not touch.
+const rowOf = (w, id) => {
+    const e = w.exercises.find((x) => x.id === id);
+    return e && { weight: e.weight, reps: e.reps, startedAt: e.startedAt, loggedAt: e.loggedAt };
+};
+const savedRow = async (page, day, id) =>
+    rowOf((await savedHistory(page)).find((w) => localDate(w.date) === day), id);
 
 const loggedChips = (page) => page.$$eval(ACTIVE + ' .logged-chip', (e) => e.length);
 
@@ -156,6 +178,9 @@ async function openPage(browser, url, now, history) {
             ['2026-11-22', 'upper-2', false],
             ['2026-11-15', 'upper-2', true],
         ], 'A6: the LOG starts today\'s session unsubmitted');
+        await toFinishCard(page);
+        eq(brief(await sessions(page))[0], ['2026-11-23', 'anterior-2', false],
+            'A6: reaching the finish card submits nothing');
         ok(await submitDay(page), 'A6: Submit Day was tapped');
         const afterA = await sessions(page);
         eq(brief(afterA), [
@@ -209,8 +234,13 @@ async function openPage(browser, url, now, history) {
         const todays = hist.find((w) => localDate(w.date) === '2026-11-23');
         eq(todays.exercises.filter((e) => e.loggedAt).map((e) => e.id).sort(),
             [FLIES, LOW_HIGH].sort(), 'B4: both logs are in the one session');
+        eq(await savedRow(page, '2026-11-23', FLIES), rowOf(MORNING, FLIES),
+            'B4: the morning Chest Flies row is unchanged');
 
         // 5. Submit Day closes that one session, both rows kept.
+        await toFinishCard(page);
+        eq(brief(await sessions(page))[0], ['2026-11-23', 'anterior-2', false],
+            'B5: reaching the finish card submits nothing');
         ok(await submitDay(page), 'B5: Submit Day was tapped');
         eq(sameDay.alerts, [], 'B5: no alert');
         eq(brief(await sessions(page)), [
@@ -220,6 +250,7 @@ async function openPage(browser, url, now, history) {
         const submitted = (await savedHistory(page)).find((w) => localDate(w.date) === '2026-11-23');
         eq(submitted.exercises.filter((e) => e.loggedAt).map((e) => e.id).sort(),
             [FLIES, LOW_HIGH].sort(), 'B5: both rows survive the submit');
+        eq(rowOf(submitted, FLIES), rowOf(MORNING, FLIES), 'B5: the morning Chest Flies row is unchanged');
         const breakdown = await page.evaluate(() => {
             const title = Array.from(document.querySelectorAll('.modal .modal-title'))
                 .find((t) => /Day Breakdown\s*$/.test(t.textContent));
@@ -229,7 +260,48 @@ async function openPage(browser, url, now, history) {
             'B5: the Day Breakdown lists the morning and the evening rows');
 
         eq(sameDay.errors.length, 0, `B: no console errors (got: ${JSON.stringify(sameDay.errors)})`);
-        console.log('PASS: only Submit Day submits; an unsubmitted session stays open, past midnight and nine hours on.');
+        await page.close();
+
+        // ============ C. The page left open, no reload ====================
+        // Loaded at 11:05, two minutes after the morning session's last log.
+        const NOW_C = '2026-11-23T11:05:00-07:00';
+        const OLD_C = workoutEntry({ date: at(NOW_C, 7, 12, 3), day: 'anterior-2',
+            exercises: [flies('100', '8', at(NOW_C, 7, 12))] });
+        const OPEN = workoutEntry({ date: at(NOW_C, 0, 11, 3), day: 'anterior-2', submitted: false,
+            exercises: [flies('105', '8', at(NOW_C, 0, 11))] });
+        const leftOpen = await openPage(browser, url, NOW_C, [OPEN, OLD_C]);
+        page = leftOpen.page;
+        const HOUR = 60 * 60 * 1000;
+
+        // 1. Nine hours in the background, back at 20:05: still open, and
+        //    its clock stopped at the last log.
+        await backgroundFor(page, 9 * HOUR);
+        await waitFor(page, 'the deck clock to read 3m after nine hours away', () => {
+            const el = document.querySelector('[data-session-clock-total]');
+            return !!el && el.textContent.trim() === '3m';
+        });
+        eq(brief(await sessions(page))[0], ['2026-11-23', 'anterior-2', false],
+            'C1: nine hours with the page open submit nothing');
+        toggle = await readDayToggle(page);
+        eq([toggle.active, toggle.locked], ['anterior-2', true], 'C1: still locked on Anterior');
+
+        // 2. Past midnight, back at 01:05 Tuesday: the day rolls over (the
+        //    Schedule's Tuesday is Posterior) and the session stays open.
+        await backgroundFor(page, 5 * HOUR);
+        await waitFor(page, 'the deck to roll over to Posterior', (sel) => {
+            const slot = document.querySelector(sel);
+            const el = slot && (slot.querySelector('.card-open-name') || slot.querySelector('.card-name'));
+            return !!el && el.textContent.trim() === 'Recline Curls';
+        }, ACTIVE);
+        eq(await sessions(page), [
+            { day: '2026-11-23', type: 'anterior-2', submitted: false, busters: [] },
+            { day: '2026-11-16', type: 'anterior-2', submitted: true, busters: [] },
+        ], 'C2: midnight with the page open submits nothing');
+        toggle = await readDayToggle(page);
+        eq([toggle.active, toggle.locked], ['posterior-2', false], 'C2: unlocked on Posterior the next day');
+        eq(await clockText(page), null, 'C2: no session clock on the new day');
+        eq(leftOpen.errors.length, 0, `C: no console errors (got: ${JSON.stringify(leftOpen.errors)})`);
+        console.log('PASS: only Submit Day submits; an unsubmitted session stays open, past midnight and nine hours on, reloaded or left open.');
     } finally {
         await browser.close();
         await server.stop();
