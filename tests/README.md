@@ -315,7 +315,7 @@ can catch:
 | `68-…-revisited-machine-restarts-clock.js` | That the LAST Weight Breakdown tap before a log starts the clock, so walking back to a machine measures the set rather than everything done while away. Also the two anchor resets. |
 | `69-…-timing-survives-cloud-sync.js` | That `startedAt`/`loggedAt` reach Firestore, come back, and survive the one-time first-sign-in import. The only case that drives the cloud repo at all. |
 | `70-…-thirty-minute-ceiling.js` | The 30-minute per-movement ceiling, table-driven over 13 scenarios: the exclusive boundary, all three anchor sources, and that a refused first row is kept out of the session total. |
-| `71-…-history-timing-details.js` | That a session's timing is readable after the day it was logged — the Time button beside a History entry's Edit opens the workout that was TAPPED, not today's, and is absent entirely on a workout carrying no stamps. |
+| `71-…-history-timing-details.js` | That a session's timing is readable after the day it was logged — each History card shows its OWN session's total and row times, not today's; a workout carrying no stamps shows no total and no row times; and the Edit gear still opens the Edit modal from a card showing times. |
 | `72-…-deck-renders.js` | What the swipe deck shows and — the strong one — what it does not: no digit of any kind on a card's front face. Leaking last session's weight would remove every reason to swipe up, and the damage would surface weeks later as asterisked timings. |
 | `73-…-deck-gestures.js` | The four gesture rules: neighbours mounted so a drag peeks, no swipe dropped mid-animation, commit on distance OR speed, and a drag that starts on the weight box / reps dropdown / LOG still swipes (and dragging off LOG does not log). |
 | `74-…-deck-timing-capture.js` | That the swipe up reaches openWeightBreakdown and both stamps reach the record. Replaces `65`. |
@@ -353,12 +353,11 @@ the case pass or fail depending on the hour it ran at.
 `71` is the one that says the stamps are readable at all after midnight. They
 were always *saved* — persistence happens at LOG time, not on Complete Day — but
 `DayBreakdownModal` keys off today's date and returns null for anything else, so
-until the History tab grew a Time button the numbers were written and then never shown
-again. Its fixture is two submitted workouts, one stamped and one not: a modal
-that reached for today's workout renders nothing for either, and a button that
-ignored `getSessionTiming` returning null would offer an empty modal on all ~124
-pre-August-2026 sessions. The row rendering itself is shared with the Day
-Breakdown as `TimingDetails` so the two surfaces cannot drift.
+until each History card showed its own session's times the numbers were written
+and then never shown again. Its fixture is two submitted workouts, one stamped
+and one not, neither from today: a card that reached for today's workout shows no
+times on either, and a card that ignored `getSessionTiming` returning null would
+show "0m" or NA times on all ~124 pre-August-2026 sessions.
 
 The cloud cases are `69`, `81`, `104`, `156` and `169`. Every other case runs
 local-only by design (`gym-local:` never initialises Firebase, and cases
