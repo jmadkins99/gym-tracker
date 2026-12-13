@@ -1,5 +1,5 @@
 // Self-test of lib/precompile.js and the server's use of it (run by
-// check-runner.sh, which CI's guardrails job runs). Plain node, no Chrome:
+// check-runner.sh, which CI's guardrails job runs, and by the guardrails job itself). Plain node, no Chrome:
 // the compiled app is judged by what the server hands out.
 
 const fs = require('fs');

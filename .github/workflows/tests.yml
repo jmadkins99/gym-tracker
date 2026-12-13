@@ -45,7 +45,6 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - run: bash tests/check-docs-only.sh
       - name: Is the push docs-only?
         id: docs
         run: |
@@ -104,6 +103,8 @@ jobs:
         with:
           fetch-depth: 0
       - if: ${{ needs.changes.outputs.docs_only != 'true' }}
+        run: bash tests/check-docs-only.sh
+      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: bash tests/check-cache-bust.sh
       - if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: bash tests/check-no-sync-waits.sh
@@ -132,7 +133,8 @@ jobs:
         run: echo "changed=$(bash tests/runner-changed.sh)" >> "$GITHUB_OUTPUT"
       # Node and the test dependencies (about a second) are needed by
       # check-precompile.js, which compiles the real index.html and its Babel
-      # scripts, so it runs on every push, not only with the self-test.
+      # scripts, so it runs on every push that is not docs-only, not only with
+      # the self-test.
       - if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: actions/setup-node@v5
         with:

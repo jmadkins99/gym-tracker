@@ -37,6 +37,11 @@ expect() {
 fresh_repo; echo b > "$WORK/repo/tests/run.sh"
 expect "runner file changed runs the self-test" true
 
+fresh_repo; mkdir -p "$WORK/repo/tests/lib"; echo a > "$WORK/repo/tests/lib/cdn.js"
+git_ add -A; git_ commit -q -m lib; git_ update-ref refs/remotes/origin/main HEAD
+echo b > "$WORK/repo/tests/lib/cdn.js"
+expect "a helper the browser loads (lib/cdn.js) runs the self-test" true
+
 fresh_repo; echo b > "$WORK/repo/tests/cases/01-a.js"
 expect "only a case changed skips it" false
 

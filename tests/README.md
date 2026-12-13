@@ -88,7 +88,7 @@ it. Because the runner deletes the output folder at the start of a run, an
 explicit `TEST_OUT_DIR` is refused unless it is missing, empty, or holds the
 `.runner-last-run` marker an earlier run wrote. CI's `guardrails` job runs it only when the branch changed a file it covers
 (`runner-changed.sh`: merge-base diff against `origin/main`, failing closed; checked by
-`check-runner-changed.sh`), while `check-precompile.js` runs on every push.
+`check-runner-changed.sh`), while `check-precompile.js` runs on every push that is not docs-only.
 After changing `run.sh`, run `bash tests/check-runner.sh` (from the repo
 root). kanban's runner is a copy of this one: when you fix either `run.sh` or its
 self-test, check the same fix against the other and open a ticket if it is
@@ -242,7 +242,7 @@ does not use would make the suite lie about what ships.
 
 ## CI
 
-`.github/workflows/tests.yml` runs the full suite on every branch push,
+`.github/workflows/tests.yml` runs the full suite on every branch push (docs-only ones skip it and still report green),
 split four ways with `TEST_SHARD`, and the "protect main" ruleset will not
 merge a PR until that run is green on a branch that is up to date with
 `main`. That is the gate, so push and let the shards run: a full local

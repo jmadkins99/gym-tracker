@@ -5,7 +5,7 @@
 # Fails closed: a missing merge base, a failed diff or an empty diff all print
 # "false", so an error never skips the suite. Added, renamed and deleted files
 # are never docs-only (a new .md file must reach case 82's stray-file check).
-# Diffs HEAD against its merge base with origin/main (DOCS_BASE overrides it).
+# Diffs HEAD against its merge base with origin/main.
 #
 # NOT_SKIPPABLE lists the Markdown files a case reads, one path per entry. No
 # case reads one today (case 82 only checks that gym-lab.md and LAB.md are
@@ -14,7 +14,7 @@
 
 NOT_SKIPPABLE=()
 
-base="${DOCS_BASE:-origin/main}"
+base=origin/main
 
 mb=$(git merge-base "$base" HEAD 2> /dev/null) || { echo false; exit 0; }
 changes=$(git diff --name-status --no-renames "$mb" HEAD 2> /dev/null) || { echo false; exit 0; }
