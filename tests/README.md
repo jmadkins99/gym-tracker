@@ -86,7 +86,9 @@ against the made-up cases in `selftest-cases/`, using `TEST_CASES_DIR` (the
 cases folder) and `TEST_OUT_DIR` (the last-run folder), which exist only for
 it. Because the runner deletes the output folder at the start of a run, an
 explicit `TEST_OUT_DIR` is refused unless it is missing, empty, or holds the
-`.runner-last-run` marker an earlier run wrote. CI's `guardrails` job runs it.
+`.runner-last-run` marker an earlier run wrote. CI's `guardrails` job runs it only when the branch changed a file it covers
+(`runner-changed.sh`: merge-base diff against `origin/main`, failing closed; checked by
+`check-runner-changed.sh`), while `check-precompile.js` runs on every push.
 After changing `run.sh`, run `bash tests/check-runner.sh` (from the repo
 root). kanban's runner is a copy of this one: when you fix either `run.sh` or its
 self-test, check the same fix against the other and open a ticket if it is
@@ -519,6 +521,8 @@ tests/
 ├── package.json       (just puppeteer-core)
 ├── run.sh             (the runner)
 ├── check-runner.sh    (runner self-test; uses selftest-cases/)
+├── runner-changed.sh  (prints true/false: did the branch change a file check-runner.sh covers)
+├── check-runner-changed.sh (checks runner-changed.sh against git fixtures)
 ├── check-utc-days.sh  (fails on a UTC slice used as a calendar day)
 ├── check-shellcheck.sh (shellcheck at warning severity on every script here; skips if not installed)
 ├── check-guardrails.sh (shared guardrail self-test: plants violations)

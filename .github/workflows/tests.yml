@@ -79,18 +79,32 @@ jobs:
       # (tests/check-shellcheck.sh; preinstalled on ubuntu-latest).
       - run: bash tests/check-shellcheck.sh
       - run: bash tests/check-guardrails.sh
-      # The runner self-test: run.sh as a whole process against made-up cases
-      # (tests/selftest-cases), plus real Chrome cases (tests/selftest-chrome-cases)
-      # that check two cases on one slot's Chrome don't share storage and that a
-      # crashed slot Chrome is replaced. Those need puppeteer-core and a Chrome
-      # (ubuntu-latest ships one at /usr/bin/google-chrome).
+      # The runner self-test is the slow part of this job (about a minute), so
+      # it runs only when a file it covers changed on the branch (merge-base
+      # diff against origin/main, tests/runner-changed.sh). The step fails
+      # closed: a failed diff or a missing output counts as changed. This stays
+      # a step, not a path filter, so the required `test` check always reports.
+      - run: bash tests/check-runner-changed.sh
+      - name: Did runner files change?
+        id: runner
+        run: echo "changed=$(bash tests/runner-changed.sh)" >> "$GITHUB_OUTPUT"
+      # Node and the test dependencies (about a second) are needed by
+      # check-precompile.js, which compiles the real index.html and its Babel
+      # scripts, so it runs on every push, not only with the self-test.
       - uses: actions/setup-node@v5
         with:
           node-version: 24
       - name: Install test dependencies
         working-directory: tests
         run: npm install --silent --no-audit --no-fund
-      - run: bash tests/check-runner.sh
+      - run: node tests/check-precompile.js
+      # The self-test runs run.sh as a whole process against made-up cases
+      # (tests/selftest-cases), plus real Chrome cases (tests/selftest-chrome-cases)
+      # that check two cases on one slot's Chrome don't share storage and that a
+      # crashed slot Chrome is replaced. Those need puppeteer-core and a Chrome
+      # (ubuntu-latest ships one at /usr/bin/google-chrome).
+      - if: ${{ steps.runner.outputs.changed != 'false' }}
+        run: bash tests/check-runner.sh
 
   # The one check the "protect main" ruleset requires, so the shard count can
   # change without touching the ruleset. `always()` because a job skipped
