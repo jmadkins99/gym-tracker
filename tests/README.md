@@ -590,3 +590,4 @@ because the suite was already built for it (own server on a free port,
 own Chrome profile, no disk writes, no ordering between cases). Reach
 for a framework when you want something a framework actually gives you,
 like fixtures or sharding across machines.
+
