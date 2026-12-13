@@ -95,7 +95,8 @@ if [ -n "$DUPES" ]; then
 fi
 
 # TEST_CASES guard: refuse before anything runs. Set-but-empty, or naming a
-# case that has no file in the cases folder, is an error, not "run everything".
+# case that has no file directly in the cases folder (a name with a path in
+# it counts as missing), is an error, not "run everything".
 if [ -n "$ONLY_SET" ]; then
     if [ -z "$(echo $ONLY)" ]; then
         echo "TEST_CASES is set but empty. Refusing to run: an empty list is almost certainly a broken filter, not a request for the full suite."
@@ -104,6 +105,9 @@ if [ -n "$ONLY_SET" ]; then
     fi
     UNKNOWN=()
     for want in $ONLY; do
+        case "$want" in
+            */*|*\\*) UNKNOWN+=("$want"); continue ;;
+        esac
         [ -f "$CASES_DIR/$want.js" ] || UNKNOWN+=("$want")
     done
     if [ "${#UNKNOWN[@]}" -gt 0 ]; then
