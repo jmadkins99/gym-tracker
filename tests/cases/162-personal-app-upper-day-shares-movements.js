@@ -19,7 +19,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, setNow } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckCard, readDeckNames } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry, ex } = require('../lib/state');
 const { exercisePrs } = require('../lib/history');
@@ -37,8 +37,7 @@ async function load(page, history, overrides = {}) {
     await seedPersonalApp(page, { workoutHistory: history });
     const version = await page.evaluate(() => EXERCISE_CONFIG_VERSION);
     await seedExerciseConfig(page, { version, overrides });
-    await page.reload({ waitUntil: 'networkidle0' });
-    await waitForApp(page);
+    await reloadApp(page);
 }
 
 (async () => {
@@ -48,7 +47,7 @@ async function load(page, history, overrides = {}) {
         const page = await browser.newPage();
         await setNow(page, NOW);
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html');
 
         // === 1. Upper -> Anterior ==========================================
         await load(page, [workoutEntry({

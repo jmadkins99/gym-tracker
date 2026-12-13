@@ -34,7 +34,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp } = require('../lib/browser');
+const { launch, attachConsole, gotoApp, reloadApp, waitFor } = require('../lib/browser');
 const { seedPersonalApp, seedExerciseConfig } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 const { ACTIVE, DEFAULT_NS, revealCard, swipe, activeName, selectDeckDay } = require('../lib/deck');
@@ -58,7 +58,7 @@ const DEVICES = [
             const page = await browser.newPage();
             const errors = attachConsole(page);
             await page.setViewport({ width, height });
-            await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+            await gotoApp(page, server.url + '/index.html', 'seed');
 
             // A heavy plate-loaded machine: the tallest the breakdown ever
             // gets, because every set lists its own plates. Chest Flies is
@@ -77,10 +77,19 @@ const DEVICES = [
             });
             await page.evaluate((ns) =>
                 localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), DEFAULT_NS);
-            await page.reload({ waitUntil: 'networkidle0' });
-            await waitForApp(page);
+            await reloadApp(page);
             await selectDeckDay(page, 'anterior-2');
             await revealCard(page);
+            // The card scales to fit in a ResizeObserver callback after it opens.
+            await waitFor(page, 'the opened card to scale until its weight field is inside the clip', (sel) => {
+                const slot = document.querySelector(sel);
+                const body = slot && slot.querySelector('.card-body');
+                const input = slot && slot.querySelector('input[type="number"]');
+                if (!body || !input) return false;
+                const a = body.getBoundingClientRect();
+                const b = input.getBoundingClientRect();
+                return b.top >= a.top - 1.5 && b.bottom <= a.bottom + 1.5;
+            }, ACTIVE);
 
             const m = await page.evaluate((sel) => {
                 const slot = document.querySelector(sel);

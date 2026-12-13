@@ -9,7 +9,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, tap, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 
@@ -22,7 +22,7 @@ const NS = 'gym-local:';
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         await seedPersonalApp(page, {
             workoutHistory: [
@@ -33,8 +33,7 @@ const NS = 'gym-local:';
             ],
         });
         await page.evaluate((ns) => localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         const state = await page.evaluate(() => ({
             firebaseReady: window.FIREBASE_READY,

@@ -32,7 +32,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap } = require('../lib/browser');
+const { launch, attachConsole, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { waitForDeckToSettle } = require('../lib/deck');
 const { readHistoryCard, historyGoTo, waitForCardTotal } = require('../lib/history');
@@ -112,7 +112,7 @@ async function advanceTo(page, ms, expectedTotal) {
             window.__advanceClock = (ms) => { offset += ms; };
         }, Date.parse(NOW));
 
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         await seedPersonalApp(page, {
             workoutHistory: [
@@ -121,8 +121,7 @@ async function advanceTo(page, ms, expectedTotal) {
         });
         await page.evaluate(() =>
             localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // History opens on today's card.
         await tap(page, '.bottom-nav-btn', { text: /History/ });
@@ -151,8 +150,7 @@ async function advanceTo(page, ms, expectedTotal) {
         await seedPersonalApp(page, {
             workoutHistory: [workoutEntry({ date: iso(19, 30), day: 'full-body', exercises: SUBMITTED })],
         });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await tap(page, '.bottom-nav-btn', { text: /History/ });
         await historyGoTo(page, new Date(NOW));
         const done = await openTiming(page);

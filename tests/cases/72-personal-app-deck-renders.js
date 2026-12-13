@@ -23,7 +23,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp } = require('../lib/browser');
+const { launch, attachConsole, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
 const { HISTORY_SESSION, dateKey, historyGoTo } = require('../lib/history');
 const { eq, ok, contains } = require('../lib/assert');
@@ -43,7 +43,7 @@ const YESTERDAY = new Date(Date.now() - 86400000);
         const page = await browser.newPage();
         await page.setViewport({ width: 390, height: 844 });
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html');
 
         // A previous session, so there is genuinely something the front face
         // could leak if it wanted to.
@@ -70,8 +70,7 @@ const YESTERDAY = new Date(Date.now() - 86400000);
         });
         await page.evaluate((ns) =>
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), DEFAULT_NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDeckDay(page, 'posterior-2');
 
         // === 1. One card, not a list ===================================

@@ -23,7 +23,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitForPageTime } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, waitForPageTime, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, deckIndex, goToCardById, revealCard, logCard, todayWorkout } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -149,12 +149,11 @@ async function logSet(page, exerciseId, weight, reps, { waitForAutoAdvance = tru
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [PREVIOUS, OLDER] });
         await page.evaluate((ns) =>
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'posterior-2');
 
         const before = await readHeader(page, 'biceps-elbow-flexion-with-shoulder-extension');

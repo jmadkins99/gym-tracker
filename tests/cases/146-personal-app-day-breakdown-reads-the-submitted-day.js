@@ -26,7 +26,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp } = require('../lib/browser');
+const { launch, attachConsole, gotoApp, reloadApp } = require('../lib/browser');
 const { selectDeckDay, setWeightAndOpen, logCard, submitDay } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -59,12 +59,11 @@ const BASELINE = workoutEntry({
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [BASELINE] });
         await page.evaluate(() =>
             localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // Posterior was the last session, so the app would open on Anterior;
         // pick Posterior by hand, as Josh did.

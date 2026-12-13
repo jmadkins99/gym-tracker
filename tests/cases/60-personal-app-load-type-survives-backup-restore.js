@@ -28,7 +28,7 @@
 const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, tap, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { setWeightAndOpen, breakdownRendered } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
@@ -130,13 +130,12 @@ async function readSavedLoadTypes(page) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate((ns) => {
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         }, NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // === Half 1: a backup carrying an override =========================
         await importBackup(page, withOverride);
@@ -156,8 +155,7 @@ async function readSavedLoadTypes(page) {
         eq(afterImport.loadTypeById['pecs-transverse-shoulder-adduction'], 'plate-two-sided',
             'and the restored override is already in it');
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         const afterReload = await readSavedLoadTypes(page);
         eq(afterReload.version, VERSION, 'the reload leaves the current version stamped');
@@ -182,8 +180,7 @@ async function readSavedLoadTypes(page) {
         // (Calf Raises) were checked here too. Every seed is 'pin' with no cap
         // since Oct 2026, so there is no other seed for the fallback to reach.
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         const restored = await readSavedLoadTypes(page);
         const missing = Object.entries(restored.loadTypeById)

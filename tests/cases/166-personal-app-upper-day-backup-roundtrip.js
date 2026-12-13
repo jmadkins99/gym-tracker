@@ -16,7 +16,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, setNow } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckNames, bottomNav } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry, ex } = require('../lib/state');
 const { readHistoryCard } = require('../lib/history');
@@ -43,7 +43,7 @@ const session = workoutEntry({
         const page = await browser.newPage();
         await setNow(page, NOW);
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         // A saved v29 config with Upper's last two movements swapped.
         await seedPersonalApp(page, { workoutHistory: [session] });
@@ -55,8 +55,7 @@ const session = workoutEntry({
                 [JM]: { days: { 'anterior-2': 8, 'upper-2': 16 } },
             },
         });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         const backup = await exportBackup(page);
         eq(backup.workoutHistory.map(w => w.day), ['upper-2'], 'the export carries the Upper session');
@@ -67,8 +66,7 @@ const session = workoutEntry({
         // An empty install takes the backup.
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate((ns) => localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), 'gym-local:');
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await importBackup(page, backup);
 
         for (const when of ['after the import', 'after a reload']) {
@@ -86,8 +84,7 @@ const session = workoutEntry({
                 `${when}: History shows the session's weights and reps, and NA for a movement not logged`);
             await bottomNav(page, 'Workout');
             if (when === 'after the import') {
-                await page.reload({ waitUntil: 'networkidle0' });
-                await waitForApp(page);
+                await reloadApp(page);
             }
         }
 

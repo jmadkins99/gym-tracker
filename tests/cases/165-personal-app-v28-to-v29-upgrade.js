@@ -24,7 +24,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, setNow, tap, waitFor, openManageExercises } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, setNow, tap, waitFor, openManageExercises, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckNames } = require('../lib/deck');
 const { seedPersonalApp, v28Roster } = require('../lib/state');
 const { importBackup } = require('../lib/backup');
@@ -74,7 +74,7 @@ async function expectUpgraded(page, label) {
         const page = await browser.newPage();
         await setNow(page, NOW);
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         // === 1. A saved v28 config ==========================================
         await seedPersonalApp(page, { workoutHistory: [] });
@@ -84,15 +84,13 @@ async function expectUpgraded(page, label) {
             localStorage.setItem(ns + 'gymExerciseConfig', JSON.stringify({ exercises, version: 28 }));
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         }, NS, v28);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await expectUpgraded(page, 'saved v28 config');
 
         // === 2. A v28 backup ================================================
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate((ns) => localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await importBackup(page, {
             workoutHistory: [],
             exerciseConfig: { exercises: v28 },
@@ -102,8 +100,7 @@ async function expectUpgraded(page, label) {
         const anterior = await readDeckNames(page);
         eq(anterior.length, 11, 'right after the import Anterior shows its 11 movements');
         ok(anterior.includes('My Flies'), 'with the imported rename');
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await expectUpgraded(page, 'v28 backup after a reload');
 
         // === 3. A v28 backup imported while Upper is the active day =========
@@ -115,8 +112,7 @@ async function expectUpgraded(page, label) {
             localStorage.removeItem(ns + 'dayPick');
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         }, NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await importBackup(page, {
             workoutHistory: [],
             exerciseConfig: { exercises: v28 },
@@ -145,8 +141,7 @@ async function expectUpgraded(page, label) {
         await tap(page, '.modal-btn', { text: /Back to Settings/ });
         await tap(page, '.modal-btn', { text: 'Close' });
         await waitFor(page, 'Settings to close', () => !document.querySelector('.modal'));
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         const saved = await readSaved(page);
         eq(Object.values(saved.byId).filter(e => e.days && 'upper-2' in e.days).length, 18,
             'after the edit and a reload Upper is still on 18 movements');

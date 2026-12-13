@@ -41,7 +41,7 @@
 // log documents on anything but `date` and section 1 fails.
 
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitFor } = require('../lib/browser');
+const { launch, attachConsole, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
 const { eq, ok } = require('../lib/assert');
 const { installFakeFirestore } = require('../lib/fakeFirestore');
@@ -74,14 +74,14 @@ const SEED_LOG = [
         const errors = attachConsole(page);
 
         await installFakeFirestore(page);
-        await page.goto(server.url + '/weight/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/weight/index.html', 'weight');
         await page.evaluate((ns, log) => {
             localStorage.setItem(ns + 'gymWeightLog', JSON.stringify(log));
             // The workbook seed would fold 918 days in on top of the fixture.
             localStorage.setItem(ns + 'weightHistorySeeded', 'true');
             localStorage.setItem(ns + 'gymWeightPlan', 'null');
         }, NS, SEED_LOG);
-        await page.reload({ waitUntil: 'networkidle0' });
+        await reloadApp(page, 'weight');
         await waitFor(page, 'the check-in card to render',
             () => !!document.querySelector('.weigh-card'));
 
@@ -266,7 +266,7 @@ const SEED_LOG = [
            'the fake orders ascending and descending, and limit keeps the first n');
 
         // === 6. The page still works on top of all that =================
-        await page.reload({ waitUntil: 'networkidle0' });
+        await reloadApp(page, 'weight');
         await waitFor(page, 'the check-in card to render after reload',
             () => !!document.querySelector('.weigh-card'));
         const reloaded = await page.evaluate((ns) =>

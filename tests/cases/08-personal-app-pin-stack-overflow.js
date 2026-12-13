@@ -39,7 +39,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, goToCard, revealCard, isRevealed } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
@@ -76,7 +76,7 @@ async function readCard(page, exerciseName) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         // Seed Calf Raises at 500 lbs — over the 405 pin cap, so the top set
         // overflows. Frontal Pulldowns is seeded at 115 as the uncapped control: an uncapped stack must render
@@ -95,8 +95,7 @@ async function readCard(page, exerciseName) {
         await seedExerciseConfig(page, {
             overrides: { 'calves-ankle-extension': { gympin: true, stackMax: 405 } },
         });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'posterior-2');
 
         // --- Capped stack: Calf Raises at 500 over a 405 cap ---

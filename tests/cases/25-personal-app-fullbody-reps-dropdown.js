@@ -14,7 +14,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, goToCard, revealCard, goToCardAndLog } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -48,7 +48,7 @@ async function readStandardCard(page, name) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         // Last session: shoulder-press 5 reps (carry over) and kelso-shrugs
         // 6 reps (weight bump -> reps reset to 4). Dated weeks back so we're
@@ -64,8 +64,7 @@ async function readStandardCard(page, name) {
         ];
         await seedPersonalApp(page, { workoutHistory });
         await page.evaluate(() => localStorage.setItem('gym-local:firstWorkoutMonday', '2026-05-25T00:00:00.000Z'));
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
 
         // Every standard exercise uses exactly 3/4/5/6.

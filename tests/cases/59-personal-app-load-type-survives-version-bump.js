@@ -29,7 +29,7 @@
 const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { setWeightAndOpen } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
@@ -82,7 +82,7 @@ async function readSavedConfig(page) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         // === Half 1: an override on a stale-versioned config ================
         await seedPersonalApp(page, { workoutHistory: [] });
@@ -94,8 +94,7 @@ async function readSavedConfig(page) {
             },
             ns: NS,
         });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         let saved = await readSavedConfig(page);
         ok(saved, 'a config is in localStorage after the migration');
@@ -141,8 +140,7 @@ async function readSavedConfig(page) {
         ok(Object.values(beforeReload.loadTypeById).every(lt => lt === undefined),
             'the seeded config genuinely has no loadType on any entry');
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         saved = await readSavedConfig(page);
         const missing = Object.entries(saved.loadTypeById)

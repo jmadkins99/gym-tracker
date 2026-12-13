@@ -16,7 +16,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, waitFor, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { setWeightAndOpen } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -45,11 +45,10 @@ const has = (page, field) =>
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
         await seedExerciseConfig(page, { overrides: { [ID]: { gympin: true, stackMax: 260 } } });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         eq(await page.evaluate(() => GYMPIN_ENABLED), false, 'Gympin ships shelved');
 
@@ -72,8 +71,7 @@ const has = (page, field) =>
         eq([saved.gympin, saved.stackMax, saved.cableStack], [true, 260, true],
             'Save wrote the cable stack switch and left the hidden Gympin pair alone');
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'posterior-2');
         const card = await setWeightAndOpen(page, 'Stiff Legged Deadlift', 270);
         ok(card.indexOf('pin 260') === -1, 'the card renders no Gympin overflow row');

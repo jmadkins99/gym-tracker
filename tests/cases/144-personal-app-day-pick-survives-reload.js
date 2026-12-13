@@ -19,7 +19,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, readDayToggle, selectDayType, setNow } = require('../lib/browser');
+const { launch, attachConsole, readDayToggle, selectDayType, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { activeName, deckPosition, goToCardById, revealCard, isRevealed, startAnchors } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -30,8 +30,7 @@ const NS = 'gym-local:';
 const NOW = '2026-11-23T20:00:00-07:00';
 
 async function reload(page) {
-    await page.reload({ waitUntil: 'networkidle0' });
-    await waitForApp(page);
+    await reloadApp(page);
 }
 
 (async () => {
@@ -41,7 +40,7 @@ async function reload(page) {
         const page = await browser.newPage();
         const errors = attachConsole(page);
         await setNow(page, NOW);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html');
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate((ns) => localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
         await reload(page);

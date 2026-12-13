@@ -19,7 +19,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, waitFor, waitForPageTime, tap, setNow } = require('../lib/browser');
+const { launch, attachConsole, waitFor, waitForPageTime, tap, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, swipe, goToCard, revealCard, isRevealed, startAnchors } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -84,13 +84,12 @@ async function swipeUpOnOverlay(page) {
         await page.setViewport({ width: 390, height: 844 });
         const errors = attachConsole(page);
         await setNow(page, NOW);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         const version = await page.evaluate(() => EXERCISE_CONFIG_VERSION);
         await seedPersonalApp(page, {});
         await seedExerciseConfig(page, { version });
         await page.evaluate((ns) => localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // === 1. Down on an open card, up to save and return ===============
         await goToCard(page, 'Lateral Raises');

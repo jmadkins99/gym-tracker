@@ -32,7 +32,7 @@
 // average stops moving.
 
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitFor, tap } = require('../lib/browser');
+const { launch, attachConsole, waitFor, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
 const { eq, ok } = require('../lib/assert');
 
@@ -98,7 +98,7 @@ const openEditor = async (page, weight) => {
         await page.setViewport({ width: 390, height: 844 });
         const errors = attachConsole(page);
 
-        await page.goto(server.url + '/weight/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/weight/index.html', 'weight');
         await page.evaluate((ns, log) => {
             localStorage.setItem(ns + 'gymWeightLog', JSON.stringify(log));
             // The workbook seed would fold 918 days in on top of the fixture;
@@ -108,7 +108,7 @@ const openEditor = async (page, weight) => {
             // plan dashboard out of the way of the ledger under test.
             localStorage.setItem(ns + 'gymWeightPlan', 'null');
         }, NS, SEED_LOG);
-        await page.reload({ waitUntil: 'networkidle0' });
+        await reloadApp(page, 'weight');
         await waitFor(page, 'the check-in card to render',
             () => !!document.querySelector('.weigh-card'));
 
@@ -164,7 +164,7 @@ const openEditor = async (page, weight) => {
         eq((await dayRows(page)).map((r) => r.weight), [182.0, 180.0], 'and so does the day list');
 
         // === 5. It survives a reload ====================================
-        await page.reload({ waitUntil: 'networkidle0' });
+        await reloadApp(page, 'weight');
         await waitFor(page, 'the check-in card to render after reload',
             () => !!document.querySelector('.weigh-card'));
         eq((await readLog(page)).map((e) => e.weight), [180.0, 182.0],

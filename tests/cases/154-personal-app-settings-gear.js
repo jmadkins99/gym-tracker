@@ -21,7 +21,7 @@
 // check fails; add opacity: 0 to .settings-gear and the painted check fails.
 
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, waitFor, setNow } = require('../lib/browser');
+const { launch, attachConsole, waitFor, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
 const { eq, ok } = require('../lib/assert');
@@ -109,10 +109,9 @@ async function checkPage(page, where) {
         await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
         const errors = attachConsole(page);
         await setNow(page, NOW);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, {});
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await checkPage(page, 'workout header');
         eq(errors, [], 'no console errors on the workout page');
         await page.close();
@@ -121,7 +120,7 @@ async function checkPage(page, where) {
         await wpage.setViewport({ width: 1280, height: 900 });
         const werrors = attachConsole(wpage);
         await setNow(wpage, NOW);
-        await wpage.goto(server.url + '/weight/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(wpage, server.url + '/weight/index.html', 'weight');
         await waitFor(wpage, 'check-in', () => !!document.querySelector('.weigh-card'));
         await checkPage(wpage, 'weight header');
         eq(werrors, [], 'no console errors on the weight page');

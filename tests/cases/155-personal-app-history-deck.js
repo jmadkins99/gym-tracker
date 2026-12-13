@@ -28,7 +28,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor, resizeTo } = require('../lib/browser');
+const { launch, attachConsole, tap, waitFor, resizeTo, gotoApp, reloadApp } = require('../lib/browser');
 const { bottomNav, swipe } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { HISTORY_EDIT, shownDate, footDisabled, historyPress, historyGoTo, readHistoryCard,
@@ -98,13 +98,12 @@ async function setVisibility(page, state) {
             window.__advanceClock = (ms) => { offset += ms; };
         }, START);
 
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         // === (0) No sessions at all: one History card, today, a rest day ===
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate((ns) => localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await bottomNav(page, 'History');
         eq(await shownDate(page), '2026-11-25', 'with no sessions History is today');
         const empty = await readHistoryCard(page);
@@ -115,8 +114,7 @@ async function setVisibility(page, state) {
 
         await seedPersonalApp(page, { workoutHistory: history() });
         await page.evaluate((ns) => localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // === (1) Opens on the newest session; › reaches today's rest day ====
         await bottomNav(page, 'History');

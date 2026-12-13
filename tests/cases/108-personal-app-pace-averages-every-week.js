@@ -42,7 +42,7 @@
 // 0.4, which is the bug this case exists for.
 
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitFor, tap } = require('../lib/browser');
+const { launch, attachConsole, waitFor, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
 const { eq, ok } = require('../lib/assert');
 
@@ -146,9 +146,9 @@ const projection = (page) => page.evaluate(() => {
         await page.setViewport({ width: 390, height: 844 });
         const errors = attachConsole(page);
 
-        await page.goto(server.url + '/weight/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/weight/index.html', 'weight');
         await seed(page, WEEK);
-        await page.reload({ waitUntil: 'networkidle0' });
+        await reloadApp(page, 'weight');
         await waitFor(page, 'the check-in card to render',
             () => !!document.querySelector('.weigh-card'));
 

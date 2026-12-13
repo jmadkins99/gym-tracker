@@ -50,7 +50,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { setWeightAndOpen, breakdownRendered } = require('../lib/deck');
 const { seedExerciseConfig } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
@@ -64,12 +64,11 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedExerciseConfig(page, {
             overrides: { 'delts-shoulder-abduction-above-90-degrees': { gympin: true, stackMax: 250 } },
         });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         await selectDayType(page, 'anterior-2');
 

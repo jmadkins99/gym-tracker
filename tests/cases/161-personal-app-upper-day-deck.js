@@ -14,7 +14,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, readDayToggle } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, readDayToggle, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckNames } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq } = require('../lib/assert');
@@ -29,12 +29,11 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate(() =>
             localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         eq((await readDayToggle(page)).days, ['anterior-2', 'posterior-2', 'upper-2'],
             'Settings offers Anterior, Posterior and Upper');

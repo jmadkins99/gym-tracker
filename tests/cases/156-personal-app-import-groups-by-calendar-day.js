@@ -23,7 +23,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, setNow } = require('../lib/browser');
+const { launch, attachConsole, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { eq, ok } = require('../lib/assert');
 const { localDate, daysAgo } = require('../lib/clock');
 const { installFakeFirestore } = require('../lib/fakeFirestore');
@@ -98,12 +98,11 @@ const row = (date, extra = {}) => ({
         const errors = attachConsole(page);
         await setNow(page, NOW);
         await installFakeFirestore(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await page.evaluate(() => {
             localStorage.setItem('gym-local:lastBackupReminder', String(Date.now()));
         });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // The pinned instant is the next day in UTC, so the UTC day differs
         // from the calendar day here.

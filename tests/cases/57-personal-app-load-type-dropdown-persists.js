@@ -32,7 +32,7 @@
 const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, openManageExercises, waitFor } = require('../lib/browser');
+const { launch, attachConsole, openManageExercises, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp, seedExerciseConfig } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 
@@ -103,14 +103,13 @@ async function readSavedLoadTypes(page) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
         await seedExerciseConfig(page, { overrides: PRESET });
         await page.evaluate((ns) => {
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         }, NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         await openManageExercises(page);
         const selects = await readSelects(page);
@@ -165,8 +164,7 @@ async function readSavedLoadTypes(page) {
         eq(collateral, [], 'no other exercise changed');
 
         // --- And it survives a reload --------------------------------------
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await openManageExercises(page);
         const afterReload = await readSelects(page);
         eq(afterReload[TARGET].value, 'plate-two-sided',

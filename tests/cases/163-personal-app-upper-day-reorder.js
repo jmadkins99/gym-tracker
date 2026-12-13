@@ -14,7 +14,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, openManageExercises, closeSettings, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, openManageExercises, closeSettings, tap, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckNames } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq } = require('../lib/assert');
@@ -60,12 +60,11 @@ async function arrow(page, section, name, glyph) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate(() =>
             localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         await openManageExercises(page);
         const start0 = await sections(page);
@@ -83,8 +82,7 @@ async function arrow(page, section, name, glyph) {
         await selectDayType(page, 'upper-2');
         eq((await readDeckNames(page)).slice(16), ['JM Press', 'Lu Raises'], 'while Upper\'s deck follows');
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'upper-2');
         eq((await readDeckNames(page)).slice(16), ['JM Press', 'Lu Raises'], 'the Upper order survives a reload');
 
