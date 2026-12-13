@@ -118,13 +118,19 @@ echo "TEST_CASES guard"
 runner empty TEST_CASES= bash run.sh
 [ "$CODE" != 0 ] && ok "empty TEST_CASES exits non-zero" || fail "empty TEST_CASES exited 0"
 has empty "TEST_CASES" && ok "empty TEST_CASES prints a message" || fail "no message for empty TEST_CASES"
-{ [ ! -e "$WORK/out-empty" ] && ! has empty "Running"; } && ok "no case started (empty)" || fail "a run started despite empty TEST_CASES"
+{ ! ls "$WORK/out-empty"/*.log > /dev/null 2>&1 && ! has empty "Running"; } && ok "no case started (empty)" || fail "a run started despite empty TEST_CASES"
 runner unknown TEST_CASES="01-pass no-such-case" bash run.sh
 [ "$CODE" != 0 ] && ok "unknown case exits non-zero" || fail "unknown case exited 0"
 has unknown "no-such-case" && ok "message names the unknown case" || fail "message does not name the case"
-{ [ ! -e "$WORK/out-unknown" ] && ! has unknown "Running"; } && ok "no case started (unknown)" || fail "a run started despite unknown case"
+{ ! ls "$WORK/out-unknown"/*.log > /dev/null 2>&1 && ! has unknown "Running"; } && ok "no case started (unknown)" || fail "a run started despite unknown case"
+runner outside TEST_CASES="01-pass ../lib/browser" bash run.sh
+[ "$CODE" != 0 ] && ok "path-like TEST_CASES entry exits non-zero" || fail "path-like entry exited 0"
+has outside "../lib/browser" && ok "message names the path-like entry" || fail "message does not name the path-like entry"
+{ ! ls "$WORK/out-outside"/*.log > /dev/null 2>&1 && ! has outside "Running"; } && ok "no case started (path-like)" || fail "a run started despite path-like entry"
 runner listed TEST_CASES="01-pass" bash run.sh
 [ "$CODE" = 0 ] && ok "valid TEST_CASES still works" || fail "valid TEST_CASES exit $CODE"
+runner refused-after TEST_OUT_DIR="$WORK/out-listed" TEST_CASES="no-such-case" bash run.sh
+{ [ "$CODE" != 0 ] && [ ! -e "$WORK/out-listed/01-pass.log" ] && grep -q "Nothing was run" "$WORK/out-listed/summary.txt" && grep -q "no-such-case" "$WORK/out-listed/summary.txt"; } && ok "a refused run replaces the previous run's output with a summary saying why" || fail "a refused run left the previous run's output in place"
 
 echo "TEST_SHARD"
 runner shard TEST_SHARD=1/2 bash run.sh
@@ -232,6 +238,33 @@ OI="$WORK/out-holding"
 grep -q "INTERRUPTED" "$OI/summary.txt" 2>/dev/null && ok "summary is marked INTERRUPTED" || fail "no INTERRUPTED summary in the last-run folder"
 { grep -q "^RESULT: PASS" "$OI/01-fast.log" && grep -q "SELFTEST-FAST-DONE" "$OI/01-fast.log"; } 2>/dev/null && ok "the case that had finished is published with its output" || fail "01-fast.log missing or wrong after SIGTERM"
 { grep -q "^RESULT: INTERRUPTED" "$OI/02-slow.log" && grep -q "SELFTEST-SLOW-STARTED" "$OI/02-slow.log"; } 2>/dev/null && ok "the case that was running is published as interrupted, with its output so far" || fail "02-slow.log missing or wrong after SIGTERM"
+
+echo "SIGTERM during the retry pass: a case that passed on retry is FLAKY with both attempts, the one whose retry was running is interrupted"
+RSLOW="$WORK/retry-cases"; mkdir -p "$RSLOW"
+cat > "$RSLOW/01-flaky.js" <<'EOF'
+const fs = require('fs');
+const marker = process.env.HEARTBEAT + '.m1';
+if (fs.existsSync(marker)) { console.log('SELFTEST-RETRY-PASSED'); process.exit(0); }
+fs.writeFileSync(marker, 'ran');
+console.error('SELFTEST-FIRST-FAILED');
+process.exit(1);
+EOF
+cat > "$RSLOW/02-hang-on-retry.js" <<'EOF'
+const fs = require('fs');
+const marker = process.env.HEARTBEAT + '.m2';
+if (!fs.existsSync(marker)) { fs.writeFileSync(marker, 'ran'); console.error('SELFTEST-HANG-FIRST-FAILED'); process.exit(1); }
+console.log('SELFTEST-RETRY-STARTED');
+setInterval(() => fs.appendFileSync(process.env.HEARTBEAT, '.'), 100);
+EOF
+HB2="$WORK/heartbeat-retry"
+runner_bg retryint TEST_CASES_DIR="$RSLOW" HEARTBEAT="$HB2" TEST_JOBS=1 bash run.sh
+wait_file "$HB2" && ok "the second case's retry started" || fail "the retry never started"
+kill -TERM "$BG_PID" 2>/dev/null
+wait "$BG_PID" 2>/dev/null
+RI="$WORK/out-retryint"
+{ grep -q "^RESULT: FLAKY" "$RI/01-flaky.log" && grep -q "SELFTEST-FIRST-FAILED" "$RI/01-flaky.log" && grep -q "SELFTEST-RETRY-PASSED" "$RI/01-flaky.log"; } 2>/dev/null && ok "the case that passed on retry is FLAKY, with both attempts' output" || fail "01-flaky.log wrong after SIGTERM in the retry pass"
+{ grep -q "^RESULT: INTERRUPTED" "$RI/02-hang-on-retry.log" && grep -q "SELFTEST-HANG-FIRST-FAILED" "$RI/02-hang-on-retry.log" && grep -q "SELFTEST-RETRY-STARTED" "$RI/02-hang-on-retry.log"; } 2>/dev/null && ok "the case whose retry was running is interrupted, with both attempts' output" || fail "02-hang-on-retry.log wrong after SIGTERM in the retry pass"
+grep -q "1 of them passed on retry" "$RI/summary.txt" 2>/dev/null && ok "the summary counts retries" || fail "summary does not count retries"
 
 echo "a held lock: the second run prints the holder once, waits, then runs"
 sleep 60 & HOLDER=$!

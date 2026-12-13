@@ -94,25 +94,6 @@ if [ -n "$DUPES" ]; then
     exit 1
 fi
 
-# TEST_CASES guard: refuse before anything runs. Set-but-empty, or naming a
-# case that has no file in the cases folder, is an error, not "run everything".
-if [ -n "$ONLY_SET" ]; then
-    if [ -z "$(echo $ONLY)" ]; then
-        echo "TEST_CASES is set but empty. Refusing to run: an empty list is almost certainly a broken filter, not a request for the full suite."
-        echo "Unset it (or use bash run.sh <pattern>) to run cases."
-        exit 1
-    fi
-    UNKNOWN=()
-    for want in $ONLY; do
-        [ -f "$CASES_DIR/$want.js" ] || UNKNOWN+=("$want")
-    done
-    if [ "${#UNKNOWN[@]}" -gt 0 ]; then
-        echo "TEST_CASES names case(s) that do not exist in $CASES_DIR/: ${UNKNOWN[*]}"
-        echo "Nothing was run."
-        exit 1
-    fi
-fi
-
 # TEST_OUT_DIR guard (self-test only): the runner deletes the output folder at
 # the start of a run, so an explicit TEST_OUT_DIR is only accepted if it is
 # missing, empty, or carries the marker file an earlier run wrote there. The
@@ -121,6 +102,42 @@ if [ -n "${TEST_OUT_DIR:-}" ] && [ -e "$OUT_DIR" ]; then
     if [ ! -d "$OUT_DIR" ] || { [ -n "$(ls -A "$OUT_DIR")" ] && [ ! -e "$OUT_DIR/$OUT_MARKER" ]; }; then
         echo "TEST_OUT_DIR ($OUT_DIR) exists, is not empty and is not a last-run folder (no $OUT_MARKER marker). Refusing to delete it."
         echo "Nothing was run."
+        exit 1
+    fi
+fi
+
+# A refused run (bad TEST_CASES, or no case matched) still replaces the output
+# folder, with a summary saying why nothing ran, so a reader of .last-run/
+# never mistakes the previous run's results for this one's. It runs only after
+# the TEST_OUT_DIR guard above, which decides whether the folder may be deleted.
+refuse_run() {
+    rm -rf "$OUT_DIR"
+    mkdir -p "$OUT_DIR"
+    : > "$OUT_DIR/$OUT_MARKER"
+    { echo "Nothing was run."; echo "$1"; } > "$OUT_DIR/summary.txt"
+}
+
+# TEST_CASES guard: refuse before anything runs. Set-but-empty, or naming a
+# case that has no file directly in the cases folder (a name with a path in
+# it counts as missing), is an error, not "run everything".
+if [ -n "$ONLY_SET" ]; then
+    if [ -z "$(echo $ONLY)" ]; then
+        echo "TEST_CASES is set but empty. Refusing to run: an empty list is almost certainly a broken filter, not a request for the full suite."
+        echo "Unset it (or use bash run.sh <pattern>) to run cases."
+        refuse_run "TEST_CASES is set but empty."
+        exit 1
+    fi
+    UNKNOWN=()
+    for want in $ONLY; do
+        case "$want" in
+            */*|*\\*) UNKNOWN+=("$want"); continue ;;
+        esac
+        [ -f "$CASES_DIR/$want.js" ] || UNKNOWN+=("$want")
+    done
+    if [ "${#UNKNOWN[@]}" -gt 0 ]; then
+        echo "TEST_CASES names case(s) that do not exist in $CASES_DIR/: ${UNKNOWN[*]}"
+        echo "Nothing was run."
+        refuse_run "TEST_CASES names case(s) that do not exist in $CASES_DIR/: ${UNKNOWN[*]}"
         exit 1
     fi
 fi
@@ -189,6 +206,7 @@ elif [ -n "$PATTERN" ]; then
 fi
 if [ "$TOTAL" -eq 0 ]; then
     echo "No cases matched."
+    refuse_run "No cases matched${PATTERN:+ the pattern \"$PATTERN\"}${SHARD:+ (shard $SHARD)}."
     exit 1
 fi
 echo "Running $TOTAL case(s), $JOBS at a time."
@@ -200,10 +218,12 @@ echo
 #
 # Two folders. STATE is scratch (exit codes, timings, raw attempt logs) and is
 # deleted on exit. OUT_DIR (tests/.last-run/, git-ignored) is the record that
-# survives: replaced at the start of every run, one <case>.log per case run
-# plus summary.txt, written at the end. A failure is read with `cat`, never by
-# rerunning the suite. The lock (below) is taken before OUT_DIR is replaced, so
-# a run that is still waiting never wipes the folder of the run holding it.
+# survives: replaced by every run that gets past the settings checks (a refused
+# TEST_CASES or no-match run replaces it without the lock, see refuse_run), one
+# <case>.log per case run plus summary.txt, written at the end. A failure is
+# read with `cat`, never by rerunning the suite. A real run takes the lock
+# (below) before it replaces OUT_DIR, so a run that is still waiting never wipes
+# the folder of the run holding it.
 
 # ── Machine-wide test lock ───────────────────────────────────────────────────
 # Only one test run at a time on the machine, across gym-tracker AND kanban, so
@@ -398,24 +418,54 @@ INTERRUPTED=0
 FINISHED=0
 OUT_READY=0
 
+# attempt_logs <key> <indent>: the first attempt's output, then the retry's.
+# <indent> is prefixed to every line of the output (empty for the file in
+# OUT_DIR, four spaces for the console).
+attempt_logs() {
+    echo "─── first attempt's output ──────────────────"
+    sed "s/^/$2/" "$STATE/$1.log" 2>/dev/null
+    echo "─── retry's output ──────────────────────────"
+    sed "s/^/$2/" "$STATE/$1.retry.log" 2>/dev/null
+}
+
 publish_interrupted() {
-    local i s name result finished_n=0
+    local i s name result finished_n=0 retried_n=0 retry_passed_n=0 body
     for i in "${!NAMES[@]}"; do
         s=$(printf '%04d' "$i")
         [ -f "$STATE/$s.log" ] || continue
         name="${NAMES[$i]}"
+        body=cat_first
         if [ -f "$STATE/$s.code" ]; then
             finished_n=$((finished_n + 1))
-            if [ "$(cat "$STATE/$s.code")" = 0 ]; then result="PASS"; else result="FAIL (first attempt)"; fi
+            if [ "$(cat "$STATE/$s.code")" = 0 ]; then
+                result="PASS"
+            elif [ -f "$STATE/$s.retry.code" ]; then
+                retried_n=$((retried_n + 1)); body=attempts
+                if [ "$(cat "$STATE/$s.retry.code")" = 0 ]; then
+                    retry_passed_n=$((retry_passed_n + 1)); result="FLAKY (first attempt failed, retry passed)"
+                else
+                    result="FAIL (first attempt and retry)"
+                fi
+            elif [ -f "$STATE/$s.retry.log" ]; then
+                retried_n=$((retried_n + 1)); body=attempts
+                result="INTERRUPTED (the run was stopped while this case's retry was running; its first attempt had failed)"
+            else
+                result="FAIL (first attempt)"
+            fi
         else
             result="INTERRUPTED (the run was stopped while this case was running)"
         fi
-        { echo "RESULT: $result"; cat "$STATE/$s.log"; } > "$OUT_DIR/$name.log" 2>/dev/null
+        if [ "$body" = attempts ]; then
+            { echo "RESULT: $result"; attempt_logs "$s" ""; } > "$OUT_DIR/$name.log" 2>/dev/null
+        else
+            { echo "RESULT: $result"; cat "$STATE/$s.log"; } > "$OUT_DIR/$name.log" 2>/dev/null
+        fi
     done
     {
         echo "================================================"
         echo "  INTERRUPTED: the run was stopped before it finished."
         echo "  $finished_n / $TOTAL case(s) had finished their first attempt."
+        echo "  $retried_n case(s) had started a retry; $retry_passed_n of them passed on retry (FLAKY)."
         echo "Per-case output (cases that had started): $OUT_DIR/<case>.log"
         echo "================================================"
     } > "$OUT_DIR/summary.txt" 2>/dev/null
@@ -610,16 +660,6 @@ fi
 # of the same filter are diffable against each other. Each case's file in
 # OUT_DIR holds its result line, its first attempt's output and, if it was
 # retried, the retry's output. Cases that failed then passed are FLAKY.
-
-# attempt_logs <key> <indent>: the first attempt's output, then the retry's.
-# <indent> is prefixed to every line of the output (empty for the file in
-# OUT_DIR, four spaces for the console).
-attempt_logs() {
-    echo "─── first attempt's output ──────────────────"
-    sed "s/^/$2/" "$STATE/$1.log" 2>/dev/null
-    echo "─── retry's output ──────────────────────────"
-    sed "s/^/$2/" "$STATE/$1.retry.log" 2>/dev/null
-}
 
 FAIL=0
 PASSED=0

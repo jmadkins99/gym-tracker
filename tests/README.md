@@ -65,15 +65,20 @@ reported as **FLAKY** (in the summary and, on CI, as a `::warning`
 annotation) with its first attempt's output; only a case that fails both
 times fails the run. Look into a FLAKY case rather than ignoring it.
 
-**Last-run folder.** Every run replaces `tests/.last-run/` (git-ignored) at
-its start and leaves in it one `<case>.log` per case run (result line, first
+**Last-run folder.** Every run that gets past the settings checks replaces
+`tests/.last-run/` (git-ignored) at its start, including a refused
+`TEST_CASES` or no-match run, which leaves only a `summary.txt` saying why
+nothing ran. A bad `TEST_JOBS`, `TEST_SHARD`, duplicate case numbers or an
+unsafe `TEST_OUT_DIR` leaves the folder as it was. A run that ran leaves in it one `<case>.log` per case run (result line, first
 attempt's output, retry's output if any) and `summary.txt` (failed, FLAKY and
 passed cases with timings). Read a failure with `cat .last-run/<case>.log`,
-never by rerunning. Never pipe a run through `tail` or `head`; when you
+never by rerunning. A run refused before it starts (bad `TEST_CASES`, no case
+matched) also replaces the folder, with a `summary.txt` that says why nothing
+ran, so old results are never mistaken for the new run's. Never pipe a run through `tail` or `head`; when you
 need its output, redirect it to a file instead.
 
 **`TEST_CASES` guard.** `TEST_CASES` set but empty, or naming a case that
-does not exist, exits non-zero with a message before any case runs. Check the
+does not exist (a name with a path in it counts as missing), exits non-zero with a message before any case runs. Check the
 list it came from rather than unsetting it, unless you do mean a full run.
 
 **Runner self-test.** `bash check-runner.sh` runs `run.sh` as a whole process
@@ -94,7 +99,9 @@ for bash arithmetic is refused rather than misread. Left unset, each takes its
 default; set but empty, it is refused. Anything else is rejected with a
 message before anything runs. A failed `npm install` stops the run with a non-zero exit.
 An interrupted run (Ctrl+C, kill) still publishes a log for every case that
-had started and a `summary.txt` marked `INTERRUPTED`.
+had started and a `summary.txt` marked `INTERRUPTED`. Retries count: a case
+that passed on retry is FLAKY with both attempts, and one whose retry was
+running is INTERRUPTED.
 
 **Waiting.** Cases wait for conditions, not clocks — `waitForApp`,
 `waitForStorageKey` and `waitFor` in `lib/browser.js`. A fixed
