@@ -44,6 +44,16 @@ OUT_MARKER=.runner-last-run
 #
 # TEST_CASES, if set, is an exact list of case names (whitespace-separated)
 # and replaces the filter. Plain `bash run.sh` is the full suite.
+#
+# Only one filter is taken. `bash run.sh 111 136 165` would otherwise run case
+# 111 alone and drop the rest without a word, so more than one argument is
+# refused before anything runs, like a bad TEST_JOBS.
+if [ "$#" -gt 1 ]; then
+    echo "run.sh takes a single filter, got $#: $*"
+    echo "To run several cases, list them: TEST_CASES=\"<case> <case> ...\" bash run.sh"
+    echo "Nothing was run."
+    exit 1
+fi
 PATTERN="${1:-}"
 ONLY="${TEST_CASES:-}"
 # `${TEST_CASES+x}` is "x" when the variable is set, even to the empty string.

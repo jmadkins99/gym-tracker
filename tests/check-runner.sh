@@ -132,6 +132,12 @@ runner listed TEST_CASES="01-pass" bash run.sh
 runner refused-after TEST_OUT_DIR="$WORK/out-listed" TEST_CASES="no-such-case" bash run.sh
 { [ "$CODE" != 0 ] && [ ! -e "$WORK/out-listed/01-pass.log" ] && grep -q "Nothing was run" "$WORK/out-listed/summary.txt" && grep -q "no-such-case" "$WORK/out-listed/summary.txt"; } && ok "a refused run replaces the previous run's output with a summary saying why" || fail "a refused run left the previous run's output in place"
 
+echo "more than one filter argument"
+runner twofilters bash run.sh 01 03
+[ "$CODE" != 0 ] && ok "two filter arguments exit non-zero" || fail "two filter arguments exited 0"
+has twofilters "TEST_CASES=" && ok "message points to TEST_CASES for several cases" || fail "message does not name TEST_CASES"
+{ ! ls "$WORK/out-twofilters"/*.log > /dev/null 2>&1 && ! has twofilters "Running"; } && ok "no case started (two filters)" || fail "a run started despite two filter arguments"
+
 echo "TEST_SHARD"
 runner shard TEST_SHARD=1/2 bash run.sh
 # Shard 1/2 of {01,02,03} is 01 and 03; 02-fail is on shard 2.

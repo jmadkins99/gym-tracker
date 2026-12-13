@@ -139,7 +139,10 @@ day and fails by evening. Pinned after midnight UTC, that mistake fails on
 every run.
 
 The argument is a substring match on the case name. A filtered run says
-so in its header and footer, so it can't be mistaken for a full one.
+so in its header and footer, so it can't be mistaken for a full one. The
+runner takes a single filter: given two or more arguments (`bash run.sh 111
+136 165`), it exits non-zero before any case runs, leaving the last-run folder
+as it was, and points to `TEST_CASES="…"` for running a list of cases.
 
 First run installs the dependencies into `tests/node_modules`, and a later run
 installs again when `package.json` names a package that `node_modules` lacks
