@@ -94,6 +94,29 @@ if [ -n "$DUPES" ]; then
     exit 1
 fi
 
+# TEST_OUT_DIR guard (self-test only): the runner deletes the output folder at
+# the start of a run, so an explicit TEST_OUT_DIR is only accepted if it is
+# missing, empty, or carries the marker file an earlier run wrote there. The
+# default folder (.last-run) is the runner's own and is always replaced.
+if [ -n "${TEST_OUT_DIR:-}" ] && [ -e "$OUT_DIR" ]; then
+    if [ ! -d "$OUT_DIR" ] || { [ -n "$(ls -A "$OUT_DIR")" ] && [ ! -e "$OUT_DIR/$OUT_MARKER" ]; }; then
+        echo "TEST_OUT_DIR ($OUT_DIR) exists, is not empty and is not a last-run folder (no $OUT_MARKER marker). Refusing to delete it."
+        echo "Nothing was run."
+        exit 1
+    fi
+fi
+
+# A refused run (bad TEST_CASES, or no case matched) still replaces the output
+# folder, with a summary saying why nothing ran, so a reader of .last-run/
+# never mistakes the previous run's results for this one's. It runs only after
+# the TEST_OUT_DIR guard above, which decides whether the folder may be deleted.
+refuse_run() {
+    rm -rf "$OUT_DIR"
+    mkdir -p "$OUT_DIR"
+    : > "$OUT_DIR/$OUT_MARKER"
+    { echo "Nothing was run."; echo "$1"; } > "$OUT_DIR/summary.txt"
+}
+
 # TEST_CASES guard: refuse before anything runs. Set-but-empty, or naming a
 # case that has no file directly in the cases folder (a name with a path in
 # it counts as missing), is an error, not "run everything".
@@ -101,6 +124,7 @@ if [ -n "$ONLY_SET" ]; then
     if [ -z "$(echo $ONLY)" ]; then
         echo "TEST_CASES is set but empty. Refusing to run: an empty list is almost certainly a broken filter, not a request for the full suite."
         echo "Unset it (or use bash run.sh <pattern>) to run cases."
+        refuse_run "TEST_CASES is set but empty."
         exit 1
     fi
     UNKNOWN=()
@@ -113,18 +137,7 @@ if [ -n "$ONLY_SET" ]; then
     if [ "${#UNKNOWN[@]}" -gt 0 ]; then
         echo "TEST_CASES names case(s) that do not exist in $CASES_DIR/: ${UNKNOWN[*]}"
         echo "Nothing was run."
-        exit 1
-    fi
-fi
-
-# TEST_OUT_DIR guard (self-test only): the runner deletes the output folder at
-# the start of a run, so an explicit TEST_OUT_DIR is only accepted if it is
-# missing, empty, or carries the marker file an earlier run wrote there. The
-# default folder (.last-run) is the runner's own and is always replaced.
-if [ -n "${TEST_OUT_DIR:-}" ] && [ -e "$OUT_DIR" ]; then
-    if [ ! -d "$OUT_DIR" ] || { [ -n "$(ls -A "$OUT_DIR")" ] && [ ! -e "$OUT_DIR/$OUT_MARKER" ]; }; then
-        echo "TEST_OUT_DIR ($OUT_DIR) exists, is not empty and is not a last-run folder (no $OUT_MARKER marker). Refusing to delete it."
-        echo "Nothing was run."
+        refuse_run "TEST_CASES names case(s) that do not exist in $CASES_DIR/: ${UNKNOWN[*]}"
         exit 1
     fi
 fi
@@ -193,6 +206,7 @@ elif [ -n "$PATTERN" ]; then
 fi
 if [ "$TOTAL" -eq 0 ]; then
     echo "No cases matched."
+    refuse_run "No cases matched${PATTERN:+ the pattern \"$PATTERN\"}${SHARD:+ (shard $SHARD)}."
     exit 1
 fi
 echo "Running $TOTAL case(s), $JOBS at a time."
