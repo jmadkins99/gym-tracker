@@ -69,7 +69,9 @@ times fails the run. Look into a FLAKY case rather than ignoring it.
 its start and leaves in it one `<case>.log` per case run (result line, first
 attempt's output, retry's output if any) and `summary.txt` (failed, FLAKY and
 passed cases with timings). Read a failure with `cat .last-run/<case>.log`,
-never by rerunning. Never pipe a run through `tail` or `head`; when you
+never by rerunning. A run refused before it starts (bad `TEST_CASES`, no case
+matched) also replaces the folder, with a `summary.txt` that says why nothing
+ran, so old results are never mistaken for the new run's. Never pipe a run through `tail` or `head`; when you
 need its output, redirect it to a file instead.
 
 **`TEST_CASES` guard.** `TEST_CASES` set but empty, or naming a case that

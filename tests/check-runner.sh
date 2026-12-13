@@ -118,17 +118,19 @@ echo "TEST_CASES guard"
 runner empty TEST_CASES= bash run.sh
 [ "$CODE" != 0 ] && ok "empty TEST_CASES exits non-zero" || fail "empty TEST_CASES exited 0"
 has empty "TEST_CASES" && ok "empty TEST_CASES prints a message" || fail "no message for empty TEST_CASES"
-{ [ ! -e "$WORK/out-empty" ] && ! has empty "Running"; } && ok "no case started (empty)" || fail "a run started despite empty TEST_CASES"
+{ ! ls "$WORK/out-empty"/*.log > /dev/null 2>&1 && ! has empty "Running"; } && ok "no case started (empty)" || fail "a run started despite empty TEST_CASES"
 runner unknown TEST_CASES="01-pass no-such-case" bash run.sh
 [ "$CODE" != 0 ] && ok "unknown case exits non-zero" || fail "unknown case exited 0"
 has unknown "no-such-case" && ok "message names the unknown case" || fail "message does not name the case"
-{ [ ! -e "$WORK/out-unknown" ] && ! has unknown "Running"; } && ok "no case started (unknown)" || fail "a run started despite unknown case"
+{ ! ls "$WORK/out-unknown"/*.log > /dev/null 2>&1 && ! has unknown "Running"; } && ok "no case started (unknown)" || fail "a run started despite unknown case"
 runner outside TEST_CASES="01-pass ../lib/browser" bash run.sh
 [ "$CODE" != 0 ] && ok "path-like TEST_CASES entry exits non-zero" || fail "path-like entry exited 0"
 has outside "../lib/browser" && ok "message names the path-like entry" || fail "message does not name the path-like entry"
-{ [ ! -e "$WORK/out-outside" ] && ! has outside "Running"; } && ok "no case started (path-like)" || fail "a run started despite path-like entry"
+{ ! ls "$WORK/out-outside"/*.log > /dev/null 2>&1 && ! has outside "Running"; } && ok "no case started (path-like)" || fail "a run started despite path-like entry"
 runner listed TEST_CASES="01-pass" bash run.sh
 [ "$CODE" = 0 ] && ok "valid TEST_CASES still works" || fail "valid TEST_CASES exit $CODE"
+runner refused-after TEST_OUT_DIR="$WORK/out-listed" TEST_CASES="no-such-case" bash run.sh
+{ [ "$CODE" != 0 ] && [ ! -e "$WORK/out-listed/01-pass.log" ] && grep -q "Nothing was run" "$WORK/out-listed/summary.txt" && grep -q "no-such-case" "$WORK/out-listed/summary.txt"; } && ok "a refused run replaces the previous run's output with a summary saying why" || fail "a refused run left the previous run's output in place"
 
 echo "TEST_SHARD"
 runner shard TEST_SHARD=1/2 bash run.sh
