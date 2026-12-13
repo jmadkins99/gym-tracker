@@ -24,7 +24,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor, waitForPageTime } = require('../lib/browser');
+const { launch, attachConsole, tap, waitFor, waitForPageTime, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 const {
@@ -48,12 +48,11 @@ const anchorOf = async (page) => {
         const page = await browser.newPage();
         await page.setViewport({ width: 390, height: 844 });
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, {});
         await page.evaluate((ns) =>
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), DEFAULT_NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDeckDay(page, 'anterior-2');
         await recordGestures(page);
 

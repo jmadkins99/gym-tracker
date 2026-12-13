@@ -27,7 +27,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor, setNow } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, waitFor, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, readDeckCard, logCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry, ex } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -72,7 +72,7 @@ const setReps = async (page, value) => {
         const page = await browser.newPage();
         await setNow(page, NOW);
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         await seedPersonalApp(page, { workoutHistory: [workoutEntry({
             date: daysAgo(NOW, 7), day: 'anterior-2', exercises: [
@@ -92,8 +92,7 @@ const setReps = async (page, value) => {
             [LU]: { repMin: 8, repMax: 10 },
             [JM]: { repMin: 7, repMax: 10 },
         } });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
 
         // Last plus one, and the line follows the control.

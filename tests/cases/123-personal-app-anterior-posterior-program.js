@@ -22,7 +22,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckNames } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -68,10 +68,9 @@ const RETIRED = ['Body Weight Squats', 'Burpee Jump Tucks', 'Assault Bike', 'Sta
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         const seen = [];
         for (const [day, expected, label] of [

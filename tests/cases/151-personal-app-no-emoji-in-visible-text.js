@@ -40,7 +40,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, waitFor, tap, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, waitFor, tap, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, setWeightAndOpen, logCard, submitDay, bottomNav, readDeckCard, swipe, waitForDeckToSettle } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
@@ -181,12 +181,11 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
         const look = lookFor(page);
 
         // === Workout app ================================================
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: HISTORY });
         await page.evaluate((ns) =>
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
         // The Anterior deck starts on Chest Flies.
         await waitFor(page, 'the Anterior deck', (a, id) => {
@@ -245,8 +244,7 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
         await closeByWord(page, /^(Close|Cancel|Done)$/i);
 
         await bottomNav(page, 'Workout');
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await tap(page, '.settings-btn');
         await look('Settings', modalHas, 'Manage Exercises');
         await tap(page, '.modal-btn', { text: 'Manage Exercises' });
@@ -258,8 +256,7 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
         // Native dialogs from Settings. A fresh load leaves the walk above
         // untouched. Reset All Data: the first confirm is accepted so the
         // second one shows, and that one is dismissed, so nothing is erased.
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await tap(page, '.settings-btn');
         await waitFor(page, 'Settings', modalHas, 'Reset All Data');
         confirms.accept = 1;
@@ -276,14 +273,13 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
         // and History shows a single rest-day card.
         const emptyPage = await newPhone();
         const emptyDialogs = watchDialogs(emptyPage, 'workout, empty', dialogs);
-        await emptyPage.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(emptyPage, server.url + '/index.html', 'seed');
         // Pages in one browser share localStorage, so drop what the first one seeded.
         await emptyPage.evaluate((ns) => {
             localStorage.removeItem(ns + 'gymWorkoutHistory');
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         }, NS);
-        await emptyPage.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(emptyPage);
+        await reloadApp(emptyPage);
         await selectDayType(emptyPage, 'anterior-2');
         await submitDay(emptyPage);
         await dialogsHandled(emptyDialogs, 1, 'the Submit Day with nothing logged alert');
@@ -297,13 +293,12 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
         await bannerPage.evaluateOnNewDocument(() => {
             Object.defineProperty(window, 'FIREBASE_READY', { get: () => true, set: () => {} });
         });
-        await bannerPage.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(bannerPage, server.url + '/index.html', 'seed');
         await bannerPage.evaluate((ns) => {
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
             localStorage.removeItem(ns + 'syncPromptDismissed');
         }, NS);
-        await bannerPage.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(bannerPage);
+        await reloadApp(bannerPage);
         const look2 = lookFor(bannerPage);
         await look2('sign-in banner', () => /Sign in to sync/.test(document.body.innerText));
         await tap(bannerPage, '.settings-btn');
@@ -328,13 +323,13 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
             await waitFor(wpage, 'the ' + label + ' tab to open', (l) => Array.from(document.querySelectorAll('.bottom-nav-btn'))
                 .some((b) => b.textContent.includes(l) && b.classList.contains('active')), label);
         };
-        await wpage.goto(server.url + '/weight/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(wpage, server.url + '/weight/index.html', 'weight');
         await wpage.evaluate((ns) => {
             localStorage.setItem(ns + 'weightHistorySeeded', 'true');
             localStorage.setItem(ns + 'gymWeightPlan', 'null');
             localStorage.removeItem(ns + 'gymWeightLog');
         }, NS);
-        await wpage.reload({ waitUntil: 'networkidle0' });
+        await reloadApp(wpage, 'weight');
         await wlook('weight check-in, empty', () => !!document.querySelector('.weigh-card'));
         await weightTab('History');
         await wlook('weight History, empty', () => !!document.querySelector('.empty-state'));
@@ -352,7 +347,7 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
                 name: 'Cut', startDate: day(21), startWeight: 184, goalWeight: 170,
                 ratePerWeek: 1, weeks: 14, solveFor: 'weeks' }));
         }, NS, dayOf);
-        await wpage.reload({ waitUntil: 'networkidle0' });
+        await reloadApp(wpage, 'weight');
         await wlook('weight check-in, with plan and readings', () => !!document.querySelector('.weigh-card'));
         await weightTab('History');
         await wlook('weight History, weeks', () => !!document.querySelector('.weigh-week'));
@@ -371,7 +366,7 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
         await wlook('weight Settings, plan form', modalHas, 'Save plan');
 
         // Native dialogs from weight Settings: Reset All Data (dismissed) and a bad backup.
-        await wpage.reload({ waitUntil: 'networkidle0' });
+        await reloadApp(wpage, 'weight');
         await waitFor(wpage, 'check-in', () => !!document.querySelector('.weigh-card'));
         await tap(wpage, '.settings-btn');
         await waitFor(wpage, 'weight Settings', modalHas, 'Reset All Data');
@@ -388,7 +383,7 @@ const modalHas = (src) => !!document.querySelector('.modal') &&
         await wpage.evaluateOnNewDocument(() => {
             Object.defineProperty(window, 'FIREBASE_READY', { get: () => true, set: () => {} });
         });
-        await wpage.reload({ waitUntil: 'networkidle0' });
+        await reloadApp(wpage, 'weight');
         await waitFor(wpage, 'check-in', () => !!document.querySelector('.weigh-card'));
         await tap(wpage, '.settings-btn');
         await wlook('weight Settings, no plan, signed out', modalHas, 'Set a plan');

@@ -115,6 +115,20 @@ need — a card rendering, a key appearing in localStorage — and give
 `waitFor` a label, because that label is the entire error message when it
 times out.
 
+**After a navigation.** Never wait for the network to go quiet
+(`networkidle0`): it ends over a second after the app is usable. Move a
+page with `gotoApp(page, url, ready)` and `reloadApp(page, ready)` from
+`lib/browser.js`, which wait for `load` and then for the condition `ready`
+names, and do not add a `waitForApp` after them. `'app'` (the default) is the
+workout screen; `'weight'` is the `/weight/` page, which never shows it;
+`'seed'` is for a case that only seeds storage and then reloads, and waits just
+for the page's globals (`DEFAULT_EXERCISES`, `EXERCISE_CONFIG_VERSION`). Code
+you evaluate right after a navigation needs its function or constant to be
+defined first, and a page served with server `flags` compiles its scripts in
+the browser after `load`, so wait for it. A case that truly needs the network
+idle calls `page.goto` itself with a comment saying why (none does today). A
+wait that times out names what it waited for.
+
 **Calendar days.** A case that compares calendar days pins the page clock with
 `setNow` (in `lib/clock.js`) to an instant after midnight UTC, such as
 `2026-11-25T20:00:00-07:00` (20:00 in the harness's America/Phoenix zone),

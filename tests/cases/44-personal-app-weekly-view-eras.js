@@ -38,7 +38,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor, setNow } = require('../lib/browser');
+const { launch, attachConsole, tap, waitFor, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { daysAgo } = require('../lib/clock');
 const { bottomNav, waitForDeckToSettle } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
@@ -188,7 +188,7 @@ async function historyItems(page, dates) {
         const page = await browser.newPage();
         const errors = attachConsole(page);
         await setNow(page, NOW);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html');
 
         const history = await page.evaluate((at, fbEra, anterior, legacyUpper, mixed, cardioRows) => {
             // Five workouts on five past dates, newest first: a History card
@@ -231,8 +231,7 @@ async function historyItems(page, dates) {
         await page.evaluate((ns) => {
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         }, 'gym-local:');
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await bottomNav(page, 'History');
 
         // History opens on today; visit the date of each seeded session.

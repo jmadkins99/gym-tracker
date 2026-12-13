@@ -23,7 +23,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor, setNow } = require('../lib/browser');
+const { launch, attachConsole, tap, waitFor, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp, workoutEntry, ex } = require('../lib/state');
 const { daysAgo } = require('../lib/clock');
 const { ANTERIOR, POSTERIOR } = require('../lib/program');
@@ -76,13 +76,12 @@ const stored = (page) => page.evaluate(() =>
         const page = await browser.newPage();
         const errors = attachConsole(page);
         await setNow(page, NOW);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         // Newest first, as the app stores it.
         await seedPersonalApp(page, { workoutHistory: [EVENING, MORNING, LONE, BASE_P, BASE_A] });
         await page.evaluate(() =>
             localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await tap(page, '.bottom-nav-btn', { text: /History/ });
 
         const DAY = dateKey(MORNING.date);

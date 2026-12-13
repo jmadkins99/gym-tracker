@@ -33,7 +33,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, setNow } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -51,13 +51,12 @@ const NOW = '2026-11-25T20:00:00-07:00';   // 20:00 Phoenix, already the 26th in
         const page = await browser.newPage();
         await setNow(page, NOW);
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate((ns) => {
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         }, NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // --- Unit half: sweep the whole roster through the real helper -----
         // config.js is loaded as type="text/babel", so its top-level consts land
@@ -150,8 +149,7 @@ const NOW = '2026-11-25T20:00:00-07:00';   // 20:00 Phoenix, already the 26th in
         await page.evaluate((ns) => {
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         }, NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
         // One card at a time now: navigate to it and open it rather than
         // reading every card off the screen at once.
@@ -170,8 +168,7 @@ const NOW = '2026-11-25T20:00:00-07:00';   // 20:00 Phoenix, already the 26th in
             version,
             ns: NS,
         });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
         flies = await readDeckCard(page, 'Chest Flies');
         ok(flies, 'found the Chest Flies card after switching it two-sided');
@@ -188,8 +185,7 @@ const NOW = '2026-11-25T20:00:00-07:00';   // 20:00 Phoenix, already the 26th in
             version,
             ns: NS,
         });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
         flies = await readDeckCard(page, 'Chest Flies');
         eq(flies.weightValue, '201.25',
@@ -200,8 +196,7 @@ const NOW = '2026-11-25T20:00:00-07:00';   // 20:00 Phoenix, already the 26th in
             version,
             ns: NS,
         });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
         flies = await readDeckCard(page, 'Chest Flies');
         eq(flies.weightValue, '202.5',

@@ -15,7 +15,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, setNow, openManageExercises, closeSettings, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, setNow, openManageExercises, closeSettings, tap, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, readDeckCard, logCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry, ex } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -67,13 +67,12 @@ async function setRange(page, id, min, max) {
         const page = await browser.newPage();
         await setNow(page, NOW);
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [workoutEntry({
             date: daysAgo(NOW, 7), day: 'anterior-2', exercises: [ex(FLIES, 'Chest Flies', '45', '4')],
         })] });
         await seedExerciseConfig(page);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
 
         await readDeckCard(page, 'Chest Flies');

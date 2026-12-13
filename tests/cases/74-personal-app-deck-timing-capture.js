@@ -35,7 +35,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, waitForPageTime } = require('../lib/browser');
+const { launch, attachConsole, waitForPageTime, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 const {
@@ -52,7 +52,7 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
         const page = await browser.newPage();
         await page.setViewport({ width: 390, height: 844 });
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         const roster = await page.evaluate(() => DEFAULT_EXERCISES.map(e => [e.id, e.name]));
         await seedPersonalApp(page, {
             workoutHistory: [{
@@ -66,8 +66,7 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
         });
         await page.evaluate((ns) =>
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), DEFAULT_NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDeckDay(page, 'anterior-2');
 
         // === 1. No anchor until the gesture ============================

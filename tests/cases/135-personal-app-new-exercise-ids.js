@@ -29,7 +29,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap, setNow } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, waitFor, tap, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { workoutEntry } = require('../lib/state');
 const { ACTIVE, readDeckNames, readDeckCard, bottomNav } = require('../lib/deck');
 const { readHistoryCard } = require('../lib/history');
@@ -174,7 +174,7 @@ const content = (history) => history.map(({ week, ...w }) => w);
         const page = await browser.newPage();
         const errors = attachConsole(page);
         await setNow(page, NOW);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         const seededHistory = [NEW_SESSION, OLD_SESSION];
         await page.evaluate((ns, config, hist) => {
@@ -182,8 +182,7 @@ const content = (history) => history.map(({ week, ...w }) => w);
             localStorage.setItem(ns + 'gymWorkoutHistory', JSON.stringify(hist));
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         }, NS, V24_CONFIG, seededHistory);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // --- The config: new ids, new names, plain defaults ---
         const { config, history } = await readStored(page);
@@ -261,8 +260,7 @@ const content = (history) => history.map(({ week, ...w }) => w);
 
         // --- An old backup imported after the switch ---
         await importBackup(page, { workoutHistory: seededHistory, exerciseConfig: { exercises: V24_CONFIG.exercises } });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         const after = await readStored(page);
         eq(after.config.exercises.map(e => e.id), CURRENT.roster.map(([id]) => id),
             'an imported v24 backup comes back on the new ids after one reload');

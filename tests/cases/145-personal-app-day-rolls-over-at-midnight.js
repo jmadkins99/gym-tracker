@@ -24,7 +24,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, readDayToggle, waitFor, setNow } = require('../lib/browser');
+const { launch, attachConsole, readDayToggle, waitFor, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { backgroundFor } = require('../lib/clock');
 const { ACTIVE, activeName, revealCard, logCard, todayWorkout } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
@@ -47,12 +47,11 @@ const historyLength = (page) => page.evaluate((ns) =>
         const errors = attachConsole(page);
         await setNow(page, START);
 
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate((ns) =>
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // === 1. Yesterday: a LOG on Anterior ==============================
         eq((await readDayToggle(page)).active, 'anterior-2', 'on a Monday the app opens on Anterior');

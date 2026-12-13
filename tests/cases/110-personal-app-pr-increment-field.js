@@ -26,7 +26,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap, setNow } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, waitFor, tap, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq } = require('../lib/assert');
@@ -100,7 +100,7 @@ const readRawConfig = (page) =>
         const page = await browser.newPage();
         await setNow(page, NOW);
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         // Last session hit the top of the range, so the card suggests a bump.
         const history = [workoutEntry({
@@ -112,8 +112,7 @@ const readRawConfig = (page) =>
         await page.evaluate((ns) => {
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         }, NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         const VERSION = await page.evaluate(() => EXERCISE_CONFIG_VERSION);
 
         // Control: before any edit the card uses the 2.5 seed.
@@ -121,8 +120,7 @@ const readRawConfig = (page) =>
         let flies = await readDeckCard(page, 'Chest Flies');
         eq(flies.weightValue, '202.5',
             'before editing, the card suggests the 2.5 seed: 200 + 2.5');
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // --- Edit mode only -----------------------------------------------
         await openManageExercises(page);
@@ -165,14 +163,12 @@ const readRawConfig = (page) =>
         eq(stray, [], 'no other exercise gained an increment — seeds stay unsaved');
 
         // --- It survives a reload, and reaches the card ----------------------
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await openManageExercises(page);
         await clickPencil(page, TARGET);
         eq((await readRow(page, TARGET)).value, '5', 'after a reload the field reads 5');
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
         flies = await readDeckCard(page, 'Chest Flies');
         eq(flies.weightValue, '205', 'the card now suggests 200 + 5');

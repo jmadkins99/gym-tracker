@@ -34,7 +34,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor, setNow } = require('../lib/browser');
+const { launch, attachConsole, tap, waitFor, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 const { HISTORY_EDIT, dateKey, historyGoTo, readHistoryCard } = require('../lib/history');
@@ -100,7 +100,7 @@ const timesOf = (card) => Object.fromEntries(card.rows
         const page = await browser.newPage();
         const errors = attachConsole(page);
         await setNow(page, NOW);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         await seedPersonalApp(page, {
             workoutHistory: [
@@ -110,8 +110,7 @@ const timesOf = (card) => Object.fromEntries(card.rows
         });
         await page.evaluate(() =>
             localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         await tap(page, '.bottom-nav-btn', { text: /History/ });
 

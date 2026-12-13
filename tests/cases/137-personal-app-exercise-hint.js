@@ -19,7 +19,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, waitFor, tap, setNow } = require('../lib/browser');
+const { launch, attachConsole, waitFor, tap, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, goToCard, revealCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -106,7 +106,7 @@ async function readCardHint(page, name) {
         const page = await browser.newPage();
         const errors = attachConsole(page);
         await setNow(page, NOW);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         const version = await page.evaluate(() => EXERCISE_CONFIG_VERSION);
         const history = [workoutEntry({
             date: daysAgo(NOW, 1), day: 'full-body',
@@ -114,8 +114,7 @@ async function readCardHint(page, name) {
         })];
         await seedPersonalApp(page, { workoutHistory: history });
         await seedExerciseConfig(page, { version });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // === 1. The field ===================================================
         await openManageExercises(page);
@@ -186,8 +185,7 @@ async function readCardHint(page, name) {
 
         // === 4. It survives a version bump ==================================
         await seedExerciseConfig(page, { version: version - 1, overrides: { [LATERAL]: { hint: HINT } } });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         eq(await savedHint(page, LATERAL), HINT, 'the hint survives a version bump');
 
         eq(errors, [], 'no console errors');

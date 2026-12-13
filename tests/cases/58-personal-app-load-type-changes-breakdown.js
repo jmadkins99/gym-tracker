@@ -30,7 +30,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, tap, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { setWeightAndOpen, breakdownRendered } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
@@ -89,13 +89,12 @@ async function readBreakdown(page, name, weight, { expectRows = true } = {}) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate(() => {
             localStorage.setItem('gym-local:lastBackupReminder', String(Date.now()));
         });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // Chest Flies is on Anterior.
         await selectDayType(page, 'anterior-2');

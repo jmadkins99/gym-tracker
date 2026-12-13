@@ -15,7 +15,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
+const { launch, attachConsole, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, revealCard, logCard, submitDay } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq } = require('../lib/assert');
@@ -62,12 +62,11 @@ async function waitForClock(page, expected) {
             window.__advanceClock = (ms) => { offset += ms; };
         }, NOW);
 
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate(() =>
             localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // === 1. Opening a card shows nothing ==============================
         await revealCard(page);

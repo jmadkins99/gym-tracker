@@ -52,7 +52,7 @@
 const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckNames } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -159,7 +159,7 @@ async function readSavedConfig(page) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
 
         await page.evaluate((ns, layout) => {
@@ -183,8 +183,7 @@ async function readSavedConfig(page) {
         eq([...new Set(V13_LAYOUT.map(([id]) => id))].sort(), [...new Set(defaultIds)].sort(),
             'the seeded v13 config has exactly the default id set, so only the version can trigger the migration');
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         const saved = await readSavedConfig(page);
 
@@ -220,8 +219,7 @@ async function readSavedConfig(page) {
             'the renamed pulldowns card renders on its new day');
 
         // 7. A second load must not fight the migration.
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         eq(await readSavedConfig(page), saved,
             'a second load is a no-op — the migration is idempotent');
 

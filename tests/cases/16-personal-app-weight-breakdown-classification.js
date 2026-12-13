@@ -28,7 +28,7 @@
 const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckNames, readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -100,7 +100,7 @@ function extractLiteral(source, name, open, close) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         // A card has no weight, and so no breakdown, until it has been logged
         // once (no starting weights since v25), so both get a session.
         await seedPersonalApp(page, { workoutHistory: [workoutEntry({
@@ -110,8 +110,7 @@ function extractLiteral(source, name, open, close) {
                 { id: 'triceps-elbow-extension-with-shoulder-flexion', name: 'Overhead Tricep Extensions', weight: '50', reps: '5' },
             ],
         })] });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // One sweep per day covers the rotation. Names only: the deck shows one
         // card at a time and opening all of them to read them would cost

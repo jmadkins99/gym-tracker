@@ -26,7 +26,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, waitFor, tap, resizeTo } = require('../lib/browser');
+const { launch, attachConsole, waitFor, tap, resizeTo, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 const { ACTIVE, DEFAULT_NS, deckIndex, selectDeckDay, waitForDeckToSettle, bottomNav } = require('../lib/deck');
@@ -133,7 +133,7 @@ function expectCarryOn(f, dx, label) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, {
             workoutHistory: [
                 workoutEntry({ date: new Date(Date.now() - 3 * 86400000).toISOString(), day: 'posterior-2',
@@ -144,8 +144,7 @@ function expectCarryOn(f, dx, label) {
         });
         await page.evaluate((ns) =>
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), DEFAULT_NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await resizeTo(page, 390, 844);
         await selectDeckDay(page, 'anterior-2');
         await installGestures(page);

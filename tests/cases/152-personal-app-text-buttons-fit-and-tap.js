@@ -24,7 +24,7 @@
 // check names the width.
 
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, waitFor, tap, setNow } = require('../lib/browser');
+const { launch, attachConsole, waitFor, tap, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { bottomNav } = require('../lib/deck');
 const { HISTORY_EDIT, readHistoryCard } = require('../lib/history');
@@ -128,7 +128,7 @@ function measureAll(allow) {
         };
 
         await setNow(page, NOW);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         const version = await page.evaluate(() => EXERCISE_CONFIG_VERSION);
         // Monday of the pinned week (not Node's real date), so the entry is on
         // History's opening card. startedAt and loggedAt give the card its
@@ -147,8 +147,7 @@ function measureAll(allow) {
             })],
         });
         await seedExerciseConfig(page, { version, overrides: { [FLIES]: { name: LONG } } });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         const scale = await ratio();
         ok(Math.abs(scale - 0.75) < 0.02, 'the phone lays the workout page out at 0.75 (got ' + scale.toFixed(3) + ')');
 
@@ -179,7 +178,7 @@ function measureAll(allow) {
         await setNow(wpage, NOW);
         const werrors = attachConsole(wpage);
         const wratio = () => wpage.evaluate(() => 390 / document.documentElement.clientWidth);
-        await wpage.goto(server.url + '/weight/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(wpage, server.url + '/weight/index.html', 'weight');
         // Two completed weeks (the one before last Monday and the one before
         // that), keyed by local day, so the result does not depend on the
         // weekday, the time of day or the time zone the suite runs in. The
@@ -204,7 +203,7 @@ function measureAll(allow) {
             localStorage.setItem(ns + 'gymWeightLog', JSON.stringify(log));
             return 'Week of ' + formatShortDay(localDayKey(at(1, 0)));
         }, NS);
-        await wpage.reload({ waitUntil: 'networkidle0' });
+        await reloadApp(wpage, 'weight');
         await waitFor(wpage, 'check-in', () => !!document.querySelector('.weigh-card'));
         const wscale = await wratio();
         ok(Math.abs(wscale - 0.75) < 0.02, 'the phone lays the weight page out at 0.75 (got ' + wscale.toFixed(3) + ')');
@@ -236,11 +235,10 @@ function measureAll(allow) {
         for (const width of [390, 320]) {
             const p = await browser.newPage();
             await p.setViewport({ width, height: 844 });
-            await p.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+            await gotoApp(p, server.url + '/index.html', 'seed');
             await seedPersonalApp(p, {});
             await seedExerciseConfig(p, { version, overrides: { [FLIES]: { name: LONG } } });
-            await p.reload({ waitUntil: 'networkidle0' });
-            await waitForApp(p);
+            await reloadApp(p);
             await tap(p, '.settings-btn');
             await waitFor(p, 'Settings', () => !!document.querySelector('.modal .modal-title'));
             await tap(p, '.modal-btn', { text: 'Manage Exercises' });

@@ -35,7 +35,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, readDayToggle, openSettings, closeSettings, waitFor, tap, setNow, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, readDayToggle, openSettings, closeSettings, waitFor, tap, setNow, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { activeName, revealCard, logCard, submitDay } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -74,8 +74,7 @@ async function loadWith(page, history) {
         localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         localStorage.removeItem(ns + 'dayPick');
     }, NS);
-    await page.reload({ waitUntil: 'networkidle0' });
-    await waitForApp(page);
+    await reloadApp(page);
 }
 
 (async () => {
@@ -87,7 +86,7 @@ async function loadWith(page, history) {
             const p = await browser.newPage();
             const errs = attachConsole(p);
             await setNow(p, now);
-            await p.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+            await gotoApp(p, server.url + '/index.html');
             await loadWith(p, []);
             const t = await readDayToggle(p);
             if (name === 'Monday') {
@@ -101,7 +100,7 @@ async function loadWith(page, history) {
         const page = await browser.newPage();
         const errors = attachConsole(page);
         await setNow(page, NOW);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html');
 
         // === 2. History does not decide it =================================
         // Wednesday after a skipped Tuesday: Monday's Anterior is the latest.
@@ -144,8 +143,7 @@ async function loadWith(page, history) {
         eq(await page.evaluate(() => document.querySelector('.deck-count')?.textContent.trim().split(' ')[2]),
             '11', 'the deck is still the 11 Anterior cards');
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         toggle = await readDayToggle(page);
         eq([toggle.active, toggle.locked], ['anterior-2', true], 'a reload keeps the day and the lock');
 
@@ -159,8 +157,7 @@ async function loadWith(page, history) {
             'after Submit Day the toggle is unlocked, on the Schedule\'s Anterior');
         eq(await activeName(page), 'Chest Flies', 'and the deck is the Anterior day from the top');
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         eq([(await readDayToggle(page)).active, (await readDayToggle(page)).locked], ['anterior-2', false],
             'a reload agrees: Anterior, unlocked');
 
@@ -183,7 +180,7 @@ async function loadWith(page, history) {
         const mon = await browser.newPage();
         const monErrors = attachConsole(mon);
         await setNow(mon, WEEK[0][1]);
-        await mon.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(mon, server.url + '/index.html');
         await loadWith(mon, []);
         eq((await readDayToggle(mon)).active, 'anterior-2', 'on a Monday the app opens on Anterior');
         await selectDayType(mon, 'posterior-2');
@@ -198,8 +195,7 @@ async function loadWith(page, history) {
         eq([toggle.active, toggle.locked], ['anterior-2', false],
             "after Submit Day the app is on the Schedule's Anterior, not the submitted Posterior");
         eq(await activeName(mon), 'Chest Flies', 'and the deck is the Anterior day');
-        await mon.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(mon);
+        await reloadApp(mon);
         toggle = await readDayToggle(mon);
         eq([toggle.active, toggle.locked], ['anterior-2', false], 'a reload agrees: Anterior, unlocked');
         eq(monErrors, [], 'no console errors on the Monday path');

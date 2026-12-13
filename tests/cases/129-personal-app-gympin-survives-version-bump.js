@@ -33,7 +33,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor, tap } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, waitFor, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { setWeightAndOpen } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
@@ -73,7 +73,7 @@ async function readSaved(page) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         // === Half 1: saved answers on a stale-versioned config =============
         await seedPersonalApp(page, { workoutHistory: [] });
@@ -85,8 +85,7 @@ async function readSaved(page) {
             },
             ns: NS,
         });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         let saved = await readSaved(page);
         eq(saved.version, VERSION, 'the migration ran and stamped the current version');
@@ -112,8 +111,7 @@ async function readSaved(page) {
         // === Half 2: a config from before the fields existed ================
         await seedPersonalApp(page, { workoutHistory: [] });
         await seedExerciseConfig(page, { version: VERSION - 1, ns: NS });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         saved = await readSaved(page);
         eq(saved.version, VERSION, 'the migration ran');
@@ -140,8 +138,7 @@ async function readSaved(page) {
             overrides: { 'pecs-transverse-shoulder-adduction': { gympin: true, stackMax: 150 }, 'erectors-spinal-extension': { gympin: false } },
             ns: NS,
         });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         const exported = await page.evaluate((ns) => JSON.parse(localStorage.getItem(ns + 'gymExerciseConfig')), NS);
         const backupPath = path.join(os.tmpdir(), `gympin-backup-${process.pid}.json`);
         fs.writeFileSync(backupPath, JSON.stringify({
@@ -151,8 +148,7 @@ async function readSaved(page) {
         }));
 
         await seedPersonalApp(page, { workoutHistory: [] });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await tap(page, '.settings-btn');
         await waitFor(page, 'the Settings import input', () => !!document.querySelector('.modal input[type="file"]'));
         page.once('dialog', d => d.accept());
@@ -168,8 +164,7 @@ async function readSaved(page) {
             }, NS);
         fs.unlinkSync(backupPath);
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         saved = await readSaved(page);
         eq(saved.version, VERSION, 'the post-import reload rebuilt and stamped the config');
         eq(saved.byId['pecs-transverse-shoulder-adduction'].stackMax, 150, 'Chest Flies’ 150 survived the restore');

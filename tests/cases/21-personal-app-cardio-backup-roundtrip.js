@@ -14,7 +14,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, tap, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { bottomNav } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { HISTORY_CARD, HISTORY_EDIT } = require('../lib/history');
@@ -28,7 +28,7 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         // A restored backup containing one completed cardio workout (today).
         const today = new Date();
@@ -48,8 +48,7 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
         await page.evaluate(() => {
             localStorage.setItem('gym-local:lastBackupReminder', String(Date.now()));
         });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // Weekly view: the cardio workout renders its own exercises + values.
         await bottomNav(page, 'History');

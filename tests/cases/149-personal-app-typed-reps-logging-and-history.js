@@ -24,7 +24,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor, openSettings, setNow, tap } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, waitFor, openSettings, setNow, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, goToCardById, revealCard, logCard, waitForDeckToSettle } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { HISTORY_EDIT, historyGoTo, exercisePrs } = require('../lib/history');
@@ -49,8 +49,7 @@ const flies = (daysBack, weight, reps, extra = {}) => workoutEntry({
 async function setup(page, VERSION, history, overrides = { increment: 0 }) {
     await seedPersonalApp(page, { workoutHistory: history });
     await seedExerciseConfig(page, { overrides: { [TARGET]: overrides }, version: VERSION });
-    await page.reload({ waitUntil: 'networkidle0' });
-    await waitForApp(page);
+    await reloadApp(page);
     await selectDayType(page, 'anterior-2');
     await goToCardById(page, TARGET);
     await revealCard(page);
@@ -142,10 +141,9 @@ async function changeIncrement(page, step) {
         const page = await browser.newPage();
         await setNow(page, NOW);
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         const VERSION = await page.evaluate(() => EXERCISE_CONFIG_VERSION);
 
         // --- First session ---------------------------------------------------

@@ -24,7 +24,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { logCardById, goToCardById, ACTIVE, revealCard, submitDay } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -56,8 +56,7 @@ async function logDay(page, { day, label, typed, oneTap }) {
         localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         localStorage.removeItem(ns + 'dayPick');
     }, NS);
-    await page.reload({ waitUntil: 'networkidle0' });
-    await waitForApp(page);
+    await reloadApp(page);
     await selectDayType(page, day);
 
     // A typed weight, reps dropdown pre-fills 4. The card must be opened
@@ -114,7 +113,7 @@ async function logDay(page, { day, label, typed, oneTap }) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html');
         for (const d of DAYS) await logDay(page, d);
 
         eq(errors, [], 'no console errors during logging');

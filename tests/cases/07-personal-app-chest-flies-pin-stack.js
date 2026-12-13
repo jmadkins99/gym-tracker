@@ -12,7 +12,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
@@ -25,7 +25,7 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         // Seed a Chest Flies history so the input has a known weight.
         const workoutHistory = [
@@ -35,8 +35,7 @@ const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
             }),
         ];
         await seedPersonalApp(page, { workoutHistory });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
 
         // The breakdown is no longer behind its own button: it is part of the
