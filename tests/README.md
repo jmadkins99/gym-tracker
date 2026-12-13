@@ -65,8 +65,11 @@ reported as **FLAKY** (in the summary and, on CI, as a `::warning`
 annotation) with its first attempt's output; only a case that fails both
 times fails the run. Look into a FLAKY case rather than ignoring it.
 
-**Last-run folder.** Every run replaces `tests/.last-run/` (git-ignored) at
-its start and leaves in it one `<case>.log` per case run (result line, first
+**Last-run folder.** Every run that gets past the settings checks replaces
+`tests/.last-run/` (git-ignored) at its start, including a refused
+`TEST_CASES` or no-match run, which leaves only a `summary.txt` saying why
+nothing ran. A bad `TEST_JOBS`, `TEST_SHARD`, duplicate case numbers or an
+unsafe `TEST_OUT_DIR` leaves the folder as it was. A run that ran leaves in it one `<case>.log` per case run (result line, first
 attempt's output, retry's output if any) and `summary.txt` (failed, FLAKY and
 passed cases with timings). Read a failure with `cat .last-run/<case>.log`,
 never by rerunning. A run refused before it starts (bad `TEST_CASES`, no case

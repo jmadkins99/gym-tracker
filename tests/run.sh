@@ -218,10 +218,12 @@ echo
 #
 # Two folders. STATE is scratch (exit codes, timings, raw attempt logs) and is
 # deleted on exit. OUT_DIR (tests/.last-run/, git-ignored) is the record that
-# survives: replaced at the start of every run, one <case>.log per case run
-# plus summary.txt, written at the end. A failure is read with `cat`, never by
-# rerunning the suite. The lock (below) is taken before OUT_DIR is replaced, so
-# a run that is still waiting never wipes the folder of the run holding it.
+# survives: replaced by every run that gets past the settings checks (a refused
+# TEST_CASES or no-match run replaces it without the lock, see refuse_run), one
+# <case>.log per case run plus summary.txt, written at the end. A failure is
+# read with `cat`, never by rerunning the suite. A real run takes the lock
+# (below) before it replaces OUT_DIR, so a run that is still waiting never wipes
+# the folder of the run holding it.
 
 # ── Machine-wide test lock ───────────────────────────────────────────────────
 # Only one test run at a time on the machine, across gym-tracker AND kanban, so
