@@ -96,7 +96,9 @@ for bash arithmetic is refused rather than misread. Left unset, each takes its
 default; set but empty, it is refused. Anything else is rejected with a
 message before anything runs. A failed `npm install` stops the run with a non-zero exit.
 An interrupted run (Ctrl+C, kill) still publishes a log for every case that
-had started and a `summary.txt` marked `INTERRUPTED`.
+had started and a `summary.txt` marked `INTERRUPTED`. Retries count: a case
+that passed on retry is FLAKY with both attempts, and one whose retry was
+running is INTERRUPTED.
 
 **Waiting.** Cases wait for conditions, not clocks — `waitForApp`,
 `waitForStorageKey` and `waitFor` in `lib/browser.js`. A fixed
