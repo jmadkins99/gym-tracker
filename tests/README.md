@@ -73,7 +73,7 @@ never by rerunning. Never pipe a run through `tail` or `head`; when you
 need its output, redirect it to a file instead.
 
 **`TEST_CASES` guard.** `TEST_CASES` set but empty, or naming a case that
-does not exist, exits non-zero with a message before any case runs. Check the
+does not exist (a name with a path in it counts as missing), exits non-zero with a message before any case runs. Check the
 list it came from rather than unsetting it, unless you do mean a full run.
 
 **Runner self-test.** `bash check-runner.sh` runs `run.sh` as a whole process

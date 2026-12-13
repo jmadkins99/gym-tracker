@@ -123,6 +123,10 @@ runner unknown TEST_CASES="01-pass no-such-case" bash run.sh
 [ "$CODE" != 0 ] && ok "unknown case exits non-zero" || fail "unknown case exited 0"
 has unknown "no-such-case" && ok "message names the unknown case" || fail "message does not name the case"
 { [ ! -e "$WORK/out-unknown" ] && ! has unknown "Running"; } && ok "no case started (unknown)" || fail "a run started despite unknown case"
+runner outside TEST_CASES="01-pass ../lib/browser" bash run.sh
+[ "$CODE" != 0 ] && ok "path-like TEST_CASES entry exits non-zero" || fail "path-like entry exited 0"
+has outside "../lib/browser" && ok "message names the path-like entry" || fail "message does not name the path-like entry"
+{ [ ! -e "$WORK/out-outside" ] && ! has outside "Running"; } && ok "no case started (path-like)" || fail "a run started despite path-like entry"
 runner listed TEST_CASES="01-pass" bash run.sh
 [ "$CODE" = 0 ] && ok "valid TEST_CASES still works" || fail "valid TEST_CASES exit $CODE"
 
