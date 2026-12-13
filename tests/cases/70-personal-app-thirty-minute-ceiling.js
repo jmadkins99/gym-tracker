@@ -35,7 +35,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp } = require('../lib/browser');
+const { launch, attachConsole, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 
@@ -170,12 +170,11 @@ const SCENARIOS = [
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate(() =>
             localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // The ceiling the app actually compiles, read from source rather than
         // trusted from the constant at the top of this file — so a change to

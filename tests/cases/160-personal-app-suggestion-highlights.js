@@ -21,7 +21,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor, setNow } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, waitFor, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, readDeckCard, logCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry, ex } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -65,7 +65,7 @@ const setField = async (page, field, value) => {
         const page = await browser.newPage();
         await setNow(page, NOW);
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [workoutEntry({
             date: daysAgo(NOW, 7), day: 'anterior-2', exercises: [
                 ex(FLIES, 'Chest Flies', '45', '4'),
@@ -73,8 +73,7 @@ const setField = async (page, field, value) => {
                 ex(HIGH_LOW, 'High to Low Flies', '45', '3'),
             ],
         })] });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
 
         const none = { weight: false, reps: false, chips: [] };
@@ -111,8 +110,7 @@ const setField = async (page, field, value) => {
         await setField(page, 'weight', '50');
         ok(await logCard(page, { waitForAutoAdvance: false }), 'LOG saved the card');
         eq(await marks(page), none, 'logged at an edited weight shows nothing');
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
         await readDeckCard(page, 'High to Low Flies');
         eq(await marks(page), none, 'and shows nothing after a reload');

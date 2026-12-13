@@ -29,7 +29,7 @@
 const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { setWeightAndOpen, breakdownRendered } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
@@ -76,11 +76,10 @@ function extractLiteral(source, name, open, close) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate(() => localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
 
         // The breakdown is part of the card's revealed face now, so this

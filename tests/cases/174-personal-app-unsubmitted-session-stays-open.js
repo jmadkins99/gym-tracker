@@ -42,7 +42,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, readDayToggle, waitFor, setNow } = require('../lib/browser');
+const { launch, attachConsole, readDayToggle, waitFor, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, goToCard, goToCardAndLog, readDeckCard, submitDay, bottomNav, onFinishCard, stepOnce } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry, ex } = require('../lib/state');
 const { daysAgo, localDate, backgroundFor } = require('../lib/clock');
@@ -110,12 +110,11 @@ async function openPage(browser, url, now, history) {
     const alerts = [];
     page.on('dialog', (d) => { alerts.push(d.message()); d.accept(); });
     await setNow(page, now);
-    await page.goto(url, { waitUntil: 'networkidle0' });
+    await gotoApp(page, url, 'seed');
     await seedPersonalApp(page, { workoutHistory: history });
     await page.evaluate((ns) =>
         localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
-    await page.reload({ waitUntil: 'networkidle0' });
-    await waitForApp(page);
+    await reloadApp(page);
     return { page, errors, alerts };
 }
 

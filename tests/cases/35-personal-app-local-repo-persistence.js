@@ -11,7 +11,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, goToCard, goToCardAndLog } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -25,7 +25,7 @@ const NS = 'gym-local:';
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         // Seed one prior session so the weight input pre-fills to a known value.
         const workoutHistory = [
@@ -36,8 +36,7 @@ const NS = 'gym-local:';
         ];
         await seedPersonalApp(page, { workoutHistory });
         await page.evaluate((ns) => localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'posterior-2');
 
         // Log Frontal Plane Pulldowns with its pre-filled weight/reps. The deck
@@ -53,8 +52,7 @@ const NS = 'gym-local:';
         ok(!saved[0].submitted, 'today entry is unsubmitted');
 
         // Reload: the mid-workout state must come back.
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'posterior-2');
 
         // A logged card opens itself as a review, so after the reload it should

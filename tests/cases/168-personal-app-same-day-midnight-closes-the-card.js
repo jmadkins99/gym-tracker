@@ -20,7 +20,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, readDayToggle, waitFor, setNow } = require('../lib/browser');
+const { launch, attachConsole, readDayToggle, waitFor, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { backgroundFor } = require('../lib/clock');
 const { isRevealed, revealCard, startAnchors, readDeckNames, goToCard, activeName, deckPosition } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
@@ -38,11 +38,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
         const page = await browser.newPage();
         await setNow(page, NOW);
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate((ns) => localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // === 1. Friday evening, a card open ===============================
         eq((await readDayToggle(page)).active, 'upper-2', 'Friday is Upper');

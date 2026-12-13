@@ -42,7 +42,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitForPageTime } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, waitForPageTime, gotoApp, reloadApp } = require('../lib/browser');
 const { submitDay } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -116,7 +116,7 @@ const EXPECTED_TOTAL = '35m';
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html');
         await seedPersonalApp(page, {
             workoutHistory: [
                 workoutEntry({
@@ -148,8 +148,7 @@ const EXPECTED_TOTAL = '35m';
         });
         await page.evaluate(() =>
             localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
 
         // === 1. What the modal renders ==================================

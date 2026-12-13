@@ -13,7 +13,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
@@ -27,7 +27,7 @@ const NS = 'gym-local:';
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         const workoutHistory = [
             // newest first
@@ -51,8 +51,7 @@ const NS = 'gym-local:';
             localStorage.setItem(ns + 'gymExerciseConfig', JSON.stringify({ exercises }));
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         }, NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'posterior-2');
 
                 const renamed = await readDeckCard(page, 'My Custom Pulldowns');

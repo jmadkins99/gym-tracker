@@ -26,7 +26,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor, setNow, tap } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, waitFor, setNow, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, readDeckCard, goToCardById, revealCard, logCard, waitForDeckToSettle } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { HISTORY_EDIT, historyGoTo, readHistoryCard } = require('../lib/history');
@@ -118,8 +118,7 @@ const readForm = (page, id) => page.evaluate((id) => {
 }, id);
 
 async function reload(page) {
-    await page.reload({ waitUntil: 'networkidle0' });
-    await waitForApp(page);
+    await reloadApp(page);
 }
 
 const readReps = (page, scope) => page.evaluate((scope) => {
@@ -153,7 +152,7 @@ const readStore = (page) => page.evaluate((ns) =>
         const page = await browser.newPage();
         await setNow(page, NOW);
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html');
         await seedPersonalApp(page, { workoutHistory: history });
         await reload(page);
         const VERSION = await page.evaluate(() => EXERCISE_CONFIG_VERSION);

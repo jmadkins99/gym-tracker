@@ -43,7 +43,7 @@ const CDN_HOSTS = new Set(['unpkg.com', 'cdn.jsdelivr.net']);
 // mapping here would hide a regression in that gating.
 
 // Fail at setup time, not request time. An interception that never resolves
-// hangs `waitUntil: 'networkidle0'` until timeout with no useful message.
+// hangs a navigation (`load`, or `networkidle0`) until timeout with no useful message.
 function assertVendored() {
     const missing = Object.values(CDN_MAP).filter(
         rel => !fs.existsSync(path.join(NODE_MODULES, rel)));

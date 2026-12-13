@@ -440,6 +440,55 @@ async function resizeTo(page, width, height) {
     }, width, height);
 }
 
+// The weight page (/weight/) is a different app: it never shows the workout
+// screen, so it is ready once its bottom nav has mounted.
+async function waitForWeightApp(page) {
+    await waitFor(page, "the weight app's bottom nav to render",
+        () => !!document.querySelector('.bottom-nav'));
+}
+
+// Navigation and reload, the way every case moves a page. They wait for the
+// `load` event and then for what the next step needs, never for the network
+// to go quiet (`networkidle0`), which outlasts the app by over a second a
+// load. `ready` names the condition:
+//   'app'     the workout screen (the default; see waitForApp)
+//   'weight'  the /weight/ page
+//   'seed'    only the globals a seeding case evaluates (DEFAULT_EXERCISES,
+//             EXERCISE_CONFIG_VERSION) are defined, no app boot: for a case
+//             that seeds storage and then reloads. A page served as it ships
+//             (server flags) compiles its scripts in the browser after `load`.
+// A case that really needs the network idle calls page.goto itself, with a
+// comment saying why.
+async function waitForSeedGlobals(page) {
+    await waitFor(page, 'the page scripts (DEFAULT_EXERCISES, EXERCISE_CONFIG_VERSION) to be defined',
+        () => typeof DEFAULT_EXERCISES !== 'undefined' && typeof EXERCISE_CONFIG_VERSION !== 'undefined');
+}
+
+const READY = { app: waitForApp, weight: waitForWeightApp, seed: waitForSeedGlobals };
+
+async function waitReady(page, ready) {
+    if (!READY[ready]) throw new Error('unknown ready condition: ' + ready);
+    await READY[ready](page);
+}
+
+async function gotoApp(page, url, ready = 'app') {
+    try {
+        await page.goto(url, { waitUntil: 'load' });
+    } catch (err) {
+        throw new Error('timed out waiting for ' + url + ' to load: ' + err.message);
+    }
+    await waitReady(page, ready);
+}
+
+async function reloadApp(page, ready = 'app') {
+    try {
+        await page.reload({ waitUntil: 'load' });
+    } catch (err) {
+        throw new Error('timed out waiting for the reload to load: ' + err.message);
+    }
+    await waitReady(page, ready);
+}
+
 // The two conditions almost every case waits on.
 const waitForStorageKey = (page, ns, key) =>
     waitFor(page, `${key} to appear in localStorage`,
@@ -451,4 +500,4 @@ const waitForCards = (page) =>
 
 module.exports = { launch, launchChrome, setNow, TIME_ZONE, attachConsole, waitForApp, readCards, selectDayType, readDayToggle,
                    openSettings, closeSettings, openManageExercises,
-                   resizeTo, waitFor, waitForPageTime, tap, waitForStorageKey, waitForCards };
+                   resizeTo, gotoApp, reloadApp, waitForWeightApp, waitFor, waitForPageTime, tap, waitForStorageKey, waitForCards };

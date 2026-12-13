@@ -46,7 +46,7 @@
 const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, setNow } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckNames, readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
@@ -167,7 +167,7 @@ async function readSavedConfig(page) {
         const page = await browser.newPage();
         const errors = attachConsole(page);
         await setNow(page, NOW);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: HISTORY });
 
         await page.evaluate((ns, layout, override) => {
@@ -183,8 +183,7 @@ async function readSavedConfig(page) {
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         }, NS, V21_LAYOUT, LOAD_TYPE_OVERRIDE);
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // 1. Rebuilt onto the v28 days, in the new order.
         const saved = await readSavedConfig(page);
@@ -243,8 +242,7 @@ async function readSavedConfig(page) {
         ], 'past sessions keep their day, label and performed rows (names still follow renames)');
 
         // 6. Idempotent.
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         eq(await readSavedConfig(page), saved, 'a second load is a no-op');
 
         eq(errors, [], 'no console errors during load');

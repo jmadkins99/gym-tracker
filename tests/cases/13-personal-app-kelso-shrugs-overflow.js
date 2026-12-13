@@ -24,7 +24,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, waitFor } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, goToCard, revealCard, isRevealed } = require('../lib/deck');
 const { seedExerciseConfig, seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq, ok, contains } = require('../lib/assert');
@@ -57,7 +57,7 @@ async function readCard(page, name) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         // Seed Kelso Shrugs at 215 lbs — well above the old 200 lb pin cap, so
         // if it were still a pin stack the top set would overflow. As a
@@ -71,8 +71,7 @@ async function readCard(page, name) {
         ];
         await seedPersonalApp(page, { workoutHistory });
         await seedExerciseConfig(page, { overrides: { 'traps-scapular-retraction': { loadType: 'plate-one-sided' } } });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'posterior-2');
 
         const clicked = await clickBreakdown(page, 'Kelso Shrugs');

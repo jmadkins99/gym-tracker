@@ -28,7 +28,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, setNow } = require('../lib/browser');
+const { launch, attachConsole, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { eq } = require('../lib/assert');
@@ -46,8 +46,7 @@ const entry = (daysBack, weight, reps) => workoutEntry({
 
 async function readCard(page, history) {
     await seedPersonalApp(page, { workoutHistory: history });
-    await page.reload({ waitUntil: 'networkidle0' });
-    await waitForApp(page);
+    await reloadApp(page);
     const card = await readDeckCard(page, 'Lateral Raises');
     const suggested = await page.evaluate((sel) =>
         !!document.querySelector(sel + ' [data-suggested="true"]'), ACTIVE);
@@ -61,7 +60,7 @@ async function readCard(page, history) {
         const page = await browser.newPage();
         const errors = attachConsole(page);
         await setNow(page, NOW);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html');
         const range = await page.evaluate((id) => getStandardRepRange(id), LATERAL);
 
         const top = String(range.max);

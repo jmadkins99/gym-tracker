@@ -30,7 +30,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, tap, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
 const { ACTIVE, DEFAULT_NS, revealCard, selectDeckDay, bottomNav } = require('../lib/deck');
@@ -82,7 +82,7 @@ const waitForCardToFit = (page) =>
         });
 
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         const roster = await page.evaluate(() => DEFAULT_EXERCISES.map(e => [e.id, e.name]));
         await seedPersonalApp(page, {
             workoutHistory: [1, 2, 3].map((d) => ({
@@ -96,8 +96,7 @@ const waitForCardToFit = (page) =>
         });
         await page.evaluate((ns) =>
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), DEFAULT_NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDeckDay(page, 'anterior-2');
 
         const overflow = () => page.evaluate(() => {

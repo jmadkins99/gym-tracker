@@ -24,7 +24,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, tap, waitFor, resizeTo } = require('../lib/browser');
+const { launch, attachConsole, tap, waitFor, resizeTo, gotoApp, reloadApp } = require('../lib/browser');
 const { eq } = require('../lib/assert');
 const { workoutEntry, ex } = require('../lib/state');
 const { importBackup } = require('../lib/backup');
@@ -49,10 +49,9 @@ const CONFIG = 'users/u/settings/exerciseConfig';
         const page = await browser.newPage();
         const errors = attachConsole(page);
         await installFakeFirestore(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await page.evaluate(() => localStorage.setItem('gym-local:lastBackupReminder', String(Date.now())));
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await resizeTo(page, 390, 844);
 
         // The app on the cloud repo, with three saved workouts in the cloud.

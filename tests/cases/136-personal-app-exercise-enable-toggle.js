@@ -22,7 +22,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, waitFor, tap, setNow } = require('../lib/browser');
+const { launch, attachConsole, waitFor, tap, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckNames, activeName, goToCard, revealCard, logCard, todayWorkout, bottomNav } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { readHistoryCard } = require('../lib/history');
@@ -118,7 +118,7 @@ const listNames = (page) => page.evaluate(() =>
         const page = await browser.newPage();
         const errors = attachConsole(page);
         await setNow(page, NOW);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         const { roster, version, anteriorNames } = await page.evaluate(() => ({
             roster: DEFAULT_EXERCISES.map(e => [e.id, e.name]),
@@ -139,8 +139,7 @@ const listNames = (page) => page.evaluate(() =>
         });
         await seedPersonalApp(page, { workoutHistory: [session] });
         await seedExerciseConfig(page, { version });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // === 1. The form ====================================================
         await openManageExercises(page);
@@ -196,8 +195,7 @@ const listNames = (page) => page.evaluate(() =>
         // === 6. It survives a version bump ==================================
         await seedPersonalApp(page, { workoutHistory: [] });
         await seedExerciseConfig(page, { version: version - 1, overrides: { [JM]: { enabled: false } } });
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         saved = await readSaved(page);
         eq(saved.version, version, 'the bump ran');
         eq(saved.byId[JM].enabled, false, 'and JM Press is still off after it');
@@ -210,8 +208,7 @@ const listNames = (page) => page.evaluate(() =>
         await page.evaluate((ns, id) => localStorage.setItem(ns + 'exerciseStartTimes', JSON.stringify({
             date: new Date().toDateString(), times: { [id]: Date.now() - 60000 },
         })), NS, TRICEPS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         eq(await activeName(page), nameOf(TRICEPS), 'a reload reopens Tricep Extensions, not the card after it');
 
         eq(errors, [], 'no console errors');

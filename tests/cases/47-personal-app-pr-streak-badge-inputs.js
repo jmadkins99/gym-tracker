@@ -23,7 +23,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, tap, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, goToCardById, revealCard, logCardById, submitDay } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -85,8 +85,7 @@ async function backdateAndReload(page, daysBack) {
         latest.backdated = true;
         localStorage.setItem(key, JSON.stringify(hist));
     }, NS, daysAgo(NOW, daysBack));
-    await page.reload({ waitUntil: 'networkidle0' });
-    await waitForApp(page);
+    await reloadApp(page);
     await selectDayType(page, 'anterior-2');
 }
 
@@ -133,11 +132,10 @@ const ROUNDS = [
         const page = await browser.newPage();
         const errors = attachConsole(page);
         await setNow(page, NOW);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate((ns) => localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
 
         for (let i = 0; i < ROUNDS.length; i++) {

@@ -42,7 +42,7 @@
 const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckNames } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -164,7 +164,7 @@ async function readSavedConfig(page) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         await seedPersonalApp(page, { workoutHistory: [] });
         await page.evaluate((ns, fullBody) => {
@@ -184,8 +184,7 @@ async function readSavedConfig(page) {
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         }, NS, FULL_BODY);
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         // 1 + 3 + 4. The layout applied, leg extensions arrived, renames survived.
         eq(await readDays(page), EXPECTED_DAYS,
@@ -228,8 +227,7 @@ async function readSavedConfig(page) {
             'Upper positions are a dense 0..17 sequence');
 
         // 5. Second load changes nothing.
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         const secondLoad = await readSavedConfig(page);
         eq(secondLoad, saved, 'a second load is a no-op — the migration is idempotent');
 
@@ -248,8 +246,7 @@ async function readSavedConfig(page) {
             localStorage.setItem(ns + 'gymExerciseConfig', JSON.stringify(cfg));
         }, NS);
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
 
         const dropped = await readSavedConfig(page);
         ok(!dropped.byId['stairmaster'],

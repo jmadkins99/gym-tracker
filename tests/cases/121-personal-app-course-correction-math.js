@@ -36,7 +36,7 @@
 // has already gone by.
 
 const { start } = require('../lib/server');
-const { launch, attachConsole } = require('../lib/browser');
+const { launch, attachConsole, gotoApp } = require('../lib/browser');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
 const { eq, ok } = require('../lib/assert');
 
@@ -88,7 +88,7 @@ const landsOnTarget = (logged, days, target) => {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/weight/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/weight/index.html', 'weight');
         await page.waitForFunction(() => typeof planProgress === 'function');
 
         // === 1. The worked example ======================================

@@ -25,7 +25,7 @@
 const path = require('path');
 const fs = require('fs');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, openManageExercises, tap, waitFor } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, openManageExercises, tap, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckNames } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -109,7 +109,7 @@ const EXPECTED_POSTERIOR = [
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
+        await gotoApp(page, server.url + '/index.html', 'seed');
 
         // --- 1. Stale config (no version, old order) gets reordered ---------
         await seedPersonalApp(page, { workoutHistory: [] });
@@ -126,8 +126,7 @@ const EXPECTED_POSTERIOR = [
             localStorage.setItem(ns + 'lastBackupReminder', String(Date.now()));
         }, NS, OLD_ORDER_IDS);
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'anterior-2');
         eq(await readDeckNames(page), EXPECTED_ANTERIOR,
             'stale config is reordered to the canonical Anterior layout, renames preserved');
@@ -165,8 +164,7 @@ const EXPECTED_POSTERIOR = [
             Array.from(document.querySelectorAll('.exercise-row')).findIndex(r =>
                 r.querySelector('.exercise-row-name')?.textContent.trim() === 'Calf Raises') === i - 1, before);
 
-        await page.reload({ waitUntil: 'networkidle0' });
-        await waitForApp(page);
+        await reloadApp(page);
         await selectDayType(page, 'posterior-2');
 
         const afterReorder = await readDeckNames(page);
