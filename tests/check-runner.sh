@@ -137,6 +137,11 @@ runner twofilters bash run.sh 01 03
 [ "$CODE" != 0 ] && ok "two filter arguments exit non-zero" || fail "two filter arguments exited 0"
 has twofilters "TEST_CASES=" && ok "message points to TEST_CASES for several cases" || fail "message does not name TEST_CASES"
 { ! ls "$WORK/out-twofilters"/*.log > /dev/null 2>&1 && ! has twofilters "Running"; } && ok "no case started (two filters)" || fail "a run started despite two filter arguments"
+runner twofilters-prev bash run.sh 01
+P="$WORK/out-twofilters-prev"
+[ "$CODE" = 0 ] && [ -f "$P/01-pass.log" ] || fail "setup: the one-filter run before the refusal did not pass (exit $CODE)"
+runner twofilters-after TEST_OUT_DIR="$P" bash run.sh 01 03
+{ [ "$CODE" != 0 ] && [ ! -e "$P/01-pass.log" ] && grep -q "Nothing was run" "$P/summary.txt" && grep -q "single filter" "$P/summary.txt"; } && ok "a two-filter refusal replaces the previous run's output with a summary saying why" || fail "a two-filter refusal left the previous run's output in place"
 
 echo "TEST_SHARD"
 runner shard TEST_SHARD=1/2 bash run.sh

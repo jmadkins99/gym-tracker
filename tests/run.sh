@@ -44,16 +44,8 @@ OUT_MARKER=.runner-last-run
 #
 # TEST_CASES, if set, is an exact list of case names (whitespace-separated)
 # and replaces the filter. Plain `bash run.sh` is the full suite.
-#
-# Only one filter is taken. `bash run.sh 111 136 165` would otherwise run case
-# 111 alone and drop the rest without a word, so more than one argument is
-# refused before anything runs, like a bad TEST_JOBS.
-if [ "$#" -gt 1 ]; then
-    echo "run.sh takes a single filter, got $#: $*"
-    echo "To run several cases, list them: TEST_CASES=\"<case> <case> ...\" bash run.sh"
-    echo "Nothing was run."
-    exit 1
-fi
+# Only one filter is taken; more than one argument is refused (see the
+# filter-count guard below).
 PATTERN="${1:-}"
 ONLY="${TEST_CASES:-}"
 # `${TEST_CASES+x}` is "x" when the variable is set, even to the empty string.
@@ -126,6 +118,17 @@ refuse_run() {
     : > "$OUT_DIR/$OUT_MARKER"
     { echo "Nothing was run."; echo "$1"; } > "$OUT_DIR/summary.txt"
 }
+
+# Filter-count guard: the runner takes one filter, so two or more arguments
+# (`bash run.sh 111 136 165`) are refused before anything runs, like a bad
+# TEST_CASES. A list of cases goes in TEST_CASES instead.
+if [ "$#" -gt 1 ]; then
+    echo "run.sh takes a single filter, got $#: $*"
+    echo "To run several cases, list them: TEST_CASES=\"<case> <case> ...\" bash run.sh"
+    echo "Nothing was run."
+    refuse_run "run.sh takes a single filter, got $#: $*"
+    exit 1
+fi
 
 # TEST_CASES guard: refuse before anything runs. Set-but-empty, or naming a
 # case that has no file directly in the cases folder (a name with a path in

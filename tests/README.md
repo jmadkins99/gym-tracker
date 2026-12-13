@@ -67,12 +67,12 @@ times fails the run. Look into a FLAKY case rather than ignoring it.
 
 **Last-run folder.** Every run that gets past the settings checks replaces
 `tests/.last-run/` (git-ignored) at its start, including a refused
-`TEST_CASES` or no-match run, which leaves only a `summary.txt` saying why
+`TEST_CASES`, more-than-one-filter or no-match run, which leaves only a `summary.txt` saying why
 nothing ran. A bad `TEST_JOBS`, `TEST_SHARD`, duplicate case numbers or an
 unsafe `TEST_OUT_DIR` leaves the folder as it was. A run that ran leaves in it one `<case>.log` per case run (result line, first
 attempt's output, retry's output if any) and `summary.txt` (failed, FLAKY and
 passed cases with timings). Read a failure with `cat .last-run/<case>.log`,
-never by rerunning. A run refused before it starts (bad `TEST_CASES`, no case
+never by rerunning. A run refused before it starts (bad `TEST_CASES`, more than one filter, no case
 matched) also replaces the folder, with a `summary.txt` that says why nothing
 ran, so old results are never mistaken for the new run's. Never pipe a run through `tail` or `head`; when you
 need its output, redirect it to a file instead.
@@ -141,8 +141,9 @@ every run.
 The argument is a substring match on the case name. A filtered run says
 so in its header and footer, so it can't be mistaken for a full one. The
 runner takes a single filter: given two or more arguments (`bash run.sh 111
-136 165`), it exits non-zero before any case runs, leaving the last-run folder
-as it was, and points to `TEST_CASES="…"` for running a list of cases.
+136 165`), it exits non-zero before any case runs and points to
+`TEST_CASES="…"` for running a list of cases. Like a refused `TEST_CASES`, it
+replaces the last-run folder with a `summary.txt` saying why nothing ran.
 
 First run installs the dependencies into `tests/node_modules`, and a later run
 installs again when `package.json` names a package that `node_modules` lacks
@@ -156,7 +157,7 @@ you can read the assertion error and stack trace inline.
 
 Only one run at a time on the machine, across gym-tracker and kanban, so
 concurrent sessions stop slowing each other down. Full runs and pattern runs
-both take it; a run refused up front (bad `TEST_CASES`, bad `TEST_SHARD`, no
+both take it; a run refused up front (bad `TEST_CASES`, more than one filter, bad `TEST_SHARD`, no
 cases matched, an unsafe `TEST_OUT_DIR`) never waits for it. kanban's `run.sh`
 copies this convention exactly, so change both together:
 
