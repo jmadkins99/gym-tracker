@@ -398,24 +398,54 @@ INTERRUPTED=0
 FINISHED=0
 OUT_READY=0
 
+# attempt_logs <key> <indent>: the first attempt's output, then the retry's.
+# <indent> is prefixed to every line of the output (empty for the file in
+# OUT_DIR, four spaces for the console).
+attempt_logs() {
+    echo "─── first attempt's output ──────────────────"
+    sed "s/^/$2/" "$STATE/$1.log" 2>/dev/null
+    echo "─── retry's output ──────────────────────────"
+    sed "s/^/$2/" "$STATE/$1.retry.log" 2>/dev/null
+}
+
 publish_interrupted() {
-    local i s name result finished_n=0
+    local i s name result finished_n=0 retried_n=0 retry_passed_n=0 body
     for i in "${!NAMES[@]}"; do
         s=$(printf '%04d' "$i")
         [ -f "$STATE/$s.log" ] || continue
         name="${NAMES[$i]}"
+        body=cat_first
         if [ -f "$STATE/$s.code" ]; then
             finished_n=$((finished_n + 1))
-            if [ "$(cat "$STATE/$s.code")" = 0 ]; then result="PASS"; else result="FAIL (first attempt)"; fi
+            if [ "$(cat "$STATE/$s.code")" = 0 ]; then
+                result="PASS"
+            elif [ -f "$STATE/$s.retry.code" ]; then
+                retried_n=$((retried_n + 1)); body=attempts
+                if [ "$(cat "$STATE/$s.retry.code")" = 0 ]; then
+                    retry_passed_n=$((retry_passed_n + 1)); result="FLAKY (first attempt failed, retry passed)"
+                else
+                    result="FAIL (first attempt and retry)"
+                fi
+            elif [ -f "$STATE/$s.retry.log" ]; then
+                retried_n=$((retried_n + 1)); body=attempts
+                result="INTERRUPTED (the run was stopped while this case's retry was running; its first attempt had failed)"
+            else
+                result="FAIL (first attempt)"
+            fi
         else
             result="INTERRUPTED (the run was stopped while this case was running)"
         fi
-        { echo "RESULT: $result"; cat "$STATE/$s.log"; } > "$OUT_DIR/$name.log" 2>/dev/null
+        if [ "$body" = attempts ]; then
+            { echo "RESULT: $result"; attempt_logs "$s" ""; } > "$OUT_DIR/$name.log" 2>/dev/null
+        else
+            { echo "RESULT: $result"; cat "$STATE/$s.log"; } > "$OUT_DIR/$name.log" 2>/dev/null
+        fi
     done
     {
         echo "================================================"
         echo "  INTERRUPTED: the run was stopped before it finished."
         echo "  $finished_n / $TOTAL case(s) had finished their first attempt."
+        echo "  $retried_n case(s) had started a retry; $retry_passed_n of them passed on retry (FLAKY)."
         echo "Per-case output (cases that had started): $OUT_DIR/<case>.log"
         echo "================================================"
     } > "$OUT_DIR/summary.txt" 2>/dev/null
@@ -610,16 +640,6 @@ fi
 # of the same filter are diffable against each other. Each case's file in
 # OUT_DIR holds its result line, its first attempt's output and, if it was
 # retried, the retry's output. Cases that failed then passed are FLAKY.
-
-# attempt_logs <key> <indent>: the first attempt's output, then the retry's.
-# <indent> is prefixed to every line of the output (empty for the file in
-# OUT_DIR, four spaces for the console).
-attempt_logs() {
-    echo "─── first attempt's output ──────────────────"
-    sed "s/^/$2/" "$STATE/$1.log" 2>/dev/null
-    echo "─── retry's output ──────────────────────────"
-    sed "s/^/$2/" "$STATE/$1.retry.log" 2>/dev/null
-}
 
 FAIL=0
 PASSED=0
