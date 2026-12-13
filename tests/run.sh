@@ -108,7 +108,7 @@ if [ -n "${TEST_OUT_DIR:-}" ] && [ -e "$OUT_DIR" ]; then
     fi
 fi
 
-# A refused run (bad TEST_CASES, or no case matched) still replaces the output
+# A refused run (bad TEST_CASES, more than one filter, or no case matched) still replaces the output
 # folder, with a summary saying why nothing ran, so a reader of .last-run/
 # never mistakes the previous run's results for this one's. It runs only after
 # the TEST_OUT_DIR guard above, which decides whether the folder may be deleted.
@@ -232,7 +232,7 @@ echo
 # Two folders. STATE is scratch (exit codes, timings, raw attempt logs) and is
 # deleted on exit. OUT_DIR (tests/.last-run/, git-ignored) is the record that
 # survives: replaced by every run that gets past the settings checks (a refused
-# TEST_CASES or no-match run replaces it without the lock, see refuse_run), one
+# TEST_CASES, more-than-one-filter or no-match run replaces it without the lock, see refuse_run), one
 # <case>.log per case run plus summary.txt, written at the end. A failure is
 # read with `cat`, never by rerunning the suite. A real run takes the lock
 # (below) before it replaces OUT_DIR, so a run that is still waiting never wipes
