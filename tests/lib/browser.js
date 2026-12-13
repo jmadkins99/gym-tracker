@@ -447,21 +447,23 @@ async function waitForWeightApp(page) {
         () => !!document.querySelector('.bottom-nav'));
 }
 
-// Navigation and reload, the way every case moves a page. They wait for the
+// Navigation and reload, the way most cases move a page (a case that needs
+// the network idle calls page.goto itself, see below). They wait for the
 // `load` event and then for what the next step needs, never for the network
 // to go quiet (`networkidle0`), which outlasts the app by over a second a
 // load. `ready` names the condition:
 //   'app'     the workout screen (the default; see waitForApp)
 //   'weight'  the /weight/ page
 //   'seed'    only the globals a seeding case evaluates (DEFAULT_EXERCISES,
-//             EXERCISE_CONFIG_VERSION) are defined, no app boot: for a case
+//             EXERCISE_CONFIG_VERSION, getDayMovements) are defined, no app boot: for a case
 //             that seeds storage and then reloads. A page served as it ships
 //             (server flags) compiles its scripts in the browser after `load`.
 // A case that really needs the network idle calls page.goto itself, with a
 // comment saying why.
 async function waitForSeedGlobals(page) {
-    await waitFor(page, 'the page scripts (DEFAULT_EXERCISES, EXERCISE_CONFIG_VERSION) to be defined',
-        () => typeof DEFAULT_EXERCISES !== 'undefined' && typeof EXERCISE_CONFIG_VERSION !== 'undefined');
+    await waitFor(page, 'the page scripts (DEFAULT_EXERCISES, EXERCISE_CONFIG_VERSION, getDayMovements) to be defined',
+        () => typeof DEFAULT_EXERCISES !== 'undefined' && typeof EXERCISE_CONFIG_VERSION !== 'undefined' &&
+            typeof getDayMovements !== 'undefined');
 }
 
 const READY = { app: waitForApp, weight: waitForWeightApp, seed: waitForSeedGlobals };

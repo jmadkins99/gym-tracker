@@ -52,7 +52,7 @@
 
 const path = require('path');
 const { start } = require('../lib/server');
-const { launch, attachConsole, waitForApp, selectDayType, readDayToggle, waitFor, waitForPageTime, gotoApp, reloadApp } = require('../lib/browser');
+const { launch, attachConsole, selectDayType, readDayToggle, waitFor, waitForPageTime, gotoApp, reloadApp } = require('../lib/browser');
 const { goToCardById, revealCard, isRevealed, logCard, logCardById, deckPosition, startAnchors, todayWorkout } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
 const { eq, ok } = require('../lib/assert');
@@ -69,11 +69,10 @@ const activeCardId = (page) => page.evaluate(() => {
 const activeDay = async (page) => (await readDayToggle(page)).active;
 
 async function reload(page) {
-    await reloadApp(page);
     // restoreOpenCard sets the day, the deck index and the open card in the
     // same hydration batch that mounts the deck, so the restored state (or its
     // absence) is already there once the workout screen is.
-    await waitForApp(page);
+    await reloadApp(page);
 }
 
 async function seedAnchor(page, id, dateString) {
