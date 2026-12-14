@@ -16,7 +16,7 @@
 //   3. Log a card: a NEW session for today, stamped Posterior, and the toggle
 //      locks on Posterior. Yesterday's session is left as it was.
 //
-// The clock is lib/clock.js's setNow, moved on by backgroundFor, which also
+// The clock is the kit's lib/clock.js setNow, moved on by backgroundFor, which also
 // brings the tab back to the foreground with a visibilitychange.
 //
 // To verify this test is real: remove the visibilitychange listener that

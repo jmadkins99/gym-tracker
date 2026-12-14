@@ -2,7 +2,7 @@
 // ----------------------
 // Gympin shelved behind GYMPIN_ENABLED = false (Nov 2026). Its code stays, and
 // the cases that cover it (08, 26, 105, 128, 129) serve config.js with the flag
-// flipped on (lib/server.js `flags`). This one runs the real, shipped value:
+// flipped on (the kit's lib/server.js `flags`). This one runs the real, shipped value:
 //   - a pin exercise saved with the Gympin on at 260 shows no "Gympin past"
 //     line in Settings and no Gympin form in its pencil form — while the
 //     cable stack switch beside it still shows, so the load type is not

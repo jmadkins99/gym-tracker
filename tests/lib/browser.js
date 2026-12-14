@@ -13,8 +13,9 @@ const { setNow } = require('web-test-kit/lib/clock');
 // KIT_TIME_ZONE in test-kit.config.sh, which the runner exports to Node.
 const TIME_ZONE = 'America/Phoenix';
 
-// The kit's browser core, with this app's settings: every page gets the CDN
-// shim and the PR pill reader, and resizeTo waits on the bottom nav.
+// The kit's browser core, with this app's settings: every page opened through
+// browser.newPage() gets the CDN shim and the PR pill reader (the hook does not
+// run for pages made any other way), and resizeTo waits on the bottom nav.
 const { launch, launchChrome, resizeTo } = kit.createBrowser({
     timeZone: TIME_ZONE,
     shellSelector: '.bottom-nav',
