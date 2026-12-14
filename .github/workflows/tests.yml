@@ -120,21 +120,9 @@ jobs:
         run: bash tests/check-shellcheck.sh
       - if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: bash tests/check-guardrails.sh
-      # The runner self-test is the slow part of this job (about a minute), so
-      # it runs only when a file it covers changed on the branch (merge-base
-      # diff against origin/main, tests/runner-changed.sh). The step fails
-      # closed: a failed diff or a missing output counts as changed. This stays
-      # a step, not a path filter, so the required `test` check always reports.
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        run: bash tests/check-runner-changed.sh
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        name: Did runner files change?
-        id: runner
-        run: echo "changed=$(bash tests/runner-changed.sh)" >> "$GITHUB_OUTPUT"
       # Node and the test dependencies (about a second) are needed by
       # check-precompile.js, which compiles the real index.html and its Babel
-      # scripts, so it runs on every push that is not docs-only, not only with
-      # the self-test.
+      # scripts.
       - if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: actions/setup-node@v5
         with:
@@ -145,13 +133,6 @@ jobs:
         run: npm install --silent --no-audit --no-fund
       - if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: node tests/check-precompile.js
-      # The self-test runs run.sh as a whole process against made-up cases
-      # (tests/selftest-cases), plus real Chrome cases (tests/selftest-chrome-cases)
-      # that check two cases on one slot's Chrome don't share storage and that a
-      # crashed slot Chrome is replaced. Those need puppeteer-core and a Chrome
-      # (ubuntu-latest ships one at /usr/bin/google-chrome).
-      - if: ${{ needs.changes.outputs.docs_only != 'true' && steps.runner.outputs.changed != 'false' }}
-        run: bash tests/check-runner.sh
 
   # The one check the "protect main" ruleset requires, so the shard count can
   # change without touching the ruleset. `always()` because a job skipped

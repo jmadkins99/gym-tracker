@@ -10,6 +10,7 @@
     "@babel/standalone": "^7",
     "puppeteer-core": "^22.0.0",
     "react": "^18",
-    "react-dom": "^18"
+    "react-dom": "^18",
+    "web-test-kit": "github:jmadkins99/web-test-kit#v0.1.0"
   }
 }

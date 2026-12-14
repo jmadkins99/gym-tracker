@@ -61,9 +61,6 @@ plant_utc_split_chain() {
     plant_append "$1" js/utils.js "const planted = new Date().toISOString()" &&
     plant_append "$1" js/utils.js "    .split('T')[0];"
 }
-plant_utc_selftest_case() {
-    plant_append "$1" tests/selftest-cases/01-pass.js "const planted = String(w.date).slice(0, 10);"
-}
 plant_shellcheck_cd() {
     plant_append "$1" tests/run.sh 'cd /nonexistent-planted-dir'
 }
@@ -119,7 +116,6 @@ ENTRIES=(
     'utc-ok marker with no reason|check-utc-days.sh|has no reason|plant_utc_marker_no_reason'
     "utc-ok marker inside a string|check-utc-days.sh|js/utils.js:|plant_utc_marker_in_string"
     "toISOString() and .split('T') on separate lines|check-utc-days.sh|js/utils.js:|plant_utc_split_chain"
-    'UTC slice in a runner self-test case|check-utc-days.sh|selftest-cases/01-pass.js:|plant_utc_selftest_case'
     'unguarded cd (shellcheck warning)|check-shellcheck.sh|SC2164|plant_shellcheck_cd'
     'History selector in an added case line|check-no-sync-waits.sh|155-personal-app-history-deck.js:|plant_history_selector'
     'allow-history-selector with no reason|check-no-sync-waits.sh|155-personal-app-history-deck.js:|plant_history_selector_no_reason'

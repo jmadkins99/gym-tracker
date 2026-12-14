@@ -18,9 +18,8 @@
 # across lines (`.date` on one, `.slice(0, 10)` on a following line that starts
 # with a dot) is one finding, and a marker on any line of it clears it.
 #
-# Scanned: js/, weight/, index.html and tests/cases, tests/lib and the runner
-# self-test cases (tests/selftest-cases, tests/selftest-chrome-cases) (.js,
-# .jsx, .html). Runs from the repo root of the script, no git needed, so the
+# Scanned: js/, weight/, index.html and tests/cases and tests/lib (.js, .jsx,
+# .html). Runs from the repo root of the script, no git needed, so the
 # guardrail self-test (check-guardrails.sh) can run it in a temporary copy.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)" || exit 1
@@ -29,7 +28,7 @@ node - <<'JS'
 const fs = require('fs');
 const path = require('path');
 
-const ROOTS = ['js', 'weight', 'tests/cases', 'tests/lib', 'tests/selftest-cases', 'tests/selftest-chrome-cases', 'index.html'];
+const ROOTS = ['js', 'weight', 'tests/cases', 'tests/lib', 'index.html'];
 const EXT = /\.(js|jsx|html)$/;
 
 function walk(p, out) {
