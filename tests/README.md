@@ -146,7 +146,9 @@ the filter. `TEST_CASES`, when set, replaces the filters, so they are not
 checked.
 
 First run installs the dependencies into `tests/node_modules`, and a later run
-installs again when `package.json` names a package that `node_modules` lacks
+installs again when the installed web-test-kit's version is not the tag
+pinned in `package.json`, or when `package.json` names a package that
+`node_modules` lacks
 (`tools/screens.js` doesn't install: it stops and says to run `cd tests && npm install`).
 Otherwise runs skip the install and just execute.
 
