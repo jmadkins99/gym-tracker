@@ -39,12 +39,18 @@ CASES_DIR="${TEST_CASES_DIR:-cases}"
 OUT_DIR="${TEST_OUT_DIR:-.last-run}"
 OUT_MARKER=.runner-last-run
 
-# Optional filter: `bash run.sh 42` runs just case 42, `bash run.sh personal-app`
-# runs every personal-app case. Matched as a substring of the case name.
+# Optional filters: `bash run.sh 142` runs every case whose name contains 142,
+# `bash run.sh personal-app` every personal-app case. Each is matched as a substring of the case
+# name; several (`bash run.sh 111 136 165`) run every case any of them
+# matches, each once.
 #
 # TEST_CASES, if set, is an exact list of case names (whitespace-separated)
 # and replaces the filter. Plain `bash run.sh` is the full suite.
-PATTERN="${1:-}"
+FILTERS=("$@")
+# PATTERN is the filters as shown in messages ("111" "136"), empty when
+# there are none or the only one is empty (a full run, as before).
+PATTERN=""
+if [ -n "$*" ]; then PATTERN="$(printf '"%s" ' "$@")"; PATTERN="${PATTERN% }"; fi
 ONLY="${TEST_CASES:-}"
 # `${TEST_CASES+x}` is "x" when the variable is set, even to the empty string.
 # That is the case the guard below refuses: a broken filter (an alias or a
@@ -106,7 +112,7 @@ if [ -n "${TEST_OUT_DIR:-}" ] && [ -e "$OUT_DIR" ]; then
     fi
 fi
 
-# A refused run (bad TEST_CASES, or no case matched) still replaces the output
+# A refused run (bad TEST_CASES, a filter that matches nothing, or no case matched) still replaces the output
 # folder, with a summary saying why nothing ran, so a reader of .last-run/
 # never mistakes the previous run's results for this one's. It runs only after
 # the TEST_OUT_DIR guard above, which decides whether the folder may be deleted.
@@ -116,6 +122,29 @@ refuse_run() {
     : > "$OUT_DIR/$OUT_MARKER"
     { echo "Nothing was run."; echo "$1"; } > "$OUT_DIR/summary.txt"
 }
+
+# Filter guard: with several filters, each must match at least one case in
+# the cases folder (before any sharding), and none may be empty, so a typo or
+# a variable that expanded to nothing never quietly shrinks or widens the run.
+# Skipped under TEST_CASES, which replaces the filters.
+if [ -z "$ONLY_SET" ] && [ "$#" -gt 1 ]; then
+    UNMATCHED=()
+    for f in "$@"; do
+        if [ -z "$f" ]; then UNMATCHED+=('""'); continue; fi
+        hit=0
+        for test in "$CASES_DIR"/*.js; do
+            name="${test##*/}"
+            case "${name%.js}" in *"$f"*) hit=1; break ;; esac
+        done
+        [ "$hit" = 1 ] || UNMATCHED+=("$f")
+    done
+    if [ "${#UNMATCHED[@]}" -gt 0 ]; then
+        echo "Filter(s) that match no case in $CASES_DIR/: ${UNMATCHED[*]}"
+        echo "Nothing was run."
+        refuse_run "Filter(s) that match no case in $CASES_DIR/: ${UNMATCHED[*]}"
+        exit 1
+    fi
+fi
 
 # TEST_CASES guard: refuse before anything runs. Set-but-empty, or naming a
 # case that has no file directly in the cases folder (a name with a path in
@@ -178,9 +207,11 @@ for test in "$CASES_DIR"/*.js; do
             *" $name "*) NAMES+=("$name"); FILES+=("$test") ;;
         esac
     else
-        case "$name" in
-            *"$PATTERN"*) NAMES+=("$name"); FILES+=("$test") ;;
-        esac
+        for f in "${FILTERS[@]:-}"; do
+            case "$name" in
+                *"$f"*) NAMES+=("$name"); FILES+=("$test"); break ;;
+            esac
+        done
     fi
 done
 
@@ -202,11 +233,11 @@ fi
 if [ -n "$ONLY_SET" ]; then
     echo "Selected: only the cases listed in TEST_CASES"
 elif [ -n "$PATTERN" ]; then
-    echo "Filter: only cases matching \"$PATTERN\""
+    echo "Filter: only cases matching $PATTERN"
 fi
 if [ "$TOTAL" -eq 0 ]; then
     echo "No cases matched."
-    refuse_run "No cases matched${PATTERN:+ the pattern \"$PATTERN\"}${SHARD:+ (shard $SHARD)}."
+    refuse_run "No cases matched${PATTERN:+ the pattern $PATTERN}${SHARD:+ (shard $SHARD)}."
     exit 1
 fi
 echo "Running $TOTAL case(s), $JOBS at a time."
@@ -219,7 +250,7 @@ echo
 # Two folders. STATE is scratch (exit codes, timings, raw attempt logs) and is
 # deleted on exit. OUT_DIR (tests/.last-run/, git-ignored) is the record that
 # survives: replaced by every run that gets past the settings checks (a refused
-# TEST_CASES or no-match run replaces it without the lock, see refuse_run), one
+# TEST_CASES, unmatched-filter or no-match run replaces it without the lock, see refuse_run), one
 # <case>.log per case run plus summary.txt, written at the end. A failure is
 # read with `cat`, never by rerunning the suite. A real run takes the lock
 # (below) before it replaces OUT_DIR, so a run that is still waiting never wipes
@@ -707,7 +738,7 @@ write_summary() {
     elif [ -n "$ONLY_SET" ]; then
         echo "  $PASSED / $TOTAL passed  (selected cases only)"
     elif [ -n "$PATTERN" ]; then
-        echo "  $PASSED / $TOTAL passed  (filtered: \"$PATTERN\")"
+        echo "  $PASSED / $TOTAL passed  (filtered: $PATTERN)"
     else
         echo "  $PASSED / $TOTAL passed"
     fi

@@ -132,6 +132,27 @@ runner listed TEST_CASES="01-pass" bash run.sh
 runner refused-after TEST_OUT_DIR="$WORK/out-listed" TEST_CASES="no-such-case" bash run.sh
 { [ "$CODE" != 0 ] && [ ! -e "$WORK/out-listed/01-pass.log" ] && grep -q "Nothing was run" "$WORK/out-listed/summary.txt" && grep -q "no-such-case" "$WORK/out-listed/summary.txt"; } && ok "a refused run replaces the previous run's output with a summary saying why" || fail "a refused run left the previous run's output in place"
 
+echo "several filter arguments"
+runner multi bash run.sh 01 03
+[ "$CODE" = 0 ] && ok "two filters run the cases either one matches" || fail "two filters exit $CODE"
+{ [ -f "$WORK/out-multi/01-pass.log" ] && [ -f "$WORK/out-multi/03-flaky.log" ] && [ ! -e "$WORK/out-multi/02-fail.log" ]; } && ok "the run is the union of the filters' matches" || fail "two filters ran the wrong cases"
+{ has multi 'Filter: only cases matching "01" "03"' && has multi '(filtered: "01" "03")'; } && ok "header and footer name every filter" || fail "header or footer does not name both filters"
+runner multidup bash run.sh 01 01-pass pass
+{ [ "$CODE" = 0 ] && has multidup "Running 1 case(s)" && [ "$(find "$WORK/out-multidup" -maxdepth 1 -name '*.log' | wc -l)" = 1 ]; } && ok "a case matched by several filters runs once" || fail "overlapping filters ran a case more than once (exit $CODE)"
+runner multiprev bash run.sh 01
+P="$WORK/out-multiprev"
+[ "$CODE" = 0 ] && [ -f "$P/01-pass.log" ] || fail "setup: the one-filter run before the refusal did not pass (exit $CODE)"
+runner multimiss TEST_OUT_DIR="$P" bash run.sh 01 no-such-case
+[ "$CODE" != 0 ] && ok "a filter that matches nothing exits non-zero" || fail "a filter that matches nothing exited 0"
+has multimiss "no-such-case" && ok "message names the filter that matched nothing" || fail "message does not name the unmatched filter"
+! has multimiss "Running" && ok "no case started (unmatched filter)" || fail "a run started despite an unmatched filter"
+{ [ ! -e "$P/01-pass.log" ] && grep -q "Nothing was run" "$P/summary.txt" && grep -q "no-such-case" "$P/summary.txt"; } && ok "an unmatched-filter refusal replaces the previous run's output with a summary saying why" || fail "an unmatched-filter refusal left the previous run's output in place"
+runner multiempty bash run.sh 01 ""
+{ [ "$CODE" != 0 ] && ! has multiempty "Running" && grep -q '""' "$WORK/out-multiempty/summary.txt"; } && ok "an empty filter among several is refused, not a full run" || fail "an empty filter among several ran (exit $CODE)"
+
+runner multilisted TEST_CASES=01-pass bash run.sh 03 no-such-case
+{ [ "$CODE" = 0 ] && [ -f "$WORK/out-multilisted/01-pass.log" ] && [ "$(find "$WORK/out-multilisted" -maxdepth 1 -name '*.log' | wc -l)" = 1 ]; } && ok "TEST_CASES still replaces the filters" || fail "filters were checked despite TEST_CASES (exit $CODE)"
+
 echo "TEST_SHARD"
 runner shard TEST_SHARD=1/2 bash run.sh
 # Shard 1/2 of {01,02,03} is 01 and 03; 02-fail is on shard 2.
