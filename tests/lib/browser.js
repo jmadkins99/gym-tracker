@@ -3,6 +3,7 @@
 
 const path = require('path');
 const puppeteer = require(path.join(__dirname, '..', 'node_modules', 'puppeteer-core'));
+const { launchChrome: kitLaunchChrome } = require('web-test-kit/lib/chrome');
 const { installCdnShim } = require('./cdn');
 const { PILL_JS } = require('./pill');
 const { setNow } = require('./clock');
@@ -24,62 +25,12 @@ async function pinTimeZone(page) {
     await cdp.send('Emulation.setTimezoneOverride', { timezoneId: TIME_ZONE });
 }
 
-// Try a few common chrome locations so this works on different boxes.
-// puppeteer-core (unlike puppeteer) never downloads a browser of its own, so
-// one of these has to exist. Set CHROME_PATH to override on an unusual box.
-const CHROME_CANDIDATES = [
-    process.env.CHROME_PATH,
-    // Linux
-    '/usr/bin/google-chrome',
-    // Playwright's browser cache, which is what CI containers usually ship
-    // instead of a system Chrome. A symlink, and statSync follows symlinks.
-    '/opt/pw-browsers/chromium',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-    // macOS
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    // Windows. Both Program Files variants plus the per-user install, which is
-    // where Chrome lands when it is installed without admin rights.
-    process.env.ProgramFiles && process.env.ProgramFiles + '\\Google\\Chrome\\Application\\chrome.exe',
-    process.env['ProgramFiles(x86)'] && process.env['ProgramFiles(x86)'] + '\\Google\\Chrome\\Application\\chrome.exe',
-    process.env.LOCALAPPDATA && process.env.LOCALAPPDATA + '\\Google\\Chrome\\Application\\chrome.exe',
-].filter(Boolean);
-
-function findChrome() {
-    const fs = require('fs');
-    for (const p of CHROME_CANDIDATES) {
-        try { if (fs.statSync(p)) return p; } catch (_) {}
-    }
-    throw new Error(
-        'No Chrome found. Set CHROME_PATH, or install Chrome. Tried:\n  ' +
-        CHROME_CANDIDATES.join('\n  '));
-}
-
-// One Chrome, started the way every test Chrome is started. Used by launch()
-// for a case run by hand, and by lib/slot-chrome.js for the runner's slot
-// Chromes.
-function launchChrome(userDataDir) {
-    // Deliberately no FIXED userDataDir. Without one, Puppeteer creates a fresh
-    // temp profile per launch (the only caller that passes one is run.sh, via
-    // slot-chrome.js, with a folder unique to that one Chrome so that it can
-    // delete it after force-killing the Chrome), so two Chromes never share the `gym-local:` localStorage
-    // namespace. (Cases sharing ONE slot Chrome are isolated by a fresh browser
-    // context each, which has storage of its own; see launch() below.) Setting
-    // a fixed userDataDir here (a tempting way to shave launch time) would make
-    // parallel runs silently nondeterministic rather than failing outright.
-    // Cases also land on different ports, so they are different origins too;
-    // that is a second layer, not the one to rely on.
-    return puppeteer.launch({
-        ...(userDataDir ? { userDataDir } : {}),
-        executablePath: findChrome(),
-        headless: 'new',
-        env: { ...process.env, TZ: TIME_ZONE },
-        // --disable-dev-shm-usage: containers default /dev/shm to 64 MB SHARED
-        // across every concurrent Chrome, and renderers crash in ways that read
-        // as random flakes. Costs nothing outside a container.
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
-    });
-}
+// One Chrome, started the way every test Chrome is started, by web-test-kit's
+// launchChrome (it finds Chrome; set CHROME_PATH if yours is somewhere unusual).
+// Used by launch() for a case run by hand, and by the kit's slot Chromes for the
+// runner. Chrome's launch environment carries TIME_ZONE, which closes the
+// first-script race of a popup that the CDP override above cannot win.
+const launchChrome = (userDataDir) => kitLaunchChrome(userDataDir, TIME_ZONE);
 
 // What a case gets from launch(): something with newPage() and close().
 //
