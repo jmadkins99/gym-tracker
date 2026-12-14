@@ -65,6 +65,7 @@ main({
         if (new URL(page.url()).hostname !== '127.0.0.1') throw new Error('page is not on 127.0.0.1: ' + page.url());
     },
     seed: async (page, seed) => {
+        if (!seed) return;
         if (seed.ns !== undefined && seed.ns !== NS) throw new Error(`seed.ns must be ${NS} (got ${seed.ns}); real data is never touched`);
         await seedPersonalApp(page, Object.assign({}, seed, { ns: NS }));
         await page.evaluate((ns, config) => {
