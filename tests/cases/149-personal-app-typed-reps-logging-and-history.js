@@ -23,13 +23,13 @@
 // in handleSave (the placeholder step fails).
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, waitFor, openSettings, setNow, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, goToCardById, revealCard, logCard, waitForDeckToSettle } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { HISTORY_EDIT, historyGoTo, exercisePrs } = require('../lib/history');
-const { eq, ok } = require('../lib/assert');
-const { daysAgo, localDate } = require('../lib/clock');
+const { eq, ok } = require('web-test-kit/lib/assert');
+const { daysAgo, localDate } = require('web-test-kit/lib/clock');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';

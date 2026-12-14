@@ -41,10 +41,10 @@
 // variant reads 2.5; take the last week's rate as Pace and the headline reads
 // 0.4, which is the bug this case exists for.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, waitFor, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 
 const NS = 'gym-local:';
 

@@ -14,12 +14,12 @@
 // to the dropdown's options and the logged-card assertion fails.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, setNow, openManageExercises, closeSettings, tap, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, readDeckCard, logCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry, ex } = require('../lib/state');
-const { eq, ok } = require('../lib/assert');
-const { daysAgo } = require('../lib/clock');
+const { eq, ok } = require('web-test-kit/lib/assert');
+const { daysAgo } = require('web-test-kit/lib/clock');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const NOW = '2026-11-25T20:00:00-07:00';

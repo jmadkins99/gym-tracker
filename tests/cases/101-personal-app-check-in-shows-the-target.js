@@ -28,10 +28,10 @@
 // fixed: `actual` is the last week that has readings, which on a Monday would
 // otherwise be a different week than on a Friday.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, waitFor, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 
 const NS = 'gym-local:';
 

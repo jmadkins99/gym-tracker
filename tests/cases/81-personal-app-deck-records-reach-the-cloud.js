@@ -28,10 +28,10 @@
 // the puppeteer boundary — so asserting it out here would pass unconditionally.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 const { installFakeFirestore } = require('../lib/fakeFirestore');
 const { DEFAULT_NS, revealCard, logCard, selectDeckDay, todayWorkout } = require('../lib/deck');
 

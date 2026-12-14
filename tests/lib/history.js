@@ -10,7 +10,7 @@
 
 const { ACTIVE, waitForDeckToSettle } = require('./deck');
 const { tap, waitFor } = require('./browser');
-const { localDate } = require('./clock');
+const { localDate } = require('web-test-kit/lib/clock');
 
 const HISTORY_CARD = ACTIVE + ' .history-card';
 // The session on the shown card, if the date has one.

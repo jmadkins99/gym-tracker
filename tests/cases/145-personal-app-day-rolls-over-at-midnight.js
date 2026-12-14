@@ -16,19 +16,19 @@
 //   3. Log a card: a NEW session for today, stamped Posterior, and the toggle
 //      locks on Posterior. Yesterday's session is left as it was.
 //
-// The clock is lib/clock.js's setNow, moved on by backgroundFor, which also
+// The clock is the kit's lib/clock.js setNow, moved on by backgroundFor, which also
 // brings the tab back to the foreground with a visibilitychange.
 //
 // To verify this test is real: remove the visibilitychange listener that
 // refreshes App's `today`. (2) fails on the lock.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, readDayToggle, waitFor, setNow, gotoApp, reloadApp } = require('../lib/browser');
-const { backgroundFor } = require('../lib/clock');
+const { backgroundFor } = require('web-test-kit/lib/clock');
 const { ACTIVE, activeName, revealCard, logCard, todayWorkout } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';

@@ -22,7 +22,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { ok } = require('../lib/assert');
+const { ok } = require('web-test-kit/lib/assert');
 
 const personalRepo = fs.readFileSync(
     path.resolve(__dirname, '..', '..', 'js', 'storageRepo.js'), 'utf8');

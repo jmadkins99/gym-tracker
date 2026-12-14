@@ -34,12 +34,12 @@
 // submitted day after Submit Day: the Monday path (4b) fails on `active`.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, readDayToggle, openSettings, closeSettings, waitFor, tap, setNow, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { activeName, revealCard, logCard, submitDay } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
-const { eq, ok } = require('../lib/assert');
-const { daysAgo, localDate } = require('../lib/clock');
+const { eq, ok } = require('web-test-kit/lib/assert');
+const { daysAgo, localDate } = require('web-test-kit/lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';

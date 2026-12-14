@@ -47,8 +47,8 @@ for if a failure looks timing-dependent and you want to rule concurrency out.
 **JSX compiled once per run.** The app loads its scripts as `text/babel`, so
 every page load compiled all of them again in the browser (and parsed Babel's
 3 MB). Before the cases start, the runner runs `lib/precompile.js` (`KIT_PRECOMPILE_SCRIPT`), which
-compiles them once with the options @babel/standalone itself uses, and
-`lib/server.js` (told by `TEST_COMPILED_DIR`) serves the compiled files and an
+calls web-test-kit's `precompileApp` to compile them once with the options
+@babel/standalone itself uses, and the kit's `lib/server.js` (told by `TEST_COMPILED_DIR`) serves the compiled files and an
 `index.html` that loads them as plain scripts without Babel. Only what the
 tests load changes; the app on disk is untouched. A case that sets `flags` on
 its server, a case run by hand and `TEST_PRECOMPILE=0` all get the page as it
@@ -128,7 +128,7 @@ idle calls `page.goto` itself with a comment saying why (none does today). A
 wait that times out names what it waited for.
 
 **Calendar days.** A case that compares calendar days pins the page clock with
-`setNow` (in `lib/clock.js`) to an instant after midnight UTC, such as
+`setNow` (web-test-kit's `lib/clock.js`) to an instant after midnight UTC, such as
 `2026-11-25T20:00:00-07:00` (20:00 in the harness's America/Phoenix zone),
 builds its dates from that instant with `daysAgo(now, n)`, and compares them
 with `localDate(iso)`. Never slice an ISO string to get a day: after 17:00
@@ -410,7 +410,7 @@ id has it removed.
 3. Construct the minimum state that exercises the behavior. Use the
    helpers in `lib/state.js` (`seedPersonalApp`, `seedExerciseConfig`,
    `workoutEntry`). If you need a new helper, add it there.
-4. Use `lib/assert.js` (`eq`, `ok`, `contains`) for assertions. Each
+4. Use web-test-kit's `lib/assert.js` (`eq`, `ok`, `contains`; `require('web-test-kit/lib/assert')`) for assertions. Each
    assertion takes a message string — write something specific so the
    failure output reads like a sentence ("default Weight (lbs) field
    should equal recent weight, not stale Day-1 PR bump").
@@ -457,7 +457,7 @@ The sync-waits ratchet accepts `allow-history-selector` and `allow-set-viewport`
 only on the line the flagged string or call starts on; a marker on a later line
 of a multiline call clears nothing.
 
-**Shellcheck.** `bash check-shellcheck.sh` lints every `*.sh` under `tests/` at
+**Shellcheck.** `bash node_modules/web-test-kit/check-shellcheck.sh` (from `tests/`) lints every `*.sh` under `tests/` at
 warning severity (errors and warnings fail; info and style notes do not). Fix a
 finding, or disable it on its own line with a comment giving the reason. CI
 has shellcheck; on a PC without it the check prints a skip line and passes.
@@ -467,25 +467,22 @@ has shellcheck; on a PC without it the check prints a skip line and passes.
 ```
 tests/
 ├── README.md          (you are here)
-├── package.json       (just puppeteer-core)
+├── package.json       (puppeteer-core, the vendored CDN libraries and web-test-kit)
 ├── run.sh             (thin: starts web-test-kit's runner)
 ├── test-kit.config.sh (gym-tracker's settings for the kit's runner)
 ├── check-utc-days.sh  (fails on a UTC slice used as a calendar day)
-├── check-shellcheck.sh (shellcheck at warning severity on every script here; skips if not installed)
 ├── check-guardrails.sh (shared guardrail self-test: plants violations)
 ├── check-cache-bust.sh (a changed asset needs a new ?v= in each HTML file that loads it)
 ├── check-no-sync-waits.sh (ratchet on added case lines: no synthetic .click(), fixed sleep, raw History selector or setViewport)
 ├── lib/
-│   ├── assert.js      (eq / ok / contains)
-│   ├── browser.js     (puppeteer launch + page helpers)
+│   ├── browser.js     (the kit's browser core with this app's settings, plus the workout-screen helpers)
 │   ├── cdn.js         (serves React, ReactDOM and Babel from node_modules, not unpkg)
-│   ├── clock.js       (setNow and calendar-day helpers: pins the page's clock)
 │   ├── deck.js        (driving the Workout swipe deck)
 │   ├── fakeFirestore.js (a shared fake `firebase`: in-memory cloud, call record, per-op resolve/reject/hold)
 │   ├── history.js     (driving the History deck)
 │   ├── paths.js       (where the app lives on disk)
+│   ├── precompile.js  (the runner's KIT_PRECOMPILE_SCRIPT: calls the kit's precompileApp on this app)
 │   ├── pill.js        (reads a PR pill's visible and exposed text)
-│   ├── server.js      (tiny static HTTP server)
 │   └── state.js       (localStorage seed helpers)
 ├── tools/             (not tests: screens.js, the Screenshot check script, and its example module)
 ├── cases/             (each file is one test; runs independently)

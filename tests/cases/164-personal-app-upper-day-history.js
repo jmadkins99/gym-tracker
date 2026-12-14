@@ -17,13 +17,13 @@
 // the 'upper-2' line from getWorkoutDayLabel and the label reads "Full Body".
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, waitFor, tap, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { bottomNav, setWeightAndOpen, logCard, submitDay } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry, ex } = require('../lib/state');
 const { readHistoryCard, historyGoTo, HISTORY_EDIT } = require('../lib/history');
-const { eq, ok } = require('../lib/assert');
-const { daysAgo } = require('../lib/clock');
+const { eq, ok } = require('web-test-kit/lib/assert');
+const { daysAgo } = require('web-test-kit/lib/clock');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';

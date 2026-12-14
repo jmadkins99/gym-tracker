@@ -19,11 +19,11 @@
 // — and this case fails. Nothing else in the suite notices.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, tap, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { bottomNav, waitForDeckToSettle } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
-const { eq, ok, contains } = require('../lib/assert');
+const { eq, ok, contains } = require('web-test-kit/lib/assert');
 const { HISTORY_SESSION, HISTORY_EDIT, dateKey, historyGoTo } = require('../lib/history');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');

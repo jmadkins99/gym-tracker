@@ -33,13 +33,13 @@
 // do not depend on the hour the suite runs at.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, tap, waitFor, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 const { HISTORY_EDIT, dateKey, historyGoTo, readHistoryCard } = require('../lib/history');
 const { waitForDeckToSettle } = require('../lib/deck');
-const { daysAgo } = require('../lib/clock');
+const { daysAgo } = require('web-test-kit/lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 

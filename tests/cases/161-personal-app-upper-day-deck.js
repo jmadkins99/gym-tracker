@@ -13,11 +13,11 @@
 // (the Upper deck gains a leg card).
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, readDayToggle, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckNames } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { ANTERIOR, POSTERIOR, UPPER, LEGS } = require('../lib/program');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');

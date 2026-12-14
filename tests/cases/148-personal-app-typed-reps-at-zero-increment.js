@@ -25,13 +25,13 @@
 // usesTypedReps return false and the box turns back into a dropdown.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, waitFor, setNow, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, readDeckCard, goToCardById, revealCard, logCard, waitForDeckToSettle } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { HISTORY_EDIT, historyGoTo, readHistoryCard } = require('../lib/history');
-const { eq, ok } = require('../lib/assert');
-const { daysAgo, localDate } = require('../lib/clock');
+const { eq, ok } = require('web-test-kit/lib/assert');
+const { daysAgo, localDate } = require('web-test-kit/lib/clock');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';

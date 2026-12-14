@@ -23,11 +23,11 @@
 // in logExercise. The Posterior run fails on the day stamp.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { logCardById, goToCardById, ACTIVE, revealCard, submitDay } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 const { BY_DAY } = require('../lib/program');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');

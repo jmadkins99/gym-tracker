@@ -114,15 +114,9 @@ jobs:
       # fail, and to pass on a clean copy (tests/check-guardrails.sh).
       - if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: bash tests/check-utc-days.sh
-      # Every shell script under tests/ passes shellcheck at warning severity
-      # (tests/check-shellcheck.sh; preinstalled on ubuntu-latest).
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        run: bash tests/check-shellcheck.sh
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        run: bash tests/check-guardrails.sh
-      # Node and the test dependencies (about a second) are needed by
-      # check-precompile.js, which compiles the real index.html and its Babel
-      # scripts.
+      # Node and the test dependencies (about a second) are needed by the kit's
+      # shellcheck and precompile checks, which run from the kit in
+      # tests/node_modules.
       - if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: actions/setup-node@v5
         with:
@@ -131,8 +125,17 @@ jobs:
         name: Install test dependencies
         working-directory: tests
         run: npm install --silent --no-audit --no-fund
+      # Every shell script under tests/ passes shellcheck at warning severity
+      # (web-test-kit's check-shellcheck.sh; preinstalled on ubuntu-latest).
       - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        run: node tests/check-precompile.js
+        working-directory: tests
+        run: bash node_modules/web-test-kit/check-shellcheck.sh
+      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
+        run: bash tests/check-guardrails.sh
+      # The kit's check-precompile.js compiles the real index.html and its Babel
+      # scripts and judges them by what the server hands out.
+      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
+        run: node tests/node_modules/web-test-kit/check-precompile.js .
 
   # The one check the "protect main" ruleset requires, so the shard count can
   # change without touching the ruleset. `always()` because a job skipped
