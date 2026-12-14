@@ -39,8 +39,8 @@ CASES_DIR="${TEST_CASES_DIR:-cases}"
 OUT_DIR="${TEST_OUT_DIR:-.last-run}"
 OUT_MARKER=.runner-last-run
 
-# Optional filters: `bash run.sh 42` runs just case 42, `bash run.sh personal-app`
-# runs every personal-app case. Each is matched as a substring of the case
+# Optional filters: `bash run.sh 42` runs every case whose name contains 42 (42 and 142),
+# `bash run.sh personal-app` every personal-app case. Each is matched as a substring of the case
 # name; several (`bash run.sh 111 136 165`) run every case any of them
 # matches, each once.
 #
@@ -126,7 +126,8 @@ refuse_run() {
 # Filter guard: with several filters, each must match at least one case in
 # the cases folder (before any sharding), and none may be empty, so a typo or
 # a variable that expanded to nothing never quietly shrinks or widens the run.
-if [ "$#" -gt 1 ]; then
+# Skipped under TEST_CASES, which replaces the filters.
+if [ -z "$ONLY_SET" ] && [ "$#" -gt 1 ]; then
     UNMATCHED=()
     for f in "$@"; do
         if [ -z "$f" ]; then UNMATCHED+=('""'); continue; fi
