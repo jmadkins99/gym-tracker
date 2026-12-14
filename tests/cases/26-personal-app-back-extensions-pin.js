@@ -39,11 +39,11 @@
 
 const path = require('path');
 const fs = require('fs');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { setWeightAndOpen } = require('../lib/deck');
 const { seedExerciseConfig, seedPersonalApp } = require('../lib/state');
-const { eq, ok, contains } = require('../lib/assert');
+const { eq, ok, contains } = require('web-test-kit/lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const FIXTURE = path.resolve(__dirname, '..', 'fixtures', 'josh-backup-2026-06-30.json');

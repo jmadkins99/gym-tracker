@@ -37,10 +37,10 @@
 // reads 1.875; save the draft's raw fields instead of `resolved` and phase 4
 // fails on the plan that was just saved.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, waitFor, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
-const { eq, ok, contains } = require('../lib/assert');
+const { eq, ok, contains } = require('web-test-kit/lib/assert');
 
 const NS = 'gym-local:';
 

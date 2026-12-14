@@ -28,13 +28,13 @@
 // Shoulder Flexion Curls are the control — five flat sessions, no badge on any row.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, setNow, gotoApp, reloadApp } = require('../lib/browser');
-const { daysAgo } = require('../lib/clock');
+const { daysAgo } = require('web-test-kit/lib/clock');
 const { ACTIVE, bottomNav, goToCardById, revealCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { readHistoryCard } = require('../lib/history');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const BADGE_BORDER = 'rgb(212, 175, 55)';

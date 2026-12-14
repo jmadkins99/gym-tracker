@@ -7,7 +7,7 @@
 #     (`w.date.slice(0, 10)`, `String(w.date || '').slice(0, 10)`), and
 #   - `toISOString()` sliced to ten characters or split on 'T'.
 # Each finding is printed as `file:line`. For a day on the user's own clock use
-# localDate() from tests/lib/clock.js in tests, and toDateString() in the app.
+# localDate() from web-test-kit's lib/clock.js in tests, and toDateString() in the app.
 #
 # A line that really means UTC (a seed string, a label, a file name) carries
 #     // utc-ok: <reason>

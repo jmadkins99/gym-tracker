@@ -35,10 +35,10 @@
 // remaining-days-are-future rule and phase 6 tries to correct a Tuesday that
 // has already gone by.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, gotoApp } = require('../lib/browser');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 
 // Every fixture is stated in plain weekday terms and built against a FIXED
 // Monday, so none of this moves with the day the suite runs on. The page's

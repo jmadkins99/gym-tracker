@@ -22,12 +22,12 @@
 //      and row time (a one-session card cannot show both sessions' badges).
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, tap, waitFor, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp, workoutEntry, ex } = require('../lib/state');
-const { daysAgo } = require('../lib/clock');
+const { daysAgo } = require('web-test-kit/lib/clock');
 const { ANTERIOR, POSTERIOR } = require('../lib/program');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 const { readHistoryCard, historyGoTo, tapHistoryEdit, historyPress, shownDate, dateKey } = require('../lib/history');
 const { waitForDeckToSettle } = require('../lib/deck');
 

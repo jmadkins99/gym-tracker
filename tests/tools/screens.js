@@ -28,7 +28,7 @@
 // is { workoutEntry, deck, pause } (workoutEntry is from tests/lib/state.js). Files are `NN-<name>-<size>.png`;
 // each path is printed. Omit `seed` to start from an empty app.
 //
-// It serves the repo on its own free port with tests/lib/server.js and never
+// It serves the repo on its own free port with the kit's server and never
 // touches real data: the page is always on 127.0.0.1, so localStorage is the
 // `gym-local:` namespace, and the script refuses to run if it is not. The
 // server and Chrome are stopped in a `finally`, even when a screen throws. It does not take the machine-wide test lock.
@@ -46,7 +46,7 @@ if (stale.length) {
 const LIB = path.join(__dirname, '..', 'lib');
 const { launch, waitForApp } = require(path.join(LIB, 'browser'));
 const { seedPersonalApp, workoutEntry } = require(path.join(LIB, 'state'));
-const { start } = require(path.join(LIB, 'server'));
+const { start } = require('web-test-kit/lib/server');
 const { PERSONAL_APP_ROOT } = require(path.join(LIB, 'paths'));
 const deck = require(path.join(LIB, 'deck'));
 

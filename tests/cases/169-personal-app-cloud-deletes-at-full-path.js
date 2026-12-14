@@ -23,9 +23,9 @@
 // part 2 fails.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, tap, waitFor, resizeTo, gotoApp, reloadApp } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { workoutEntry, ex } = require('../lib/state');
 const { importBackup } = require('../lib/backup');
 const { installFakeFirestore } = require('../lib/fakeFirestore');

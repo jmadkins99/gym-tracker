@@ -14,11 +14,11 @@
 //   4. Submit Day: the clock is gone.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, revealCard, logCard, submitDay } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 

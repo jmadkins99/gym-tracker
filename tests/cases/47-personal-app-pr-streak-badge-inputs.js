@@ -22,12 +22,12 @@
 // other cases compare that node's textContent to the bare exercise name.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, tap, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, goToCardById, revealCard, logCardById, submitDay } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
-const { eq, ok } = require('../lib/assert');
-const { setNow, daysAgo, localDate } = require('../lib/clock');
+const { eq, ok } = require('web-test-kit/lib/assert');
+const { setNow, daysAgo, localDate } = require('web-test-kit/lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
