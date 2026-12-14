@@ -503,7 +503,9 @@ That's useful when iterating on a single test.
 
 ## Screenshot script
 
-`tools/screens.js` serves the app on its own free port, seeds the `gym-local:`
+`tools/screens.js` is gym-tracker's hook (serving, seeding, the `gym-local:` guard)
+on web-test-kit's `lib/screens.js`, which walks the screens (hook documented in
+the kit's README). It serves the app on its own free port, seeds the `gym-local:`
 namespace, walks a list of screens and writes a phone (390x844, DPR 2) and a
 desktop (1280x900) PNG of each, printing every path. It stops its server and
 Chrome even when a screen fails, never touches real data, and does not take
