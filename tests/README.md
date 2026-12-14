@@ -144,7 +144,8 @@ filtered run names its filters in its header and footer, so it can't be
 mistaken for a full one. With several filters, one that matches no case (or
 is empty) refuses the run before any case runs: like a refused `TEST_CASES`,
 it exits non-zero and replaces the last-run folder with a `summary.txt` naming
-the filter.
+the filter. `TEST_CASES`, when set, replaces the filters, so they are not
+checked.
 
 First run installs the dependencies into `tests/node_modules`, and a later run
 installs again when `package.json` names a package that `node_modules` lacks

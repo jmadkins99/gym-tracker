@@ -39,7 +39,7 @@ CASES_DIR="${TEST_CASES_DIR:-cases}"
 OUT_DIR="${TEST_OUT_DIR:-.last-run}"
 OUT_MARKER=.runner-last-run
 
-# Optional filters: `bash run.sh 42` runs every case whose name contains 42 (42 and 142),
+# Optional filters: `bash run.sh 142` runs every case whose name contains 142,
 # `bash run.sh personal-app` every personal-app case. Each is matched as a substring of the case
 # name; several (`bash run.sh 111 136 165`) run every case any of them
 # matches, each once.

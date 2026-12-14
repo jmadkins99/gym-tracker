@@ -150,8 +150,8 @@ has multimiss "no-such-case" && ok "message names the filter that matched nothin
 runner multiempty bash run.sh 01 ""
 { [ "$CODE" != 0 ] && ! has multiempty "Running" && grep -q '""' "$WORK/out-multiempty/summary.txt"; } && ok "an empty filter among several is refused, not a full run" || fail "an empty filter among several ran (exit $CODE)"
 
-runner multilisted TEST_CASES=01-pass bash run.sh 01 no-such-case
-{ [ "$CODE" = 0 ] && [ -f "$WORK/out-multilisted/01-pass.log" ]; } && ok "TEST_CASES still replaces the filters" || fail "filters were checked despite TEST_CASES (exit $CODE)"
+runner multilisted TEST_CASES=01-pass bash run.sh 03 no-such-case
+{ [ "$CODE" = 0 ] && [ -f "$WORK/out-multilisted/01-pass.log" ] && [ "$(find "$WORK/out-multilisted" -maxdepth 1 -name '*.log' | wc -l)" = 1 ]; } && ok "TEST_CASES still replaces the filters" || fail "filters were checked despite TEST_CASES (exit $CODE)"
 
 echo "TEST_SHARD"
 runner shard TEST_SHARD=1/2 bash run.sh
