@@ -70,7 +70,7 @@ jobs:
       cache-bust: false
       extra-jobs: >-
         [
-        {"name": "guardrails", "run": "bash tests/check-docs-only.sh\nbash tests/check-cache-bust.sh\nbash tests/check-no-sync-waits.sh\nbash tests/check-utc-days.sh\nfalse"},
+        {"name": "guardrails", "run": "bash tests/check-docs-only.sh\nbash tests/check-cache-bust.sh\nbash tests/check-no-sync-waits.sh\nbash tests/check-utc-days.sh"},
         {"name": "lint", "run": "cd tests && npm install --silent --no-audit --no-fund && bash node_modules/web-test-kit/check-shellcheck.sh && cd .. && bash tests/check-guardrails.sh && node tests/node_modules/web-test-kit/check-precompile.js ."}
         ]
 
