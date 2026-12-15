@@ -30,9 +30,9 @@ permissions:
 
 jobs:
   # Decides whether the push changed only existing Markdown files no case reads
-  # (tests/docs-only.sh). The shards and guardrails still run and succeed on
-  # such a push, with every step but a log line gated on this output, so the
-  # required `test` check reports success. A job-level skip would not, and
+  # (tests/docs-only.sh). The kit's jobs still run and succeed on such a push,
+  # with every step but a log line gated on skip-suite, so the required
+  # `kit / test` check reports success. A job-level skip would not, and
   # `paths-ignore` would stop the check reporting at all. Needs the whole
   # history for the merge-base diff. Fails closed (a failed or empty diff runs
   # the suite). Skipped on the merge push to main, like the shards.
@@ -52,105 +52,27 @@ jobs:
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "docs-only: $docs_only"
 
-  shard:
+  # The kit's shared workflow (web-test-kit's app-tests.yml) runs the four
+  # shards, the extra jobs below and the `kit / test` gate, the one check the
+  # "protect main" ruleset requires. A docs-only push (`changes`) passes
+  # skip-suite, so the shards and extra jobs only echo and `kit / test` still
+  # reports green. Everything is skipped on the merge push to main, which the
+  # gate accepts. `!cancelled()` keeps this job running when `changes` is
+  # skipped on that push (a skipped need would skip it too); a failed
+  # `changes` leaves skip-suite false, so the suite runs. cache-bust is off:
+  # tests/check-cache-bust.sh does the per-asset check in the guardrails job.
+  kit:
     needs: changes
-    name: shard ${{ matrix.shard }}
-    # Skipped only for the merge push to main (see the top of the file). The
-    # "Run workflow" button still tests main on demand.
-    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-    strategy:
-      fail-fast: false # let every slice finish, so one run shows every failure
-      matrix:
-        shard: [1, 2, 3, 4] # add a number here to split further
-    runs-on: ubuntu-latest # ships Google Chrome at /usr/bin/google-chrome, which tests/lib/browser.js finds
-    timeout-minutes: 20 # a hung Chrome would otherwise burn the 6-hour default
-    steps:
-      - if: ${{ needs.changes.outputs.docs_only == 'true' }}
-        run: echo "Skipping the suite - only existing Markdown files changed (tests/docs-only.sh)."
-
-      # This repo alone: the public-app cases moved to public-gym-app's own
-      # tests/ in Oct 2026, so nothing needs checking out beside it.
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        uses: actions/checkout@v5
-
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        uses: actions/setup-node@v5
-        with:
-          node-version: 24
-
-      # The full suite, sliced four ways.
-      - name: Run tests
-        if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        working-directory: tests
-        env:
-          TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: bash run.sh
-
-  # Changed assets must carry a new ?v= in the HTML that loads them (see
-  # tests/check-cache-bust.sh), and new test lines must not add a DOM click or
-  # fixed sleep (tests/check-no-sync-waits.sh). Both need the whole history to find the merge-base
-  # with origin/main, hence fetch-depth 0. Skipped on the merge push to main,
-  # like the shards.
-  guardrails:
-    needs: changes
-    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-    runs-on: ubuntu-latest
-    steps:
-      - if: ${{ needs.changes.outputs.docs_only == 'true' }}
-        run: echo "Skipping the guardrails - only existing Markdown files changed (tests/docs-only.sh)."
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        run: bash tests/check-docs-only.sh
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        run: bash tests/check-cache-bust.sh
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        run: bash tests/check-no-sync-waits.sh
-      # No UTC slice or split used as a calendar day, anywhere in app or test
-      # code (tests/check-utc-days.sh), and the shared guardrail self-test:
-      # it plants each violation in a temporary copy and expects the checks to
-      # fail, and to pass on a clean copy (tests/check-guardrails.sh).
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        run: bash tests/check-utc-days.sh
-      # Node and the test dependencies (about a second) are needed by the kit's
-      # shellcheck and precompile checks, which run from the kit in
-      # tests/node_modules.
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        name: Install test dependencies
-        working-directory: tests
-        run: npm install --silent --no-audit --no-fund
-      # Every shell script under tests/ passes shellcheck at warning severity
-      # (web-test-kit's check-shellcheck.sh; preinstalled on ubuntu-latest).
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        working-directory: tests
-        run: bash node_modules/web-test-kit/check-shellcheck.sh
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        run: bash tests/check-guardrails.sh
-      # The kit's check-precompile.js compiles the real index.html and its Babel
-      # scripts and judges them by what the server hands out.
-      - if: ${{ needs.changes.outputs.docs_only != 'true' }}
-        run: node tests/node_modules/web-test-kit/check-precompile.js .
-
-  # The one check the "protect main" ruleset requires, so the shard count can
-  # change without touching the ruleset. `always()` because a job skipped
-  # after a failed shard would count as passing; this one has to fail instead.
-  # The one skip it accepts is the merge push to main, where the shards and
-  # the guardrails job are skipped on purpose.
-  test:
-    needs: [shard, guardrails]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          merge_push="${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
-          ok() { [ "$1" = success ] || { [ "$merge_push" = true ] && [ "$1" = skipped ]; }; }
-          ok "${{ needs.shard.result }}" && ok "${{ needs.guardrails.result }}"
+    if: ${{ !cancelled() }}
+    uses: jmadkins99/web-test-kit/.github/workflows/app-tests.yml@v0.5.0
+    with:
+      skip-suite: ${{ needs.changes.outputs.docs_only == 'true' }}
+      cache-bust: false
+      extra-jobs: >-
+        [
+        {"name": "guardrails", "run": "bash tests/check-docs-only.sh\nbash tests/check-cache-bust.sh\nbash tests/check-no-sync-waits.sh\nbash tests/check-utc-days.sh"},
+        {"name": "lint", "run": "cd tests && npm install --silent --no-audit --no-fund && bash node_modules/web-test-kit/check-shellcheck.sh && cd .. && bash tests/check-guardrails.sh && node tests/node_modules/web-test-kit/check-precompile.js ."}
+        ]
 
   # Upload and deploy are separate jobs, as in GitHub's starter Pages
   # workflow. In one job, deploy-pages looked the artifact up half a second
@@ -161,11 +83,11 @@ jobs:
   # a fresh run instead ("Run workflow", or `gh workflow run tests.yml --ref
   # main`).
   build:
-    needs: test
+    needs: kit
     # Spelled out rather than the implicit success(), which is murky about
     # skipped jobs further up the chain. !cancelled(), not always(): a
     # cancelled run must never deploy.
-    if: ${{ !cancelled() && needs.test.result == 'success' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && needs.kit.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -177,7 +99,7 @@ jobs:
 
   deploy:
     needs: build
-    # Explicit for the same reason as build's: the shards skipped on the
+    # Explicit for the same reason as build's: the kit jobs skipped on the
     # merge push would make the implicit success() skip this job too.
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest

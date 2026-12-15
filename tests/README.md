@@ -192,7 +192,7 @@ does not use would make the suite lie about what ships.
 ## CI
 
 `.github/workflows/tests.yml` runs the full suite on every branch push (docs-only ones skip it and still report green),
-split four ways with `TEST_SHARD`, and the "protect main" ruleset will not
+split four ways with `TEST_SHARD` by web-test-kit's shared workflow (the `kit` job), and the "protect main" ruleset will not
 merge a PR until that run is green on a branch that is up to date with
 `main`. That is the gate, so push and let the shards run: a full local
 `bash run.sh` is optional. It replaced a `.githooks/pre-push` hook in Oct
@@ -446,7 +446,7 @@ fixture (a failed setup step fails the run), plants each violation in a copy,
 expects the check to fail, and expects a pass on a clean copy, the sync-waits
 ratchet included. Fixtures borrow Babel through `BABEL_STANDALONE` instead of
 copying `node_modules`. To cover a new rule, add a planter function and one
-line to its `ENTRIES` table. CI's `guardrails` job runs both.
+line to its `ENTRIES` table. CI's `kit / guardrails` and `kit / lint` jobs run both.
 
 **Pre-commit hook.** `githooks/pre-commit` runs `check-cache-bust.sh` and
 `check-no-sync-waits.sh` on every commit, worktrees included, so a missing
@@ -533,3 +533,4 @@ because the suite was already built for it (own server on a free port,
 own Chrome profile, no disk writes, no ordering between cases). Reach
 for a framework when you want something a framework actually gives you,
 like fixtures or sharding across machines.
+

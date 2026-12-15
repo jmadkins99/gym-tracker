@@ -11,7 +11,7 @@ This file holds only gym-tracker's own facts and where it differs.
 
 `main` is protected by the ruleset "protect main"
 (https://github.com/jmadkins99/gym-tracker/rules/25770859): merge only by
-squash, once the `test` check is green on a branch up to date with `main`.
+squash, once the `kit / test` check is green on a branch up to date with `main`.
 
 ## Screenshots
 
@@ -27,8 +27,10 @@ covers this app only; public-gym-app's cases live in its own `tests/`.
 
 ## CI
 
-On a branch push, `test` passes only if all four shards did. On the merge push
-to `main` the shards are skipped and `test` accepts that, since the ruleset
+`tests.yml` calls web-test-kit's shared workflow (`kit`). On a branch push,
+`kit / test` passes only if all four shards and the app's extra jobs
+(`guardrails`, `lint`) did. On the merge push
+to `main` they are skipped and `kit / test` accepts that, since the ruleset
 merges only an up-to-date green branch, and `deploy` publishes to GitHub Pages
 in about 30 seconds.
 
