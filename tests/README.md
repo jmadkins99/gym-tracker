@@ -446,7 +446,7 @@ fixture (a failed setup step fails the run), plants each violation in a copy,
 expects the check to fail, and expects a pass on a clean copy, the sync-waits
 ratchet included. Fixtures borrow Babel through `BABEL_STANDALONE` instead of
 copying `node_modules`. To cover a new rule, add a planter function and one
-line to its `ENTRIES` table. CI's `kit / guardrails` and `kit / lint` jobs run both.
+line to its `ENTRIES` table. CI's `kit / guardrails` job runs `check-utc-days.sh` (after the cache-bust, sync-waits and docs-only checks), and `kit / lint` runs `check-guardrails.sh` (after shellcheck, before the precompile check).
 
 **Pre-commit hook.** `githooks/pre-commit` runs `check-cache-bust.sh` and
 `check-no-sync-waits.sh` on every commit, worktrees included, so a missing
@@ -533,4 +533,3 @@ because the suite was already built for it (own server on a free port,
 own Chrome profile, no disk writes, no ordering between cases). Reach
 for a framework when you want something a framework actually gives you,
 like fixtures or sharding across machines.
-

@@ -3,7 +3,7 @@
 # violation in a temporary copy of the tree and expects the check to FAIL (and
 # to say why), then expects every check to PASS on a clean copy. A rule that
 # silently matches nothing is caught here, because its planted violation would
-# slip through. Runs in CI's guardrails job and by hand: `bash check-guardrails.sh`.
+# slip through. Runs in CI's `kit / lint` job and by hand: `bash check-guardrails.sh`.
 #
 # To add an entry (a new check, or a new rule in an existing check):
 #   1. write a planter, a function that edits the copy it is given (its first
