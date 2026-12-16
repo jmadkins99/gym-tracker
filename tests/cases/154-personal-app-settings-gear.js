@@ -20,11 +20,11 @@
 // and the second palette's check fails; drop fill="none" and the outline
 // check fails; add opacity: 0 to .settings-gear and the painted check fails.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, waitFor, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 
 const NOW = '2026-11-23T10:00:00-07:00';
 

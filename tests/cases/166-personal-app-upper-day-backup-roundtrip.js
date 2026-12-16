@@ -15,14 +15,14 @@
 // reorder is lost on the next reload.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckNames, bottomNav } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry, ex } = require('../lib/state');
 const { readHistoryCard } = require('../lib/history');
 const { exportBackup, importBackup } = require('../lib/backup');
-const { eq, ok } = require('../lib/assert');
-const { daysAgo } = require('../lib/clock');
+const { eq, ok } = require('web-test-kit/lib/assert');
+const { daysAgo } = require('web-test-kit/lib/clock');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const NOW = '2026-11-25T20:00:00-07:00';

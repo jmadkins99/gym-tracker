@@ -27,12 +27,12 @@
 // in getPreviousWorkout: (5) fails.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
-const { eq } = require('../lib/assert');
-const { daysAgo } = require('../lib/clock');
+const { eq } = require('web-test-kit/lib/assert');
+const { daysAgo } = require('web-test-kit/lib/clock');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 // A Monday, 20:00 Phoenix: the Schedule opens on Anterior, which has Lateral Raises.

@@ -21,13 +21,13 @@
 // migrateExerciseConfig. The version-bump half fails with JM Press back on.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, waitFor, tap, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckNames, activeName, goToCard, revealCard, logCard, todayWorkout, bottomNav } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { readHistoryCard } = require('../lib/history');
-const { eq, ok } = require('../lib/assert');
-const { daysAgo } = require('../lib/clock');
+const { eq, ok } = require('web-test-kit/lib/assert');
+const { daysAgo } = require('web-test-kit/lib/clock');
 const { ANTERIOR, POSTERIOR, UPPER } = require('../lib/program');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');

@@ -34,10 +34,10 @@
 // notices.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, waitForPageTime, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 const {
     ACTIVE, DEFAULT_NS, revealCard, logCard, activeName,
     selectDeckDay, startAnchors, todayWorkout, swipe,

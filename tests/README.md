@@ -46,9 +46,9 @@ for if a failure looks timing-dependent and you want to rule concurrency out.
 
 **JSX compiled once per run.** The app loads its scripts as `text/babel`, so
 every page load compiled all of them again in the browser (and parsed Babel's
-3 MB). Before the cases start, `run.sh` runs `lib/precompile.js`, which
-compiles them once with the options @babel/standalone itself uses, and
-`lib/server.js` (told by `TEST_COMPILED_DIR`) serves the compiled files and an
+3 MB). Before the cases start, the runner runs `lib/precompile.js` (`KIT_PRECOMPILE_SCRIPT`), which
+calls web-test-kit's `precompileApp` to compile them once with the options
+@babel/standalone itself uses, and the kit's `lib/server.js` (told by `TEST_COMPILED_DIR`) serves the compiled files and an
 `index.html` that loads them as plain scripts without Babel. Only what the
 tests load changes; the app on disk is untouched. A case that sets `flags` on
 its server, a case run by hand and `TEST_PRECOMPILE=0` all get the page as it
@@ -81,18 +81,16 @@ need its output, redirect it to a file instead.
 does not exist (a name with a path in it counts as missing), exits non-zero with a message before any case runs. Check the
 list it came from rather than unsetting it, unless you do mean a full run.
 
-**Runner self-test.** `bash check-runner.sh` runs `run.sh` as a whole process
-against the made-up cases in `selftest-cases/`, using `TEST_CASES_DIR` (the
-cases folder) and `TEST_OUT_DIR` (the last-run folder), which exist only for
-it. Because the runner deletes the output folder at the start of a run, an
-explicit `TEST_OUT_DIR` is refused unless it is missing, empty, or holds the
-`.runner-last-run` marker an earlier run wrote. CI's `guardrails` job runs it only when the branch changed a file it covers
-(`runner-changed.sh`: merge-base diff against `origin/main`, failing closed; checked by
-`check-runner-changed.sh`), while `check-precompile.js` runs on every push that is not docs-only.
-After changing `run.sh`, run `bash tests/check-runner.sh` (from the repo
-root). kanban's runner is a copy of this one: when you fix either `run.sh` or its
-self-test, check the same fix against the other and open a ticket if it is
-missing there.
+**Where the runner comes from.** The runner (`run.sh`), the machine-wide test
+lock, the runner self-test and the slot-Chrome helper come from
+[`web-test-kit`](https://github.com/jmadkins99/web-test-kit), pinned in
+`tests/package.json`. Never edit them under `node_modules`: fix them in the kit
+repo, tag a release and bump the pin here. `run.sh` here is a thin script that
+starts the kit's runner, and `test-kit.config.sh` holds gym-tracker's settings
+(lock name, 8 jobs, `America/Phoenix`, the JSX precompile script and the two
+guardrails a full run starts with: `check-cache-bust.sh` and
+`check-no-sync-waits.sh`). The kit's README documents the config file. Its CI
+runs the runner self-test, so this repo's CI does not.
 
 **Settings are checked first.** `TEST_SHARD` must be `i/n` in decimal with
 1 <= i <= n (`2/4`, not `1`, `0/4`, `5/4` or `1/08`), and `TEST_JOBS` a whole
@@ -130,7 +128,7 @@ idle calls `page.goto` itself with a comment saying why (none does today). A
 wait that times out names what it waited for.
 
 **Calendar days.** A case that compares calendar days pins the page clock with
-`setNow` (in `lib/clock.js`) to an instant after midnight UTC, such as
+`setNow` (web-test-kit's `lib/clock.js`) to an instant after midnight UTC, such as
 `2026-11-25T20:00:00-07:00` (20:00 in the harness's America/Phoenix zone),
 builds its dates from that instant with `daysAgo(now, n)`, and compares them
 with `localDate(iso)`. Never slice an ISO string to get a day: after 17:00
@@ -148,7 +146,9 @@ the filter. `TEST_CASES`, when set, replaces the filters, so they are not
 checked.
 
 First run installs the dependencies into `tests/node_modules`, and a later run
-installs again when `package.json` names a package that `node_modules` lacks
+installs again when the installed web-test-kit's version is not the tag
+pinned in `package.json`, or when `package.json` names a package that
+`node_modules` lacks
 (`tools/screens.js` doesn't install: it stops and says to run `cd tests && npm install`).
 Otherwise runs skip the install and just execute.
 
@@ -157,81 +157,10 @@ you can read the assertion error and stack trace inline.
 
 ### Machine-wide test lock
 
-Only one run at a time on the machine, across gym-tracker and kanban, so
-concurrent sessions stop slowing each other down. Full runs and pattern runs
-both take it; a run refused up front (bad `TEST_CASES`, a filter that matches nothing, bad `TEST_SHARD`, no
-cases matched, an unsafe `TEST_OUT_DIR`) never waits for it. kanban's `run.sh`
-copies this convention exactly, so change both together:
-
-- **Where:** a directory `machine-test-run.lock` in the user's temp folder,
-  found the same way in every session whatever `TMPDIR` a session sets: in Git
-  Bash on Windows `$LOCALAPPDATA/Temp` (through `cygpath`), otherwise `/tmp`.
-  `TEST_LOCK_FILE` overrides the path and `TEST_LOCK_TMP` stands in for
-  `/tmp`; only `check-runner.sh` sets them.
-- **Contents:** one file, `<lock>/info`, three `key=value` lines:
-  `repo=<repo folder name>`, `pid=<the runner's own $$>`,
-  `started=<epoch seconds>`.
-- **Taking it:** `mkdir <lock>`, then write `<lock>/info` through bash's
-  noclobber redirect (`set -C`), which creates it with `O_CREAT|O_EXCL`, so
-  two runs can never both win and the winner's `info` is written in the same
-  step. A bare `mkdir` is not enough: the uutils coreutils on Ubuntu 26.04
-  (CI's `ubuntu-latest`) exit 0 when another process made the folder a moment
-  earlier. The other claims below use `run.sh`'s `claim_dir`: `mkdir <dir>`,
-  then create `<dir>/.made` the same way. The per-case claims use it too.
-- **Held:** the run prints once which repo and pid hold it and since when,
-  then polls every `TEST_LOCK_POLL` seconds (default 2).
-- **Stale:** the holder's pid is gone (`kill -0` fails and `/proc/<pid>` is
-  missing), or `info` stays unreadable for 5 seconds. A run that read pid `P`
-  and `started` `S` from a stale lock claims that lock with
-  `claim_dir <lock>/takeover-P-S`. The claim sits inside the lock, so of all
-  the runs that saw the same stale lock only one gets it, and a run with an out
-  of date view only leaves its claim folder in a newer lock (it never removes
-  it, since by then that folder may be another run's claim). With the claim made,
-  it re-reads `info`, and only if it still says `P` and `S` and `P` is still
-  gone does it retire the lock, then go round the normal `claim_dir` again. For an
-  unreadable `info` the run first makes `<lock>/watch-<its pid>` and waits the 5
-  seconds; that folder still being there when it claims proves it is the same
-  lock, not a new one about to write its `info`.
-- **Retiring:** `mv -T <lock> <lock>.gone.<pid>.<random>`, one atomic rename,
-  then delete the moved copy (if the rename fails, as Windows can while a file
-  inside is open, `rm -rf <lock>`). Only the holder or the one run with the
-  claim ever retires a lock, and nothing removes a lock by path after a
-  separate check, so a lock another run has just taken is never removed. The
-  next run to take the lock deletes any `.gone.*` copy left behind.
-- **Old claims:** a run killed in the few milliseconds between claiming a
-  stale lock and retiring it leaves its claim folder behind. A claim older
-  than 60 seconds (its mtime) is stale, and the claim's next generation is
-  open: a run that finds `takeover-P-S` that old tries
-  `claim_dir <lock>/takeover-P-S.1`, then `.2` if that is old too, and so on.
-  The first generation it can't make that is younger than 60 seconds is a
-  takeover in progress: the run says so once and waits. No claim is ever moved
-  or deleted (they go with their lock when it is retired), so a fresh claim is
-  always respected, and only one of the runs that find a claim old makes the
-  next one.
-- **Release:** the `EXIT` trap retires the directory if `info` still names this
-  pid, on a normal end, a failure, Ctrl+C or kill. It also stops cases still in
-  flight, and an interrupted run first publishes the logs it has and a summary
-  marked `INTERRUPTED` into the last-run folder.
-
-The pid is bash's own `$$`, which in Git Bash is the MSYS pid, not the Windows
-one. Every runner is a Git Bash process, so they all see the same pids and
-`kill -0` works across them. A crash can leave a pid that an unrelated process
-later reuses. Delete the directory by hand only if a run waits on a holder
-that is not a test run.
-
-One window is left open, because a claim counts as dead by its age alone and
-nothing can tell a stalled run from a dead one. If a run stalls for more than
-60 seconds (stopped with `SIGSTOP`, or the machine slept) in the few
-milliseconds between re-reading `info` and the rename that retires the lock, a
-waiter can make the next claim, retire the stale lock and take the lock. The
-stalled run then resumes and renames that new, live lock away, and the next
-waiter can start a second suite alongside it.
-
-`check-runner.sh` covers the default path (both branches where they can run,
-inside its own temp folder, never the real lock, which it proves it left
-alone), waiting, reporting the holder, stale takeover (including several runs
-racing for one stale lock, with and without an old claim, an old claim and a
-fresh claim) and release on SIGTERM.
+Only one run at a time on the machine, across every web app that uses the kit,
+so concurrent sessions stop slowing each other down. The convention (where the
+lock lives, what it holds, stale takeover, release) is in the kit's README,
+under "The machine-wide test lock".
 
 ### Requirements
 
@@ -263,7 +192,7 @@ does not use would make the suite lie about what ships.
 ## CI
 
 `.github/workflows/tests.yml` runs the full suite on every branch push (docs-only ones skip it and still report green),
-split four ways with `TEST_SHARD`, and the "protect main" ruleset will not
+split four ways with `TEST_SHARD` by web-test-kit's shared workflow (the `kit` job), and the "protect main" ruleset will not
 merge a PR until that run is green on a branch that is up to date with
 `main`. That is the gate, so push and let the shards run: a full local
 `bash run.sh` is optional. It replaced a `.githooks/pre-push` hook in Oct
@@ -481,7 +410,7 @@ id has it removed.
 3. Construct the minimum state that exercises the behavior. Use the
    helpers in `lib/state.js` (`seedPersonalApp`, `seedExerciseConfig`,
    `workoutEntry`). If you need a new helper, add it there.
-4. Use `lib/assert.js` (`eq`, `ok`, `contains`) for assertions. Each
+4. Use web-test-kit's `lib/assert.js` (`eq`, `ok`, `contains`; `require('web-test-kit/lib/assert')`) for assertions. Each
    assertion takes a message string — write something specific so the
    failure output reads like a sentence ("default Weight (lbs) field
    should equal recent weight, not stale Day-1 PR bump").
@@ -506,7 +435,7 @@ If your test stays green when you sabotage the code, the test is
 asserting the wrong thing.
 
 **UTC-day check and guardrail self-test.** `bash check-utc-days.sh` scans app
-and test code (including the runner self-test cases) and fails on a workout
+and test code and fails on a workout
 `.date` sliced to ten characters, or `toISOString()` sliced to ten characters or
 split on `T`, naming each file and line. A chain split across lines (the next
 line starts with a dot) counts as one finding. A line that really means UTC
@@ -517,7 +446,7 @@ fixture (a failed setup step fails the run), plants each violation in a copy,
 expects the check to fail, and expects a pass on a clean copy, the sync-waits
 ratchet included. Fixtures borrow Babel through `BABEL_STANDALONE` instead of
 copying `node_modules`. To cover a new rule, add a planter function and one
-line to its `ENTRIES` table. CI's `guardrails` job runs both.
+line to its `ENTRIES` table. CI's `kit / guardrails` job runs `check-utc-days.sh` (after the cache-bust, sync-waits and docs-only checks), and `kit / lint` runs `check-guardrails.sh` (after shellcheck, before the precompile check).
 
 **Pre-commit hook.** `githooks/pre-commit` runs `check-cache-bust.sh` and
 `check-no-sync-waits.sh` on every commit, worktrees included, so a missing
@@ -528,7 +457,7 @@ The sync-waits ratchet accepts `allow-history-selector` and `allow-set-viewport`
 only on the line the flagged string or call starts on; a marker on a later line
 of a multiline call clears nothing.
 
-**Shellcheck.** `bash check-shellcheck.sh` lints every `*.sh` under `tests/` at
+**Shellcheck.** `bash node_modules/web-test-kit/check-shellcheck.sh` (from `tests/`) lints every `*.sh` under `tests/` at
 warning severity (errors and warnings fail; info and style notes do not). Fix a
 finding, or disable it on its own line with a comment giving the reason. CI
 has shellcheck; on a PC without it the check prints a skip line and passes.
@@ -538,33 +467,25 @@ has shellcheck; on a PC without it the check prints a skip line and passes.
 ```
 tests/
 ├── README.md          (you are here)
-├── package.json       (just puppeteer-core)
-├── run.sh             (the runner)
-├── check-runner.sh    (runner self-test; uses selftest-cases/)
-├── runner-changed.sh  (prints true/false: did the branch change a file check-runner.sh covers)
-├── check-runner-changed.sh (checks runner-changed.sh against git fixtures)
+├── package.json       (puppeteer-core, the vendored CDN libraries and web-test-kit)
+├── run.sh             (thin: starts web-test-kit's runner)
+├── test-kit.config.sh (gym-tracker's settings for the kit's runner)
 ├── check-utc-days.sh  (fails on a UTC slice used as a calendar day)
-├── check-shellcheck.sh (shellcheck at warning severity on every script here; skips if not installed)
 ├── check-guardrails.sh (shared guardrail self-test: plants violations)
 ├── check-cache-bust.sh (a changed asset needs a new ?v= in each HTML file that loads it)
 ├── check-no-sync-waits.sh (ratchet on added case lines: no synthetic .click(), fixed sleep, raw History selector or setViewport)
 ├── lib/
-│   ├── assert.js      (eq / ok / contains)
-│   ├── browser.js     (puppeteer launch + page helpers)
+│   ├── browser.js     (the kit's browser core with this app's settings, plus the workout-screen helpers)
 │   ├── cdn.js         (serves React, ReactDOM and Babel from node_modules, not unpkg)
-│   ├── clock.js       (setNow and calendar-day helpers: pins the page's clock)
 │   ├── deck.js        (driving the Workout swipe deck)
 │   ├── fakeFirestore.js (a shared fake `firebase`: in-memory cloud, call record, per-op resolve/reject/hold)
 │   ├── history.js     (driving the History deck)
 │   ├── paths.js       (where the app lives on disk)
+│   ├── precompile.js  (the runner's KIT_PRECOMPILE_SCRIPT: calls the kit's precompileApp on this app)
 │   ├── pill.js        (reads a PR pill's visible and exposed text)
-│   ├── server.js      (tiny static HTTP server)
-│   ├── slot-chrome.js (a run.sh slot's long-lived Chrome)
 │   └── state.js       (localStorage seed helpers)
 ├── tools/             (not tests: screens.js, the Screenshot check script, and its example module)
 ├── cases/             (each file is one test; runs independently)
-├── selftest-cases/    (fake cases for check-runner.sh: pass, fail, flaky)
-├── selftest-chrome-cases/ (real-Chrome cases for check-runner.sh: storage isolation, a crashed Chrome)
 └── fixtures/          (JSON blobs: a real backup export, josh-backup-2026-06-30.json)
 ```
 
@@ -579,7 +500,9 @@ That's useful when iterating on a single test.
 
 ## Screenshot script
 
-`tools/screens.js` serves the app on its own free port, seeds the `gym-local:`
+`tools/screens.js` is gym-tracker's hook (serving, seeding, the `gym-local:` guard)
+on web-test-kit's `lib/screens.js`, which walks the screens (hook documented in
+the kit's README). It serves the app on its own free port, seeds the `gym-local:`
 namespace, walks a list of screens and writes a phone (390x844, DPR 2) and a
 desktop (1280x900) PNG of each, printing every path. It stops its server and
 Chrome even when a screen fails, never touches real data, and does not take

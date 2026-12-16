@@ -22,11 +22,11 @@
 // (Workout / History), the day toggle, and the "n of m" counter.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
 const { HISTORY_SESSION, dateKey, historyGoTo } = require('../lib/history');
-const { eq, ok, contains } = require('../lib/assert');
+const { eq, ok, contains } = require('web-test-kit/lib/assert');
 const { POSTERIOR } = require('../lib/program');
 const {
     ACTIVE, DEFAULT_NS, revealCard, activeName, deckPosition, selectDeckDay, bottomNav,

@@ -8,10 +8,10 @@
 // Puppeteer selector, or as an ElementHandle; it waits for a target that
 // appears late, and a miss names what it was looking for.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, setNow, tap } = require('../lib/browser');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 
 (async () => {
     const server = await start({ root: PERSONAL_APP_ROOT });

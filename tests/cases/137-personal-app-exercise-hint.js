@@ -18,12 +18,12 @@
 // migrateExerciseConfig. The version-bump half fails with the hint gone.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, waitFor, tap, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, goToCard, revealCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
-const { eq, ok } = require('../lib/assert');
-const { daysAgo } = require('../lib/clock');
+const { eq, ok } = require('web-test-kit/lib/assert');
+const { daysAgo } = require('web-test-kit/lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';

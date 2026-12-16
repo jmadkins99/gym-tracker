@@ -10,12 +10,12 @@
 // saves, and verifies the Weekly view reflects the changes.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, tap, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { bottomNav } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { HISTORY_CARD, HISTORY_EDIT } = require('../lib/history');
-const { eq, ok, contains } = require('../lib/assert');
+const { eq, ok, contains } = require('web-test-kit/lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 

@@ -40,10 +40,10 @@
 // fails; stop carrying weightSeeded in the import and section 4 fails; key the
 // log documents on anything but `date` and section 1 fails.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 const { installFakeFirestore } = require('../lib/fakeFirestore');
 
 const NS = 'gym-local:';
