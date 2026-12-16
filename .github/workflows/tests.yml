@@ -64,7 +64,7 @@ jobs:
   kit:
     needs: changes
     if: ${{ !cancelled() }}
-    uses: jmadkins99/web-test-kit/.github/workflows/app-tests.yml@v0.5.0
+    uses: jmadkins99/web-test-kit/.github/workflows/app-tests.yml@v0.5.1
     with:
       skip-suite: ${{ needs.changes.outputs.docs_only == 'true' }}
       cache-bust: false
