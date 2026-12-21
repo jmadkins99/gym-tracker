@@ -191,7 +191,7 @@ does not use would make the suite lie about what ships.
 
 ## CI
 
-`.github/workflows/tests.yml` runs the full suite on every branch push (a docs-only one skips it and still reports green),
+`.github/workflows/tests.yml` runs the full suite on every branch push (a docs-only one, which only modifies existing Markdown files or files under `docs/`, the kit's default `docs-paths`, skips it and still reports green),
 split four ways with `TEST_SHARD` by web-test-kit's shared workflow (the `kit` job), and the "protect main" ruleset will not
 merge a PR until that run is green on a branch that is up to date with
 `main`. That is the gate, so push and let the shards run: a full local
