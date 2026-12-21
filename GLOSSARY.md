@@ -69,6 +69,20 @@ _Avoid_: Day card (a Day is a program day, not a date)
 A date with no session.
 _Avoid_: Off day, empty day
 
+### Sessions
+
+**Open session**:
+A session not yet submitted. A LOG on the same calendar day and day joins it.
+_Avoid_: Unsubmitted workout, in-progress day
+
+**Submit Day**:
+The tap that closes today's open session and shows its Day Breakdown.
+_Avoid_: Complete Day, finish
+
+**Auto-submit**:
+The app closing an open session on its own, the next time it is opened, once the session's calendar day has passed or 8 hours have gone by since its last LOG. It counts as if Submit Day had been tapped then: the session keeps its own date, and nothing on screen says it happened.
+_Avoid_: Auto-close, timeout
+
 ### Progression
 
 **PR increment**:

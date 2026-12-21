@@ -194,17 +194,6 @@
                     }
 
                     return repo.loadAll().then(({ workoutHistory: savedHistory, exerciseConfig: savedConfig }) => {
-                        if (savedHistory) {
-                            let history = savedHistory;
-                            // One-time: discard the abandoned assault bike `rounds` metric.
-                            const migrated = migrateAssaultBikeRoundsToIntensity(history);
-                            if (migrated.changed) {
-                                history = migrated.history;
-                                repo.saveHistory(history);
-                            }
-                            setWorkoutHistory(history);
-                        }
-
                         // Reconcile the loaded config against DEFAULT_EXERCISES
                         // (new exercises added/removed since it was saved).
                         const migratedConfig = migrateExerciseConfig(savedConfig);
@@ -214,6 +203,40 @@
                         } else if (savedConfig && savedConfig.exercises) {
                             setExercises(savedConfig.exercises);
                         }
+                        const loadedExercises = migratedConfig ? migratedConfig.exercises
+                            : (savedConfig && savedConfig.exercises) || DEFAULT_EXERCISES;
+                        // The saved rep ranges now, not at the next render: the
+                        // auto-submit below judges plateaus by them. Under the
+                        // legacy ReactDOM.render, setExercises above already
+                        // re-renders on the spot and sets them; this keeps that
+                        // true if the app moves to createRoot, which batches.
+                        setActiveExercises(loadedExercises);
+
+                        let history = savedHistory || [];
+                        let closedToday = false;
+                        if (savedHistory) {
+                            // One-time: discard the abandoned assault bike `rounds` metric.
+                            const migrated = migrateAssaultBikeRoundsToIntensity(history);
+                            if (migrated.changed) {
+                                history = migrated.history;
+                                repo.saveHistory(history);
+                            }
+                            // Close sessions left open past their date or the
+                            // gap; the foreground refresh below does the same.
+                            const closed = autoSubmitOpenSessions(history);
+                            if (closed) {
+                                history = closed.history;
+                                closedToday = closed.closedToday;
+                                repo.saveHistory(history);
+                            }
+                            setWorkoutHistory(history);
+                        }
+                        // Today's session closed on its own, so nothing of it
+                        // carries over: not a hand pick, nor an open card.
+                        if (closedToday) {
+                            todayOnlyStorage.remove('dayPick');
+                            clearStartTimes();
+                        }
 
                         // Cloud sync available but signed out: offer sign-in once
                         // (dismissible, never blocks the workout flow).
@@ -222,13 +245,9 @@
                             setShowSyncPrompt(true);
                         }
 
-                        const startDay = pickStartDay(savedHistory || []);
+                        const startDay = pickStartDay(history);
                         setActiveDayType(startDay);
-                        restoreOpenCard(
-                            startDay,
-                            migratedConfig ? migratedConfig.exercises
-                                : (savedConfig && savedConfig.exercises) || DEFAULT_EXERCISES,
-                            savedHistory || []);
+                        if (!closedToday) restoreOpenCard(startDay, loadedExercises, history);
 
                         setHydrated(true);
                     });
@@ -263,13 +282,35 @@
             // logged cards, the day lock, the start day) would stay on the date
             // the page was loaded until something else re-rendered it.
             const [today, setToday] = useState(() => new Date().toDateString());
+            // Bumped on every return to the foreground, for the auto-submit
+            // check below, which can fall due on the same date.
+            const [foregroundCount, setForegroundCount] = useState(0);
             useEffect(() => {
                 const onVisible = () => {
-                    if (document.visibilityState === 'visible') setToday(new Date().toDateString());
+                    if (document.visibilityState !== 'visible') return;
+                    setToday(new Date().toDateString());
+                    setForegroundCount(n => n + 1);
                 };
                 document.addEventListener('visibilitychange', onVisible);
                 return () => document.removeEventListener('visibilitychange', onVisible);
             }, []);
+
+            // Auto-submit on return to the foreground, as the load does. When
+            // today's session is among those closed, the deck lets go of it
+            // the way Submit Day leaves it, without the Day Breakdown.
+            useEffect(() => {
+                if (!hydrated || foregroundCount === 0) return;
+                const closed = autoSubmitOpenSessions(workoutHistory);
+                if (!closed) return;
+                setWorkoutHistory(closed.history);
+                window.repo.saveHistory(closed.history);
+                if (!closed.closedToday) return;
+                setLoggedExercises({});
+                setWorkoutData({});
+                clearStartTimes();
+                todayOnlyStorage.remove('dayPick');
+                showDay(getDefaultDayType(closed.history), true);
+            }, [hydrated, foregroundCount]);
 
             // Restore logged state and workout data from today's unsubmitted workout
             useEffect(() => {
@@ -931,89 +972,7 @@
                     return;
                 }
 
-                // Submission is not a condition on either history walk below:
-                // a day that was logged and never submitted is still a session
-                // that happened, and plateau busting reads the same history the
-                // PR badges do (see getPreviousExerciseForPR in plateauLogic).
-                // The day being submitted right now is excluded by date — it is
-                // the thing being judged, not a precedent for itself.
-                const findPreviousValidExercise = (exerciseId) => {
-                    const previousWorkouts = workoutHistory
-                        .filter(w => w.date !== todayWorkout.date)
-                        .sort((a, b) => new Date(b.date) - new Date(a.date))
-                        .slice(0, 5);
-
-                    for (const workout of previousWorkouts) {
-                        const exercise = workout.exercises.find(e => e.id === exerciseId);
-                        if (exercise && exercise.reps && exercise.reps !== 'NA' &&
-                            (exercise.type === 'bodyweight' || (exercise.weight && exercise.weight !== 'NA'))) {
-                            return exercise;
-                        }
-                    }
-                    return null;
-                };
-
-                const plateauBusters = [];
-                console.log('[completeDay] Checking for plateau busters in:', todayWorkout);
-                todayWorkout.exercises.forEach(exercise => {
-                    if ((exercise.type === 'standard' || exercise.type === 'bodyweight') && exercise.reps && exercise.reps !== 'NA') {
-                        const reps = parseInt(exercise.reps, 10);
-                        console.log('[completeDay] Exercise:', exercise.name, 'Reps:', reps);
-
-                        if (isNaN(reps)) return;
-                        // No rep range, so nothing to fall below or fall short of.
-                        if (exercise.type === 'standard' && exercise.noRange === true) return;
-
-                        const startReps = exercise.type === 'standard'
-                            ? parseInt(getStandardRepStart(exercise.id), 10) : 4;
-                        const topReps = exercise.type === 'standard'
-                            ? getStandardRepRange(exercise.id).max : 6;
-
-                        if (reps < startReps) {
-                            console.log('[completeDay] PLATEAU BUSTER (below start reps) detected for:', exercise.name);
-                            plateauBusters.push(exercise.id);
-                            return;
-                        }
-
-                        if (reps >= startReps && reps < topReps) {
-                            const previousWorkoutWithPlateau = workoutHistory
-                                .filter(w => {
-                                    if (w.date === todayWorkout.date) return false;
-                                    const ex = w.exercises.find(e => e.id === exercise.id);
-                                    return ex && ex.reps && ex.reps !== 'NA';
-                                })
-                                .sort((a, b) => new Date(b.date) - new Date(a.date))[0];
-
-                            if (previousWorkoutWithPlateau?.plateauBusters?.includes(exercise.id)) {
-                                console.log('[completeDay] Already in plateau buster recovery, skipping chain for:', exercise.name);
-                                return;
-                            }
-
-                            const previousExercise = findPreviousValidExercise(exercise.id);
-
-                            if (previousExercise) {
-                                const previousReps = parseInt(previousExercise.reps, 10) || 0;
-
-                                if (exercise.type === 'bodyweight') {
-                                    if (reps <= previousReps) {
-                                        console.log('[completeDay] PLATEAU BUSTER (bodyweight below top, no rep improvement) detected for:', exercise.name);
-                                        plateauBusters.push(exercise.id);
-                                    }
-                                    return;
-                                }
-
-                                const currentWeight = parseFloat(exercise.weight) || 0;
-                                const previousWeight = parseFloat(previousExercise.weight) || 0;
-
-                                if (currentWeight <= previousWeight && reps <= previousReps) {
-                                    console.log('[completeDay] PLATEAU BUSTER (below top, no progress) detected for:', exercise.name);
-                                    plateauBusters.push(exercise.id);
-                                }
-                            }
-                        }
-                    }
-                });
-                console.log('[completeDay] Total plateau busters:', plateauBusters);
+                const plateauBusters = getPlateauBusters(todayWorkout, workoutHistory);
 
                 const updatedHistory = workoutHistory.map(w => {
                     if (w === todayWorkout) {
