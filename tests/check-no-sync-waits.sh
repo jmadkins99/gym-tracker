@@ -48,12 +48,13 @@ if [ ! -d "$BABEL_STANDALONE" ]; then
     (cd tests && npm install --silent --no-audit --no-fund) >&2 ||
         { echo "no-sync-waits: could not install tests/node_modules; FAIL"; exit 1; }
 fi
-BASE="$BASE" node - <<'JS'
+BASE="$BASE" BASE_REF="$BASE_REF" node - <<'JS'
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const B = require(process.env.BABEL_STANDALONE);
 const traverse = B.packages.traverse.default || B.packages.traverse;
 const BASE = process.env.BASE;
+const BASE_REF = process.env.BASE_REF;
 const PATHSPEC = 'tests/cases/*.js';
 
 function git(...args) {
@@ -168,6 +169,7 @@ for (const [file, lines] of added) {
         if (hit) { console.log(`no-sync-waits: ${file}:${f.line}: ${f.what}`); fail = true; }
     }
 }
-if (!fail) console.log('no-sync-waits: OK (no added DOM .click(), fixed sleep, History selector or direct setViewport in tests/cases)');
+if (fail) console.log(`no-sync-waits: compared against ${BASE_REF}; if the flagged lines look unrelated to your change, run \`git fetch\` first (a stale ${BASE_REF} flags lines the change never touched)`);
+else console.log('no-sync-waits: OK (no added DOM .click(), fixed sleep, History selector or direct setViewport in tests/cases)');
 process.exit(fail ? 1 : 0);
 JS
