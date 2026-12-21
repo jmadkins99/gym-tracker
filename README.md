@@ -12,9 +12,11 @@ Client counterpart: [public-gym-app](https://github.com/jmadkins99/public-gym-ap
   History.
 - **Day**: the app opens on the opposite of your last Anterior or Posterior
   workout (Anterior if there's none). Settings → Day switches it until
-  midnight, and the first LOG locks it until Submit Day.
+  midnight, and the first LOG locks it until the session closes.
 - **Logging**: one card per exercise, pre-filled from last session; LOG saves
-  each exercise, Submit Day closes the day.
+  each exercise, Submit Day closes the session. A session left open closes
+  on its own (auto-submit) at the next open after midnight, or 8 hours after
+  its last LOG.
 - **Reps dropdown**: each exercise's rep range (default 4–6, editable in
   Settings → Manage Exercises), offered from one below min reps up to max reps.
   The bottom value is a failed set and never counts as a PR.

@@ -102,7 +102,7 @@
 
         // The day today's open session is on, or null. A session is written at
         // the first LOG and stamped with its day then, so from that moment
-        // until Submit Day closes it the day is fixed: the Settings toggle
+        // until Submit Day or an auto-submit closes it the day is fixed: the Settings toggle
         // locks on it. A submitted session locks nothing, and a LOG after it
         // starts a new session that locks on its own day. Only a current
         // PROGRAM_DAYS day counts; a session on a retired day (the switchover

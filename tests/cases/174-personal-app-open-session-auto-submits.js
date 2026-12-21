@@ -53,7 +53,7 @@ const { seedPersonalApp, workoutEntry, ex } = require('../lib/state');
 const { daysAgo, localDate, backgroundFor } = require('../lib/clock');
 const { readHistoryCard } = require('../lib/history');
 const { exportBackup, importBackup } = require('../lib/backup');
-const { ANTERIOR } = require('../lib/program');
+const { ANTERIOR, POSTERIOR } = require('../lib/program');
 const { eq, ok } = require('../lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
@@ -223,11 +223,11 @@ async function noErrors(opened, label) {
         ok(await goToCardAndLog(page, FLIES_NAME), 'C2: Chest Flies logged at 20:05');
         eq(brief(await sessions(page))[0], ['2026-11-23', 'anterior-2', false], 'C2: a new open session');
         await backgroundFor(page, 5 * HOUR);
-        await waitFor(page, 'the deck to roll over to Posterior', (sel) => {
+        await waitFor(page, 'the deck to roll over to Posterior', (sel, first) => {
             const slot = document.querySelector(sel);
             const el = slot && (slot.querySelector('.card-open-name') || slot.querySelector('.card-name'));
-            return !!el && el.textContent.trim() === 'Recline Curls';
-        }, ACTIVE);
+            return !!el && el.textContent.trim() === first;
+        }, ACTIVE, POSTERIOR[0]);
         await waitFor(page, 'every session to be saved submitted', (ns) =>
             JSON.parse(localStorage.getItem(ns + 'gymWorkoutHistory') || '[]').every((w) => w.submitted), NS);
         eq(brief(await sessions(page)), [

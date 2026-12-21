@@ -194,6 +194,21 @@
                     }
 
                     return repo.loadAll().then(({ workoutHistory: savedHistory, exerciseConfig: savedConfig }) => {
+                        // Reconcile the loaded config against DEFAULT_EXERCISES
+                        // (new exercises added/removed since it was saved).
+                        const migratedConfig = migrateExerciseConfig(savedConfig);
+                        if (migratedConfig) {
+                            setExercises(migratedConfig.exercises);
+                            repo.saveExerciseConfig(migratedConfig);
+                        } else if (savedConfig && savedConfig.exercises) {
+                            setExercises(savedConfig.exercises);
+                        }
+                        const loadedExercises = migratedConfig ? migratedConfig.exercises
+                            : (savedConfig && savedConfig.exercises) || DEFAULT_EXERCISES;
+                        // The saved rep ranges now, not at the next render: the
+                        // auto-submit below judges plateaus by them.
+                        setActiveExercises(loadedExercises);
+
                         let history = savedHistory || [];
                         let closedToday = false;
                         if (savedHistory) {
@@ -220,16 +235,6 @@
                             clearStartTimes();
                         }
 
-                        // Reconcile the loaded config against DEFAULT_EXERCISES
-                        // (new exercises added/removed since it was saved).
-                        const migratedConfig = migrateExerciseConfig(savedConfig);
-                        if (migratedConfig) {
-                            setExercises(migratedConfig.exercises);
-                            repo.saveExerciseConfig(migratedConfig);
-                        } else if (savedConfig && savedConfig.exercises) {
-                            setExercises(savedConfig.exercises);
-                        }
-
                         // Cloud sync available but signed out: offer sign-in once
                         // (dismissible, never blocks the workout flow).
                         if (window.FIREBASE_READY && repo.mode === 'local' &&
@@ -239,11 +244,7 @@
 
                         const startDay = pickStartDay(history);
                         setActiveDayType(startDay);
-                        if (!closedToday) restoreOpenCard(
-                            startDay,
-                            migratedConfig ? migratedConfig.exercises
-                                : (savedConfig && savedConfig.exercises) || DEFAULT_EXERCISES,
-                            history);
+                        if (!closedToday) restoreOpenCard(startDay, loadedExercises, history);
 
                         setHydrated(true);
                     });
