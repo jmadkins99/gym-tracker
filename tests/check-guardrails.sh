@@ -118,6 +118,8 @@ ENTRIES=(
     'direct setViewport in an added case line|check-no-sync-waits.sh|direct setViewport|plant_set_viewport'
     'allow-set-viewport on another line of a multiline call|check-no-sync-waits.sh|direct setViewport|plant_set_viewport_marker_elsewhere'
     'allow-history-selector on another line of a multiline template|check-no-sync-waits.sh|155-personal-app-history-deck.js:|plant_history_selector_marker_elsewhere'
+    'flagged ratchet run names the base it compared against|check-no-sync-waits.sh|compared against origin/main|plant_set_viewport'
+    'flagged ratchet run suggests git fetch for unrelated lines|check-no-sync-waits.sh|git fetch|plant_set_viewport'
 )
 
 # Planted escapes that a check must ACCEPT (it passes): <label>|<check>|<planter>
