@@ -191,7 +191,7 @@ does not use would make the suite lie about what ships.
 
 ## CI
 
-`.github/workflows/tests.yml` runs the full suite on every branch push (docs-only ones skip it and still report green),
+`.github/workflows/tests.yml` runs the full suite on every branch push (a docs-only one skips it and still reports green),
 split four ways with `TEST_SHARD` by web-test-kit's shared workflow (the `kit` job), and the "protect main" ruleset will not
 merge a PR until that run is green on a branch that is up to date with
 `main`. That is the gate, so push and let the shards run: a full local
@@ -446,7 +446,7 @@ fixture (a failed setup step fails the run), plants each violation in a copy,
 expects the check to fail, and expects a pass on a clean copy, the sync-waits
 ratchet included. Fixtures borrow Babel through `BABEL_STANDALONE` instead of
 copying `node_modules`. To cover a new rule, add a planter function and one
-line to its `ENTRIES` table. CI's `kit / guardrails` job runs `check-utc-days.sh` (after the cache-bust, sync-waits and docs-only checks), and `kit / lint` runs `check-guardrails.sh` (after shellcheck, before the precompile check).
+line to its `ENTRIES` table. CI's `kit / guardrails` job runs `check-utc-days.sh` (after the cache-bust and sync-waits checks), and `kit / lint` runs `check-guardrails.sh` (after shellcheck, before the precompile check).
 
 **Pre-commit hook.** `githooks/pre-commit` runs `check-cache-bust.sh` and
 `check-no-sync-waits.sh` on every commit, worktrees included, so a missing

@@ -29,48 +29,22 @@ permissions:
   contents: read
 
 jobs:
-  # Decides whether the push changed only existing Markdown files no case reads
-  # (tests/docs-only.sh). The kit's jobs still run and succeed on such a push,
-  # with every step but a log line gated on skip-suite, so the required
-  # `kit / test` check reports success. A job-level skip would not, and
-  # `paths-ignore` would stop the check reporting at all. Needs the whole
-  # history for the merge-base diff. Fails closed (a failed or empty diff runs
-  # the suite). Skipped on the merge push to main, like the shards.
-  changes:
-    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-    runs-on: ubuntu-latest
-    outputs:
-      docs_only: ${{ steps.docs.outputs.docs_only }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - name: Is the push docs-only?
-        id: docs
-        run: |
-          docs_only=$(bash tests/docs-only.sh)
-          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
-          echo "docs-only: $docs_only"
-
   # The kit's shared workflow (web-test-kit's app-tests.yml) runs the four
   # shards, the extra jobs below and the `kit / test` gate, the one check the
-  # "protect main" ruleset requires. A docs-only push (`changes`) passes
-  # skip-suite, so the shards and extra jobs only echo and `kit / test` still
-  # reports green. Everything is skipped on the merge push to main, which the
-  # gate accepts. `!cancelled()` keeps this job running when `changes` is
-  # skipped on that push (a skipped need would skip it too); a failed
-  # `changes` leaves skip-suite false, so the suite runs. cache-bust is off:
-  # tests/check-cache-bust.sh does the per-asset check in the guardrails job.
+  # "protect main" ruleset requires. Its own `changes` job decides whether the
+  # push changed only existing files matching docs-paths (the default,
+  # `*.md docs/*`: no case or guardrail reads one); when so, the shards and
+  # extra jobs only echo and `kit / test` still reports green. Everything is
+  # skipped on the merge push to main, which the gate accepts. cache-bust is
+  # off: tests/check-cache-bust.sh does the per-asset check in the guardrails
+  # job.
   kit:
-    needs: changes
-    if: ${{ !cancelled() }}
-    uses: jmadkins99/web-test-kit/.github/workflows/app-tests.yml@v0.5.1
+    uses: jmadkins99/web-test-kit/.github/workflows/app-tests.yml@v0.7.0
     with:
-      skip-suite: ${{ needs.changes.outputs.docs_only == 'true' }}
       cache-bust: false
       extra-jobs: >-
         [
-        {"name": "guardrails", "run": "bash tests/check-docs-only.sh\nbash tests/check-cache-bust.sh\nbash tests/check-no-sync-waits.sh\nbash tests/check-utc-days.sh"},
+        {"name": "guardrails", "run": "bash tests/check-cache-bust.sh\nbash tests/check-no-sync-waits.sh\nbash tests/check-utc-days.sh"},
         {"name": "lint", "run": "cd tests && npm install --silent --no-audit --no-fund && bash node_modules/web-test-kit/check-shellcheck.sh && cd .. && bash tests/check-guardrails.sh && node tests/node_modules/web-test-kit/check-precompile.js ."}
         ]
 
