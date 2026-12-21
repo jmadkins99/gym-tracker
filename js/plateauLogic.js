@@ -942,3 +942,73 @@
 
             return { topSet };
         }
+
+        // Which of a session's exercises start a plateau-buster cycle, judged
+        // the moment the session is closed: by Submit Day, or by an
+        // auto-submit that may run days later. Only sessions dated before it
+        // count as precedent, so a session closed late is judged as of its
+        // own date and never against one logged after it. Submission is not a
+        // condition: a day that was logged and never submitted is still a
+        // session that happened, and plateau busting reads the same history
+        // the PR badges do (see getPreviousExerciseForPR).
+        function getPlateauBusters(session, workoutHistory) {
+            const sessionMs = new Date(session.date).getTime();
+            const earlier = workoutHistory
+                .filter(w => w !== session && new Date(w.date).getTime() < sessionMs)
+                .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            const findPreviousValidExercise = (exerciseId) => {
+                for (const workout of earlier.slice(0, 5)) {
+                    const exercise = workout.exercises.find(e => e.id === exerciseId);
+                    if (exercise && exercise.reps && exercise.reps !== 'NA' &&
+                        (exercise.type === 'bodyweight' || (exercise.weight && exercise.weight !== 'NA'))) {
+                        return exercise;
+                    }
+                }
+                return null;
+            };
+
+            const plateauBusters = [];
+            session.exercises.forEach(exercise => {
+                if ((exercise.type !== 'standard' && exercise.type !== 'bodyweight') || !exercise.reps || exercise.reps === 'NA') return;
+
+                const reps = parseInt(exercise.reps, 10);
+                if (isNaN(reps)) return;
+                // No rep range, so nothing to fall below or fall short of.
+                if (exercise.type === 'standard' && exercise.noRange === true) return;
+
+                const startReps = exercise.type === 'standard'
+                    ? parseInt(getStandardRepStart(exercise.id), 10) : 4;
+                const topReps = exercise.type === 'standard'
+                    ? getStandardRepRange(exercise.id).max : 6;
+
+                if (reps < startReps) {
+                    plateauBusters.push(exercise.id);
+                    return;
+                }
+                if (reps >= topReps) return;
+
+                const previousWorkoutWithPlateau = earlier.find(w => {
+                    const ex = w.exercises.find(e => e.id === exercise.id);
+                    return ex && ex.reps && ex.reps !== 'NA';
+                });
+                // Already in plateau-buster recovery, so no new cycle.
+                if (previousWorkoutWithPlateau?.plateauBusters?.includes(exercise.id)) return;
+
+                const previousExercise = findPreviousValidExercise(exercise.id);
+                if (!previousExercise) return;
+                const previousReps = parseInt(previousExercise.reps, 10) || 0;
+
+                if (exercise.type === 'bodyweight') {
+                    if (reps <= previousReps) plateauBusters.push(exercise.id);
+                    return;
+                }
+
+                const currentWeight = parseFloat(exercise.weight) || 0;
+                const previousWeight = parseFloat(previousExercise.weight) || 0;
+                if (currentWeight <= previousWeight && reps <= previousReps) {
+                    plateauBusters.push(exercise.id);
+                }
+            });
+            return plateauBusters;
+        }

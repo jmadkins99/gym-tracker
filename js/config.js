@@ -5,6 +5,11 @@
         const SIMPLE_PR_TRACKING = true;
         const ADVANCED_PR_TRACKING = false;
 
+        // Auto-submit (#116): an open session is closed on the next load or
+        // return to the foreground once this long has passed since its last
+        // LOG, even on the same date (see autoSubmitOpenSessions in utils.js).
+        const AUTO_SUBMIT_GAP_HOURS = 8;
+
         // Streaks: Counts
         // consecutive improvements — sessions that moved a lift forward, not
         // counting the baseline you improved from — and shows a gold-outline PR pill

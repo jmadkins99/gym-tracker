@@ -127,6 +127,40 @@
             return getLockedDayType(history, date) || PROGRAM_SCHEDULE[date.getDay()];
         }
 
+        // Auto-submit (#116): close every open session whose calendar day has
+        // passed, or whose last LOG is AUTO_SUBMIT_GAP_HOURS old, as if Submit
+        // Day had been tapped then. Each keeps its own date and rows; only
+        // `submitted` and `plateauBusters` change, and no field is added. They
+        // close oldest first, so each one's plateau check reads the sessions
+        // already closed before it. A session with no `loggedAt` on any row
+        // (older data) has no last LOG to measure, so only its date closes it.
+        //
+        // Returns null when nothing qualifies, otherwise the new history and
+        // whether today's session was among those closed (the deck then has
+        // to let go of it, as after Submit Day).
+        function autoSubmitOpenSessions(history, now = new Date()) {
+            const today = now.toDateString();
+            const gapMs = AUTO_SUBMIT_GAP_HOURS * 60 * 60 * 1000;
+            const gapPassed = (w) => {
+                const stamps = (w.exercises || [])
+                    .map(e => new Date(e.loggedAt).getTime())
+                    .filter(ms => !isNaN(ms));
+                return stamps.length > 0 && now.getTime() - Math.max(...stamps) >= gapMs;
+            };
+            const isToday = (w) => new Date(w.date).toDateString() === today;
+            const due = history
+                .filter(w => !w.submitted && (!isToday(w) || gapPassed(w)))
+                .sort((a, b) => new Date(a.date) - new Date(b.date));
+            if (due.length === 0) return null;
+
+            let next = history;
+            for (const session of due) {
+                const plateauBusters = getPlateauBusters(session, next);
+                next = next.map(w => w === session ? { ...w, submitted: true, plateauBusters } : w);
+            }
+            return { history: next, closedToday: due.some(isToday) };
+        }
+
         // Human label for a stored workout's `day`, across every split this app
         // has shipped. Pre-Feb-2026 workouts used numeric day indexes whose
         // meaning depended on the split in force at the time, so those need the
