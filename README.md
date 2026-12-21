@@ -15,8 +15,8 @@ Client counterpart: [public-gym-app](https://github.com/jmadkins99/public-gym-ap
   midnight, and the first LOG locks it until the session closes.
 - **Logging**: one card per exercise, pre-filled from last session; LOG saves
   each exercise, Submit Day closes the session. A session left open closes
-  on its own (auto-submit) at the next open after midnight, or 8 hours after
-  its last LOG.
+  on its own (auto-submit) the next time the app is opened or brought back,
+  once its day has passed or 8 hours have gone by since its last LOG.
 - **Reps dropdown**: each exercise's rep range (default 4–6, editable in
   Settings → Manage Exercises), offered from one below min reps up to max reps.
   The bottom value is a failed set and never counts as a PR.
