@@ -1,7 +1,7 @@
-# CI/CD: the headless suite, split across four machines, then a deploy to
+# CI/CD: the headless suite, split across eight machines, then a deploy to
 # GitHub Pages on main.
 # GitLab equivalent: a .gitlab-ci.yml with `stages: [test, deploy]`, a test
-# job using `parallel: 4`, and a `pages` job limited to the default branch.
+# job using `parallel: 8`, and a `pages` job limited to the default branch.
 #
 # The suite runs on branches, not on the merge to main. The "protect main"
 # ruleset only lets a PR merge when its branch is up to date with main and
@@ -29,7 +29,7 @@ permissions:
   contents: read
 
 jobs:
-  # The kit's shared workflow (web-test-kit's app-tests.yml) runs the four
+  # The kit's shared workflow (web-test-kit's app-tests.yml) runs the eight
   # shards, the extra jobs below and the `kit / test` gate, the one check the
   # "protect main" ruleset requires. Its own `changes` job decides whether the
   # push changed only existing files matching docs-paths (the default,
@@ -41,6 +41,7 @@ jobs:
   kit:
     uses: jmadkins99/web-test-kit/.github/workflows/app-tests.yml@v0.7.0
     with:
+      shards: '[1, 2, 3, 4, 5, 6, 7, 8]' # add a number here to split further
       cache-bust: false
       extra-jobs: >-
         [

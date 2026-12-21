@@ -18,7 +18,7 @@ bash run.sh                # everything
 bash run.sh 50             # just case 50
 bash run.sh personal-app   # just the personal-app cases
 TEST_JOBS=1 bash run.sh 50 # one at a time (see below)
-TEST_SHARD=2/4 bash run.sh # every 4th case from the 2nd: one of CI's four slices
+TEST_SHARD=2/8 bash run.sh # every 8th case from the 2nd: one of CI's eight slices
 ```
 
 Cases run **8 at a time**, one per job slot, and each slot keeps **one
@@ -192,7 +192,7 @@ does not use would make the suite lie about what ships.
 ## CI
 
 `.github/workflows/tests.yml` runs the full suite on every branch push (a docs-only one, which only modifies existing Markdown files or files under `docs/`, the kit's default `docs-paths`, skips it and still reports green),
-split four ways with `TEST_SHARD` by web-test-kit's shared workflow (the `kit` job), and the "protect main" ruleset will not
+split eight ways with `TEST_SHARD` by web-test-kit's shared workflow (the `kit` job), and the "protect main" ruleset will not
 merge a PR until that run is green on a branch that is up to date with
 `main`. That is the gate, so push and let the shards run: a full local
 `bash run.sh` is optional. It replaced a `.githooks/pre-push` hook in Oct

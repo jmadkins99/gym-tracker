@@ -28,7 +28,7 @@ covers this app only; public-gym-app's cases live in its own `tests/`.
 ## CI
 
 `tests.yml` calls web-test-kit's shared workflow (`kit`). On a branch push,
-`kit / test` passes only if all four shards and the app's extra jobs
+`kit / test` passes only if all eight shards and the app's extra jobs
 (`guardrails`, `lint`) did. On the merge push
 to `main` they are skipped and `kit / test` accepts that, since the ruleset
 merges only an up-to-date green branch, and `deploy` publishes to GitHub Pages
