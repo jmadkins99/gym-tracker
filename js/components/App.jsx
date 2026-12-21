@@ -206,7 +206,10 @@
                         const loadedExercises = migratedConfig ? migratedConfig.exercises
                             : (savedConfig && savedConfig.exercises) || DEFAULT_EXERCISES;
                         // The saved rep ranges now, not at the next render: the
-                        // auto-submit below judges plateaus by them.
+                        // auto-submit below judges plateaus by them. Under the
+                        // legacy ReactDOM.render, setExercises above already
+                        // re-renders on the spot and sets them; this keeps that
+                        // true if the app moves to createRoot, which batches.
                         setActiveExercises(loadedExercises);
 
                         let history = savedHistory || [];

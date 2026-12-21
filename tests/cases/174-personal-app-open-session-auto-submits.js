@@ -44,12 +44,17 @@
 // E. Old rows with no `loggedAt` stamps. Loaded at 23:00: today's unstamped
 //    open session has no last LOG to measure, so it stays open; yesterday's
 //    unstamped one is closed by its date. No console errors.
+//
+// F. Saved rep ranges, on load. Chest Flies is saved at 7 to 8 reps, and
+//    yesterday's open session, its first, did 110 x 5. Under the saved range
+//    5 is below the start of 7, so it is a buster; under the default range
+//    (start 4) it would not be. Auto-submit on load must see the saved range.
 
 const path = require('path');
 const { start } = require('../lib/server');
 const { launch, attachConsole, readDayToggle, setNow, gotoApp, reloadApp, waitFor } = require('../lib/browser');
 const { ACTIVE, goToCard, goToCardAndLog, bottomNav } = require('../lib/deck');
-const { seedPersonalApp, workoutEntry, ex } = require('../lib/state');
+const { seedPersonalApp, seedExerciseConfig, workoutEntry, ex } = require('../lib/state');
 const { daysAgo, localDate, backgroundFor } = require('../lib/clock');
 const { readHistoryCard } = require('../lib/history');
 const { exportBackup, importBackup } = require('../lib/backup');
@@ -99,7 +104,7 @@ const breakdownShown = (page) => page.evaluate(() =>
     Array.from(document.querySelectorAll('.modal .modal-title'))
         .some((t) => /Day Breakdown\s*$/.test(t.textContent)));
 
-async function openPage(browser, url, now, history) {
+async function openPage(browser, url, now, history, overrides) {
     const page = await browser.newPage();
     const errors = attachConsole(page);
     const alerts = [];
@@ -107,6 +112,7 @@ async function openPage(browser, url, now, history) {
     await setNow(page, now);
     await gotoApp(page, url, 'seed');
     await seedPersonalApp(page, { workoutHistory: history });
+    if (overrides) await seedExerciseConfig(page, { overrides });
     await page.evaluate((ns) =>
         localStorage.setItem(ns + 'lastBackupReminder', String(Date.now())), NS);
     await reloadApp(page);
@@ -265,6 +271,17 @@ async function noErrors(opened, label) {
             ['2026-11-22', 'anterior-2', true],
         ], 'E: today\'s unstamped session stays open; yesterday\'s closes by its date');
         await noErrors(e, 'E');
+        await page.close();
+
+        // ============ F. Saved rep ranges ==================================
+        const NOW_F = '2026-11-23T18:00:00-07:00';
+        const ONLY = session(NOW_F, 1, 19, 'upper-2', '110', '5', false);
+        const f = await openPage(browser, url, NOW_F, [ONLY], { [FLIES]: { repMin: 7, repMax: 8 } });
+        page = f.page;
+        eq(await sessions(page), [
+            { date: ONLY.date, type: 'upper-2', submitted: true, busters: [FLIES] },
+        ], 'F: 5 reps is below the saved start of 7, so a buster');
+        await noErrors(f, 'F');
         await page.close();
 
         console.log('PASS: open sessions auto-submit past their date or 8 hours after the last LOG, on load and on foreground.');
