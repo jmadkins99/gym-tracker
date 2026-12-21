@@ -3,7 +3,7 @@
 # violation in a temporary copy of the tree and expects the check to FAIL (and
 # to say why), then expects every check to PASS on a clean copy. A rule that
 # silently matches nothing is caught here, because its planted violation would
-# slip through. Runs in CI's guardrails job and by hand: `bash check-guardrails.sh`.
+# slip through. Runs in CI's `kit / lint` job and by hand: `bash check-guardrails.sh`.
 #
 # To add an entry (a new check, or a new rule in an existing check):
 #   1. write a planter, a function that edits the copy it is given (its first
@@ -61,12 +61,6 @@ plant_utc_split_chain() {
     plant_append "$1" js/utils.js "const planted = new Date().toISOString()" &&
     plant_append "$1" js/utils.js "    .split('T')[0];"
 }
-plant_utc_selftest_case() {
-    plant_append "$1" tests/selftest-cases/01-pass.js "const planted = String(w.date).slice(0, 10);"
-}
-plant_shellcheck_cd() {
-    plant_append "$1" tests/run.sh 'cd /nonexistent-planted-dir'
-}
 
 # The sync-waits ratchet diffs against origin/main, so its planters first turn
 # the clean copy into a git repo whose origin/main is that copy, then plant.
@@ -119,8 +113,6 @@ ENTRIES=(
     'utc-ok marker with no reason|check-utc-days.sh|has no reason|plant_utc_marker_no_reason'
     "utc-ok marker inside a string|check-utc-days.sh|js/utils.js:|plant_utc_marker_in_string"
     "toISOString() and .split('T') on separate lines|check-utc-days.sh|js/utils.js:|plant_utc_split_chain"
-    'UTC slice in a runner self-test case|check-utc-days.sh|selftest-cases/01-pass.js:|plant_utc_selftest_case'
-    'unguarded cd (shellcheck warning)|check-shellcheck.sh|SC2164|plant_shellcheck_cd'
     'History selector in an added case line|check-no-sync-waits.sh|155-personal-app-history-deck.js:|plant_history_selector'
     'allow-history-selector with no reason|check-no-sync-waits.sh|155-personal-app-history-deck.js:|plant_history_selector_no_reason'
     'direct setViewport in an added case line|check-no-sync-waits.sh|direct setViewport|plant_set_viewport'
@@ -138,7 +130,6 @@ ACCEPTS=(
 # from the copy's root; list only checks that need no git history or network.
 CHECKS=(
     check-utc-days.sh
-    check-shellcheck.sh
 )
 
 # --- Machinery --------------------------------------------------------------
@@ -204,10 +195,6 @@ n=0
 for entry in "${ENTRIES[@]}"; do
     IFS='|' read -r label check expect planter <<< "$entry"
     n=$((n + 1))
-    # check-shellcheck.sh skips (and passes) where shellcheck is missing, so its entry can't run there.
-    if [ "$check" = check-shellcheck.sh ] && ! command -v shellcheck >/dev/null 2>&1; then
-        echo "  skip - $label: shellcheck is not installed here"; continue
-    fi
     copy="$WORK/plant-$n"
     if ! make_copy "$copy"; then fail "$label: could not copy the snapshot"; continue; fi
     if ! "$planter" "$copy"; then fail "$label: the planter could not edit the copy"; continue; fi

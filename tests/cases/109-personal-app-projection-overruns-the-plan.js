@@ -41,10 +41,10 @@
 // targets read 162.5 and below instead of 165.0; drop the cap and fixture two
 // draws 23 rows; drop the `overrun` class and the tag and border assertions go.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, waitFor, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 
 const NS = 'gym-local:';
 

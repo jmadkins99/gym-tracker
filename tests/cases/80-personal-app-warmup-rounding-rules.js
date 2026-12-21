@@ -38,7 +38,7 @@
 
 const path = require('path');
 const fs = require('fs');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 
 const PLATEAU_SRC = path.resolve(__dirname, '..', '..', 'js', 'plateauLogic.js');
 

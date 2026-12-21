@@ -31,10 +31,10 @@
 // every weekStart fail; drop the +1 in planWeekNumber and both the week label
 // and this week's target fail.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, waitFor, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 
 const NS = 'gym-local:';
 

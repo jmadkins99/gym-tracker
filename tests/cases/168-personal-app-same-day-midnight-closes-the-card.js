@@ -19,12 +19,12 @@
 // setDeckIndex(0) from showDay: (2) fails on the deck position.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, readDayToggle, waitFor, setNow, gotoApp, reloadApp } = require('../lib/browser');
-const { backgroundFor } = require('../lib/clock');
+const { backgroundFor } = require('web-test-kit/lib/clock');
 const { isRevealed, revealCard, startAnchors, readDeckNames, goToCard, activeName, deckPosition } = require('../lib/deck');
 const { seedPersonalApp } = require('../lib/state');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';

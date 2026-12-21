@@ -23,12 +23,12 @@
 // reset to 4 where this expects 7 (last session's 6, plus one).
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, waitFor, tap, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
-const { eq } = require('../lib/assert');
-const { daysAgo } = require('../lib/clock');
+const { eq } = require('web-test-kit/lib/assert');
+const { daysAgo } = require('web-test-kit/lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';

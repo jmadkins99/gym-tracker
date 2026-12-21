@@ -25,12 +25,12 @@
 // reads 2.5 where it expects 5, and the card reads 202.5 where it expects 205.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, waitFor, tap, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { readDeckCard } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
-const { eq } = require('../lib/assert');
-const { daysAgo } = require('../lib/clock');
+const { eq } = require('web-test-kit/lib/assert');
+const { daysAgo } = require('web-test-kit/lib/clock');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';

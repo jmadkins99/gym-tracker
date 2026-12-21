@@ -23,13 +23,13 @@
 // check names the button; drop min-width:0 from .exercise-row-name and the fit
 // check names the width.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, waitFor, tap, setNow, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
 const { bottomNav } = require('../lib/deck');
 const { HISTORY_EDIT, readHistoryCard } = require('../lib/history');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 
 const NS = 'gym-local:';
 const MIN = 44;

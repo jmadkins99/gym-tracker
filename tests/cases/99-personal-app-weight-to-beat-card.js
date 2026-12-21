@@ -45,10 +45,10 @@
 // prop and every phase falls back to "Weekly average weight"; restore the
 // beaten-week swap and phase 2 reads 170.0.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, waitFor, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 
 // Phase 4's expected footer, derived rather than transcribed, because the
 // week's average moves with the weekday the suite runs on. This deliberately

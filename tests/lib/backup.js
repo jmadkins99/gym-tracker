@@ -2,7 +2,7 @@
 // Settings' Export and Import.
 
 const { tap, waitFor } = require('./browser');
-const { eq } = require('./assert');
+const { eq } = require('web-test-kit/lib/assert');
 
 // Feeds a backup object to the real file input in Settings, the way picking a
 // file does, and waits for the import to land (Settings closes).

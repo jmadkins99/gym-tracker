@@ -13,12 +13,12 @@
 // workout history from the file (the restore step fails).
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, waitFor, tap, openSettings, gotoApp, reloadApp } = require('../lib/browser');
 const { goToCardById, revealCard } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry } = require('../lib/state');
-const { eq } = require('../lib/assert');
-const { setNow, daysAgo } = require('../lib/clock');
+const { eq } = require('web-test-kit/lib/assert');
+const { setNow, daysAgo } = require('web-test-kit/lib/clock');
 const { exercisePrs } = require('../lib/history');
 
 const ROOT = path.resolve(__dirname, '..', '..');

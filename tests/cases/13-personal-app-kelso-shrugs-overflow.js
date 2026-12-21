@@ -23,11 +23,11 @@
 // nothing else — and the test fails.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, waitFor, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, goToCard, revealCard, isRevealed } = require('../lib/deck');
 const { seedExerciseConfig, seedPersonalApp, workoutEntry } = require('../lib/state');
-const { eq, ok, contains } = require('../lib/assert');
+const { eq, ok, contains } = require('web-test-kit/lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 

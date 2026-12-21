@@ -28,10 +28,10 @@
 // anchor, which is the exact measurement the delayed close exists to discard.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, gotoApp, reloadApp } = require('../lib/browser');
 const { seedPersonalApp } = require('../lib/state');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 const {
     DEFAULT_NS, revealCard, isRevealed, activeName, deckIndex,
     stepTo, selectDeckDay, bottomNav, startAnchors, swipe,

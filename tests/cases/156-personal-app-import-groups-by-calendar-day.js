@@ -22,10 +22,10 @@
 // local workouts from different days one shared entryId and run 1 fails.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, setNow, gotoApp, reloadApp } = require('../lib/browser');
-const { eq, ok } = require('../lib/assert');
-const { localDate, daysAgo } = require('../lib/clock');
+const { eq, ok } = require('web-test-kit/lib/assert');
+const { localDate, daysAgo } = require('web-test-kit/lib/clock');
 const { installFakeFirestore } = require('../lib/fakeFirestore');
 
 const ROOT = path.resolve(__dirname, '..', '..');

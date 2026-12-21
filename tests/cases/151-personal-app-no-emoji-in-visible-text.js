@@ -39,13 +39,13 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, waitFor, tap, selectDayType, gotoApp, reloadApp } = require('../lib/browser');
 const { ACTIVE, setWeightAndOpen, logCard, submitDay, bottomNav, readDeckCard, swipe, waitForDeckToSettle } = require('../lib/deck');
 const { seedPersonalApp, workoutEntry } = require('../lib/state');
 const { PERSONAL_APP_ROOT } = require('../lib/paths');
-const { eq, ok } = require('../lib/assert');
-const { setNow, daysAgo, localDate } = require('../lib/clock');
+const { eq, ok } = require('web-test-kit/lib/assert');
+const { setNow, daysAgo, localDate } = require('web-test-kit/lib/clock');
 const { HISTORY_EDIT, readHistoryCard } = require('../lib/history');
 
 const NS = 'gym-local:';

@@ -51,15 +51,15 @@
 //    (start 4) it would not be. Auto-submit on load must see the saved range.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, readDayToggle, setNow, gotoApp, reloadApp, waitFor } = require('../lib/browser');
 const { ACTIVE, goToCard, goToCardAndLog, bottomNav } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig, workoutEntry, ex } = require('../lib/state');
-const { daysAgo, localDate, backgroundFor } = require('../lib/clock');
+const { daysAgo, localDate, backgroundFor } = require('web-test-kit/lib/clock');
 const { readHistoryCard } = require('../lib/history');
 const { exportBackup, importBackup } = require('../lib/backup');
 const { ANTERIOR, POSTERIOR } = require('../lib/program');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';

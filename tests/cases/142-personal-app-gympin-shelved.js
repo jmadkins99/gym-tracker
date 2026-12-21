@@ -2,7 +2,7 @@
 // ----------------------
 // Gympin shelved behind GYMPIN_ENABLED = false (Nov 2026). Its code stays, and
 // the cases that cover it (08, 26, 105, 128, 129) serve config.js with the flag
-// flipped on (lib/server.js `flags`). This one runs the real, shipped value:
+// flipped on (the kit's lib/server.js `flags`). This one runs the real, shipped value:
 //   - a pin exercise saved with the Gympin on at 260 shows no "Gympin past"
 //     line in Settings and no Gympin form in its pencil form — while the
 //     cable stack switch beside it still shows, so the load type is not
@@ -15,11 +15,11 @@
 // the form and the overflow row all come back.
 
 const path = require('path');
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { launch, attachConsole, selectDayType, waitFor, tap, gotoApp, reloadApp } = require('../lib/browser');
 const { setWeightAndOpen } = require('../lib/deck');
 const { seedPersonalApp, seedExerciseConfig } = require('../lib/state');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 
 const PERSONAL_APP_ROOT = path.resolve(__dirname, '..', '..');
 const NS = 'gym-local:';
