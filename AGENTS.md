@@ -4,8 +4,8 @@ Working agreement for gym-tracker.
 
 ## Web apps
 
-Follow `C:/Users/josh/Documents/programming/workflow/docs/web-apps/web-app-playbook.md`.
-This file holds only gym-tracker's own facts and where it differs.
+This file holds only gym-tracker's own facts. The test tooling it shares with my
+other web apps is in [web-test-kit](https://github.com/jmadkins99/web-test-kit).
 
 ## Getting to main
 
