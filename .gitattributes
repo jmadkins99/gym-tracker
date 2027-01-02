@@ -4,3 +4,7 @@
 # die before running a case, or worse, misread its own conditions.
 *.sh        text eol=lf
 githooks/*  text eol=lf
+
+# The live rules have LF endings, so the filled-in copy can be compared with
+# them byte for byte (firebase/README.md).
+*.rules     text eol=lf

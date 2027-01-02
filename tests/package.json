@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "description": "Integration tests for gym-tracker",
   "scripts": {
-    "test": "bash run.sh"
+    "test": "bash run.sh",
+    "test:rules": "cd ../firebase && npx -y firebase-tools@15.36.0 emulators:exec --config firebase.test.json --project demo-gym-apps --only firestore \"node ../tests/rules/rules.js\""
   },
   "devDependencies": {
     "@babel/standalone": "^7",
