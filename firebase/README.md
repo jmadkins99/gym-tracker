@@ -41,7 +41,8 @@ verified email.
 checks who can read and write each app's documents. CI runs it as
 `kit / firestore rules`. When an app starts saving a new kind of document, add
 it to `APPS` in `tests/rules/rules.js`. For a new listed account, add a
-placeholder here and a visitor there.
+placeholder to `firestore.rules`, the real email to `allowlist.private.json`,
+and the placeholder to that app's `listed` and to `VISITORS` in `rules.js`.
 
 ## Deploying
 
