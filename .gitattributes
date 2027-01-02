@@ -4,3 +4,6 @@
 # die before running a case, or worse, misread its own conditions.
 *.sh        text eol=lf
 githooks/*  text eol=lf
+
+# The committed rules must match the live ones byte for byte (firebase/README.md).
+*.rules     text eol=lf

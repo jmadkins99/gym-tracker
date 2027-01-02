@@ -29,10 +29,16 @@ covers this app only; public-gym-app's cases live in its own `tests/`.
 
 `tests.yml` calls web-test-kit's shared workflow (`kit`). On a branch push,
 `kit / test` passes only if all eight shards and the app's extra jobs
-(`guardrails`, `lint`) did. On the merge push
+(`guardrails`, `lint`, `firestore rules`) did. On the merge push
 to `main` they are skipped and `kit / test` accepts that, since the ruleset
 merges only an up-to-date green branch, and `deploy` publishes to GitHub Pages
 in about 30 seconds.
+
+## Firestore rules
+
+This repo owns the Firestore rules for both gym-tracker and public-gym-app.
+Read `firebase/README.md` before changing them. Never commit a real email, and
+never deploy them without Josh's OK for that deploy.
 
 ## Notes on the app
 

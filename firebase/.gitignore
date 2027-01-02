@@ -1,0 +1,4 @@
+# The real allowlist and the rules filled in with it. Never commit either.
+allowlist.private.json
+firestore.live.rules
+*-debug.log

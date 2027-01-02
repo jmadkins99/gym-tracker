@@ -202,6 +202,10 @@ a phone session skipped it, and CI cannot be skipped.
 public-gym-app has the same setup since Oct 2026: its own `tests/`, its own
 workflow, no pre-push hook.
 
+The same workflow's `firestore rules` job runs `npm run test:rules`, which
+checks the security rules on the Firestore emulator (Java 21+). It is not part
+of `bash run.sh`. See `firebase/README.md`.
+
 ## Recommended workflow
 
 ```
@@ -484,6 +488,7 @@ tests/
 │   ├── precompile.js  (the runner's KIT_PRECOMPILE_SCRIPT: calls the kit's precompileApp on this app)
 │   ├── pill.js        (reads a PR pill's visible and exposed text)
 │   └── state.js       (localStorage seed helpers)
+├── rules/             (rules.js: who the Firestore rules let in, on the emulator; `npm run test:rules`)
 ├── tools/             (not tests: screens.js, the Screenshot check script, and its example module)
 ├── cases/             (each file is one test; runs independently)
 └── fixtures/          (JSON blobs: a real backup export, josh-backup-2026-06-30.json)
